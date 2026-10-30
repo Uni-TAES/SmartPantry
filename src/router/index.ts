@@ -6,7 +6,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     {
-      path: "/",
+      path: "/dashboard",
       component: Dashboard,
     },
     {
@@ -16,34 +16,23 @@ const router = createRouter({
   ],
 });
 
-router.beforeEach((to) => {
-  const storedProfiles = localStorage.getItem("profiles");
+router.beforeEach((to, from, next) => {
+  const onboardingCompleted =
+    localStorage.getItem("onboardingCompleted") === "true";
 
-  let hasCompletedOnboarding = false;
-
-  if (storedProfiles) {
-    try {
-      const profiles = JSON.parse(storedProfiles);
-
-      hasCompletedOnboarding =
-        Array.isArray(profiles) &&
-        profiles.some((profile) => profile.isDefault === true);
-    } catch (error) {
-      console.error("Invalid stored profiles:", error);
-    }
+  // Returning users cannot access onboarding
+  if (onboardingCompleted && to.path === "/onboarding") {
+    next("/dashboard");
+    return;
   }
 
-  // User hasn't completed onboarding: redirect to onboarding
-  if (to.path === "/" && !hasCompletedOnboarding) {
-    return "/onboarding";
+  // New users must complete onboarding first
+  if (!onboardingCompleted && to.path === "/dashboard") {
+    next("/onboarding");
+    return;
   }
 
-  // User has completed onboarding: prevent returning to onboarding
-  if (to.path === "/onboarding" && hasCompletedOnboarding) {
-    return "/";
-  }
-
-  return true;
+  next();
 });
 
 export default router;

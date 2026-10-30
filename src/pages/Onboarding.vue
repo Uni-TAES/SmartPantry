@@ -1,64 +1,35 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useRouter } from "vue-router";
+import { useHouseholdStore } from "../stores/household";
 
 const router = useRouter();
-
-const servingCount = ref("4");
-const dietaryLifestyle = ref("None");
-
-const allergies = ref<string[]>([]);
-const excludedIngredients = ref<string[]>([]);
+const householdStore = useHouseholdStore();
 
 const allergyInput = ref("");
 const ingredientInput = ref("");
-const errorMessage = ref("");
 
 function addAllergy() {
-  const value = allergyInput.value.trim();
-
-  if (!value) return;
-
-  if (!allergies.value.includes(value)) {
-    allergies.value.push(value);
-  }
-
+  householdStore.addAllergy(allergyInput.value);
   allergyInput.value = "";
-  errorMessage.value = "";
 }
 
 function addIngredient() {
-  const value = ingredientInput.value.trim();
-
-  if (!value) return;
-
-  if (!excludedIngredients.value.includes(value)) {
-    excludedIngredients.value.push(value);
-  }
-
+  householdStore.addIngredient(ingredientInput.value);
   ingredientInput.value = "";
 }
 
 function completeSetup() {
-  if (allergies.value.length === 0) {
-    errorMessage.value = "Allergy information is required.";
-    return;
+  let success;
+  try {
+    success = householdStore.completeSetup();
+  } catch (err) {
+    console.error(err);
   }
 
-  const profile = {
-    id: crypto.randomUUID(),
-    servingCount: Number(servingCount.value),
-    dietaryLifestyle: dietaryLifestyle.value,
-    allergies: [...allergies.value],
-    excludedIngredients: [...excludedIngredients.value],
-    isDefault: true,
-    createdAt: new Date().toISOString(),
-  };
-
-  localStorage.setItem("householdProfile", JSON.stringify(profile));
-  localStorage.setItem("onboardingCompleted", "true");
-
-  router.push("/dashboard");
+  if (success) {
+    router.push("/dashboard");
+  }
 }
 </script>
 
@@ -70,9 +41,9 @@ function completeSetup() {
       <section>
         <h2>Typical Serving Count</h2>
 
-        <label for="servingCount">How many people do you cook for?</label>
+        <label for="servingCount"> How many people do you cook for? </label>
 
-        <select id="servingCount" v-model="servingCount">
+        <select id="servingCount" v-model="householdStore.servingCount">
           <option value="1">1</option>
           <option value="2">2</option>
           <option value="4">4</option>
@@ -83,9 +54,9 @@ function completeSetup() {
       <section>
         <h2>Dietary Lifestyle</h2>
 
-        <label for="dietaryLifestyle">Select dietary lifestyle:</label>
+        <label for="dietaryLifestyle"> Select dietary lifestyle: </label>
 
-        <select id="dietaryLifestyle" v-model="dietaryLifestyle">
+        <select id="dietaryLifestyle" v-model="householdStore.dietaryLifestyle">
           <option value="None">None</option>
           <option value="Vegetarian">Vegetarian</option>
           <option value="Vegan">Vegan</option>
@@ -108,9 +79,13 @@ function completeSetup() {
         <button type="button" @click="addAllergy">Add Allergy</button>
 
         <ul>
-          <li v-for="(allergy, index) in allergies" :key="allergy">
+          <li
+            v-for="(allergy, index) in householdStore.allergies"
+            :key="allergy"
+          >
             {{ allergy }}
-            <button type="button" @click="allergies.splice(index, 1)">
+
+            <button type="button" @click="householdStore.removeAllergy(index)">
               Remove
             </button>
           </li>
@@ -120,7 +95,7 @@ function completeSetup() {
       <section>
         <h2>Excluded Ingredients</h2>
 
-        <label for="ingredient">Add an excluded ingredient:</label>
+        <label for="ingredient"> Add an excluded ingredient: </label>
 
         <input
           id="ingredient"
@@ -134,19 +109,23 @@ function completeSetup() {
 
         <ul>
           <li
-            v-for="(ingredient, index) in excludedIngredients"
+            v-for="(ingredient, index) in householdStore.excludedIngredients"
             :key="ingredient"
           >
             {{ ingredient }}
-            <button type="button" @click="excludedIngredients.splice(index, 1)">
+
+            <button
+              type="button"
+              @click="householdStore.removeIngredient(index)"
+            >
               Remove
             </button>
           </li>
         </ul>
       </section>
 
-      <p v-if="errorMessage" role="alert">
-        {{ errorMessage }}
+      <p v-if="householdStore.errorMessage" role="alert">
+        {{ householdStore.errorMessage }}
       </p>
 
       <button type="submit">Complete Household Setup</button>
