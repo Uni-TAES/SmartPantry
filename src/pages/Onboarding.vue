@@ -1,3 +1,4 @@
+```vue
 <script setup lang="ts">
 import { ref } from "vue";
 import { useRouter } from "vue-router";
@@ -8,6 +9,7 @@ const householdStore = useHouseholdStore();
 
 const allergyInput = ref("");
 const ingredientInput = ref("");
+const isSubmitting = ref(false);
 
 function addAllergy() {
   householdStore.addAllergy(allergyInput.value);
@@ -20,15 +22,20 @@ function addIngredient() {
 }
 
 function completeSetup() {
-  let success;
-  try {
-    success = householdStore.completeSetup();
-  } catch (err) {
-    console.error(err);
-  }
+  if (isSubmitting.value) return;
 
-  if (success) {
-    router.push("/dashboard");
+  isSubmitting.value = true;
+
+  try {
+    const success = householdStore.completeSetup();
+
+    if (success) {
+      router.push("/dashboard");
+    }
+  } catch (error) {
+    console.error("Failed to complete household setup:", error);
+  } finally {
+    isSubmitting.value = false;
   }
 }
 </script>
@@ -41,7 +48,7 @@ function completeSetup() {
       <section>
         <h2>Typical Serving Count</h2>
 
-        <label for="servingCount"> How many people do you cook for? </label>
+        <label for="servingCount">How many people do you cook for?</label>
 
         <select id="servingCount" v-model="householdStore.servingCount">
           <option value="1">1</option>
@@ -54,7 +61,7 @@ function completeSetup() {
       <section>
         <h2>Dietary Lifestyle</h2>
 
-        <label for="dietaryLifestyle"> Select dietary lifestyle: </label>
+        <label for="dietaryLifestyle">Select dietary lifestyle:</label>
 
         <select id="dietaryLifestyle" v-model="householdStore.dietaryLifestyle">
           <option value="None">None</option>
@@ -95,7 +102,7 @@ function completeSetup() {
       <section>
         <h2>Excluded Ingredients</h2>
 
-        <label for="ingredient"> Add an excluded ingredient: </label>
+        <label for="ingredient">Add an excluded ingredient:</label>
 
         <input
           id="ingredient"
@@ -128,7 +135,10 @@ function completeSetup() {
         {{ householdStore.errorMessage }}
       </p>
 
-      <button type="submit">Complete Household Setup</button>
+      <button type="submit" :disabled="isSubmitting">
+        {{ isSubmitting ? "Setting up..." : "Complete Household Setup" }}
+      </button>
     </form>
   </main>
 </template>
+```

@@ -1,14 +1,5 @@
 import { defineStore } from "pinia";
-
-interface HouseholdProfile {
-  id: string;
-  servingCount: number;
-  dietaryLifestyle: string;
-  allergies: string[];
-  excludedIngredients: string[];
-  isDefault: boolean;
-  createdAt: string;
-}
+import { useProfileStore } from "./profile";
 
 export const useHouseholdStore = defineStore("household", {
   state: () => ({
@@ -58,29 +49,20 @@ export const useHouseholdStore = defineStore("household", {
         return false;
       }
 
-      const profile = {
-        id: crypto.randomUUID(),
+      const profileStore = useProfileStore();
+
+      profileStore.createProfile({
+        name: "My Household",
         servingCount: Number(this.servingCount),
         dietaryLifestyle: this.dietaryLifestyle,
         allergies: [...this.allergies],
         excludedIngredients: [...this.excludedIngredients],
         isDefault: true,
-        createdAt: new Date().toISOString(),
-      };
+      });
 
-      try {
-        localStorage.setItem("householdProfile", JSON.stringify(profile));
+      this.errorMessage = "";
 
-        localStorage.setItem("onboardingCompleted", "true");
-
-        this.errorMessage = "";
-
-        return true;
-      } catch (error) {
-        console.error("Failed to save household profile:", error);
-        this.errorMessage = "Unable to save household profile.";
-        return false;
-      }
+      return true;
     },
   },
 });

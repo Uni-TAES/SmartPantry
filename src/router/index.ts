@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import Onboarding from "../pages/Onboarding.vue";
 import Dashboard from "../pages/Dashboard.vue";
+import { useProfileStore } from "../stores/profile";
 
 const router = createRouter({
   history: createWebHistory(),
@@ -16,23 +17,19 @@ const router = createRouter({
   ],
 });
 
-router.beforeEach((to, from, next) => {
-  const onboardingCompleted =
-    localStorage.getItem("onboardingCompleted") === "true";
+router.beforeEach((to) => {
+  const profileStore = useProfileStore();
+  const onboardingCompleted = profileStore.profiles.length > 0;
 
   // Returning users cannot access onboarding
   if (onboardingCompleted && to.path === "/onboarding") {
-    next("/dashboard");
-    return;
+    return "/dashboard";
   }
 
   // New users must complete onboarding first
   if (!onboardingCompleted && to.path === "/dashboard") {
-    next("/onboarding");
-    return;
+    return "/onboarding";
   }
-
-  next();
 });
 
 export default router;
