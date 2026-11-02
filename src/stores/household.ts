@@ -49,20 +49,26 @@ export const useHouseholdStore = defineStore("household", {
         return false;
       }
 
-      const profileStore = useProfileStore();
+      try {
+        const profileStore = useProfileStore();
 
-      profileStore.createProfile({
-        name: "My Household",
-        servingCount: Number(this.servingCount),
-        dietaryLifestyle: this.dietaryLifestyle,
-        allergies: [...this.allergies],
-        excludedIngredients: [...this.excludedIngredients],
-        isDefault: true,
-      });
+        profileStore.createProfile({
+          name: "My Household",
+          servingCount: Number(this.servingCount),
+          dietaryLifestyle: this.dietaryLifestyle,
+          allergies: [...this.allergies],
+          excludedIngredients: [...this.excludedIngredients],
+          isDefault: true,
+        });
 
-      this.errorMessage = "";
+        this.errorMessage = "";
 
-      return true;
+        return true;
+      } catch (error) {
+        console.error("Failed to create household profile:", error);
+        this.errorMessage = "Unable to save household profile.";
+        return false;
+      }
     },
   },
 });

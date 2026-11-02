@@ -17,11 +17,35 @@ interface ProfileState {
   activeProfileId: string | null;
 }
 
+function loadProfiles(): ProfileState {
+  try {
+    const stored = localStorage.getItem("profiles");
+
+    if (!stored) {
+      return {
+        profiles: [],
+        activeProfileId: null,
+      };
+    }
+
+    const data = JSON.parse(stored);
+
+    return {
+      profiles: Array.isArray(data.profiles) ? data.profiles : [],
+      activeProfileId: data.activeProfileId ?? null,
+    };
+  } catch (error) {
+    console.error("Failed to load profiles:", error);
+
+    return {
+      profiles: [],
+      activeProfileId: null,
+    };
+  }
+}
+
 export const useProfileStore = defineStore("profile", {
-  state: (): ProfileState => ({
-    profiles: [],
-    activeProfileId: null,
-  }),
+  state: (): ProfileState => loadProfiles(),
 
   actions: {
     createProfile(
@@ -36,11 +60,23 @@ export const useProfileStore = defineStore("profile", {
         updatedAt: now,
       };
 
-      this.profiles.push(newProfile);
+      const profiles = [...this.profiles, newProfile];
 
-      if (newProfile.isDefault || !this.activeProfileId) {
-        this.activeProfileId = newProfile.id;
-      }
+      const activeProfileId =
+        newProfile.isDefault || !this.activeProfileId
+          ? newProfile.id
+          : this.activeProfileId;
+
+      localStorage.setItem(
+        "profiles",
+        JSON.stringify({
+          profiles,
+          activeProfileId,
+        }),
+      );
+
+      this.profiles = profiles;
+      this.activeProfileId = activeProfileId;
 
       return newProfile;
     },
