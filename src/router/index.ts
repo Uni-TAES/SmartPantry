@@ -16,20 +16,20 @@ const router = createRouter({
     },
   ],
 });
-
 router.beforeEach((to) => {
   const profileStore = useProfileStore();
   const onboardingCompleted = profileStore.profiles.length > 0;
 
-  // Returning users cannot access onboarding
+  if (to.path === "/") {
+    return onboardingCompleted ? "/dashboard" : "/onboarding";
+  }
+
   if (onboardingCompleted && to.path === "/onboarding") {
     return "/dashboard";
   }
 
-  // New users must complete onboarding first
   if (!onboardingCompleted && to.path === "/dashboard") {
     return "/onboarding";
   }
 });
-
 export default router;
