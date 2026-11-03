@@ -3,6 +3,7 @@ import Onboarding from "../pages/Onboarding.vue";
 import Dashboard from "../pages/Dashboard.vue";
 import Profile from "../pages/Profile.vue";
 import { useProfileStore } from "../stores/profile";
+import EditProfile from "../pages/EditProfile.vue";
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
@@ -19,6 +20,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       {
         path: "/profile",
         component: Profile,
+      },
+      {
+        path: "/profiles/:id/edit",
+        name: "edit-profile",
+        component: EditProfile,
+        meta: { requiresProfile: true },
       },
     ],
   });
@@ -41,6 +48,18 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
     ) {
       return "/onboarding";
     }
+
+    if (
+      !onboardingCompleted &&
+      (
+        to.path === "/dashboard" ||
+        to.path === "/profile" ||
+        to.meta.requiresProfile
+      )
+    ) {
+      return "/onboarding";
+    }
+    
   });
 
   return router;
