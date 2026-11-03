@@ -71,7 +71,7 @@ describe("Profile Store", () => {
 
       const consoleError = vi
         .spyOn(console, "error")
-        .mockImplementation(() => {});
+        .mockImplementation(() => { });
 
       const profileStore = useProfileStore();
 

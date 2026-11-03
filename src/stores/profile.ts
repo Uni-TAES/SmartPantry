@@ -12,6 +12,14 @@ export interface HouseholdProfile {
   updatedAt: string;
 }
 
+type HouseholdProfileChanges = Pick<
+  HouseholdProfile,
+  | "servingCount"
+  | "dietaryLifestyle"
+  | "allergies"
+  | "excludedIngredients"
+>;
+
 interface ProfileState {
   profiles: HouseholdProfile[];
   activeProfileId: string | null;
@@ -80,5 +88,75 @@ export const useProfileStore = defineStore("profile", {
 
       return newProfile;
     },
+
+    updateProfile(
+      id: string, changes: HouseholdProfileChanges
+    ) {
+      const existingProfile = this.profiles.find(
+        (profile) => profile.id === id,
+      );
+
+      if (!existingProfile) {
+        throw new Error("Household profile not found.");
+      }
+
+      const allowedServingCounts = [1, 2, 4, 6];
+      const allowedLifestyles = ["None", "Vegetarian", "Vegan"];
+
+      if (!allowedServingCounts.includes(changes.servingCount)) {
+        throw new Error("Invalid serving count.");
+      }
+
+      if (!allowedLifestyles.includes(changes.dietaryLifestyle)) {
+        throw new Error("Invalid dietary lifestyle.");
+      }
+
+      const lists = [
+        changes.allergies,
+        changes.excludedIngredients,
+      ];
+
+      if (
+        !lists.every(
+          (list) =>
+            Array.isArray(list) &&
+            list.every(
+              (item) =>
+                typeof item === "string" && item.trim().length > 0,
+            ),
+        )
+      ) {
+        throw new Error("Invalid allergies or excluded ingredients.");
+      }
+
+      const updatedProfile: HouseholdProfile = {
+        ...existingProfile,
+        servingCount: changes.servingCount,
+        dietaryLifestyle: changes.dietaryLifestyle,
+        allergies: changes.allergies.map((allergy) => allergy.trim()),
+        excludedIngredients: changes.excludedIngredients.map(
+          (ingredient) => ingredient.trim(),
+        ),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const profiles = this.profiles.map((profile) =>
+        profile.id === id ? updatedProfile : profile,
+      );
+
+      localStorage.setItem(
+        "profiles",
+        JSON.stringify({
+          profiles,
+          activeProfileId: this.activeProfileId,
+        }),
+      );
+
+      this.profiles = profiles;
+
+      return updatedProfile;
+    }
+
+
   },
 });
