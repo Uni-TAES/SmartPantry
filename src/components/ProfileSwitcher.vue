@@ -13,12 +13,13 @@ const activeProfile = computed(() =>
 
 <template>
   <div>
-    <label for="profile-switcher">Active household:</label>
+    <label for="profile-switcher" data-testid="active_household_label"
+      >Active household:</label
+    >
 
     <select
       id="profile-switcher"
       :value="profileStore.activeProfileId ?? ''"
-      disabled
     >
       <option
         v-for="profile in profileStore.profiles"
