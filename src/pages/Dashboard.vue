@@ -4,11 +4,8 @@ import ProfileSwitcher from "@/components/ProfileSwitcher.vue";
 
 <template>
   <main>
-    <header>
-      <h1>Dashboard</h1>
-      <ProfileSwitcher />
-    </header>
+    <h1>Dashboard</h1>
 
-    <!-- Dashboard content -->
+    <RouterLink to="/profile">Profile</RouterLink>
   </main>
 </template>

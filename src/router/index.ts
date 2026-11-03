@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
 import Onboarding from "../pages/Onboarding.vue";
 import Dashboard from "../pages/Dashboard.vue";
+import Profile from "../pages/Profile.vue";
 import { useProfileStore } from "../stores/profile";
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
@@ -14,6 +15,10 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       {
         path: "/onboarding",
         component: Onboarding,
+      },
+      {
+        path: "/profile",
+        component: Profile,
       },
     ],
   });
@@ -30,7 +35,10 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       return "/dashboard";
     }
 
-    if (!onboardingCompleted && to.path === "/dashboard") {
+    if (
+      !onboardingCompleted &&
+      (to.path === "/dashboard" || to.path === "/profile")
+    ) {
       return "/onboarding";
     }
   });
