@@ -1,0 +1,42 @@
+import { productSchema } from "@/schemas/product";
+import { defineStore } from "pinia";
+
+export type Category = {
+  id: string;
+  name: string;
+};
+
+export type Product = {
+  id: string;
+  categoryId?: string;
+  name: string; // ac2
+  storage: string; //ac3
+  quantity: string; //ac4
+  measurementUnit: string; //ac5
+  expirationDate: Date | null; // ac6
+};
+
+interface PantryState {
+  products: Product[];
+  categories: Category[];
+}
+
+export const usePantryStore = defineStore("pantry", {
+  state: (): PantryState => ({
+    products: [],
+    categories: [],
+  }),
+  actions: {
+    // US11 - Add Pantry Items
+    // adds a product, Omit type will ignore the id from being passed to the method as the user will not have to type it manually
+    addProduct(product: Omit<Product, "id">) {
+      const result = productSchema.safeParse(product);
+      if (!result.success) throw new Error(result.error.issues[0]?.message);
+      const newProduct: Product = {
+        ...result.data,
+        id: crypto.randomUUID(),
+      };
+      this.products.push(newProduct);
+    },
+  },
+});
