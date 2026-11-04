@@ -71,7 +71,7 @@ describe("Profile Store", () => {
 
       const consoleError = vi
         .spyOn(console, "error")
-        .mockImplementation(() => {});
+        .mockImplementation(() => { });
 
       const profileStore = useProfileStore();
 
@@ -204,6 +204,160 @@ describe("Profile Store", () => {
 
       expect(profileStore.activeProfileId).toBe("existing-profile");
       expect(profileStore.profiles).toHaveLength(2);
+    });
+  });
+
+  describe("Profile update", () => {
+    const changes = {
+      servingCount: 2,
+      dietaryLifestyle: "Vegetarian",
+      allergies: ["Shellfish"],
+      excludedIngredients: ["Olives"],
+    };
+
+    beforeEach(() => {
+      const profileStore = useProfileStore();
+
+      profileStore.profiles = [
+        {
+          ...createProfileData(),
+          id: "profile-123",
+          createdAt: "2026-01-01T10:00:00.000Z",
+          updatedAt: "2026-01-01T10:00:00.000Z",
+        },
+        {
+          ...createProfileData({
+            name: "Second Household",
+            isDefault: false,
+          }),
+          id: "profile-456",
+          createdAt: "2026-01-01T10:00:00.000Z",
+          updatedAt: "2026-01-01T10:00:00.000Z",
+        },
+      ];
+
+      profileStore.activeProfileId = "profile-123";
+
+      localStorage.setItem(
+        "profiles",
+        JSON.stringify({
+          profiles: profileStore.profiles,
+          activeProfileId: profileStore.activeProfileId,
+        }),
+      );
+    });
+
+    it("should update the selected profile and preserve other data", () => {
+      const profileStore = useProfileStore();
+      const otherProfile = { ...profileStore.profiles[1]! };
+
+      const dateSpy = vi
+        .spyOn(Date.prototype, "toISOString")
+        .mockReturnValue("2026-11-03T12:00:00.000Z");
+
+      const updated = profileStore.updateProfile("profile-123", changes);
+
+      expect(updated).toEqual({
+        ...createProfileData(),
+        ...changes,
+        id: "profile-123",
+        createdAt: "2026-01-01T10:00:00.000Z",
+        updatedAt: "2026-11-03T12:00:00.000Z",
+      });
+
+      expect(profileStore.profiles).toHaveLength(2);
+      expect(profileStore.profiles[0]).toEqual(updated);
+      expect(profileStore.profiles[1]).toEqual(otherProfile);
+      expect(profileStore.activeProfileId).toBe("profile-123");
+
+      dateSpy.mockRestore();
+    });
+
+    it("should persist changes and load them in a new store", () => {
+      const profileStore = useProfileStore();
+
+      profileStore.updateProfile("profile-123", changes);
+
+      setActivePinia(createPinia());
+      const reloadedStore = useProfileStore();
+
+      expect(reloadedStore.profiles[0]).toMatchObject(changes);
+      expect(reloadedStore.activeProfileId).toBe("profile-123");
+    });
+
+    it("should update an inactive profile without switching the active profile", () => {
+      const profileStore = useProfileStore();
+      const activeProfile = { ...profileStore.profiles[0]! };
+
+      profileStore.updateProfile("profile-456", changes);
+
+      expect(profileStore.profiles[1]).toMatchObject(changes);
+      expect(profileStore.profiles[0]).toEqual(activeProfile);
+      expect(profileStore.activeProfileId).toBe("profile-123");
+    });
+
+    it("should allow empty allergies and excluded ingredients", () => {
+      const profileStore = useProfileStore();
+
+      const updated = profileStore.updateProfile("profile-123", {
+        ...changes,
+        allergies: [],
+        excludedIngredients: [],
+      });
+
+      expect(updated.allergies).toEqual([]);
+      expect(updated.excludedIngredients).toEqual([]);
+    });
+
+    it.each([
+      { servingCount: 0 },
+      { dietaryLifestyle: "" },
+      { allergies: ["   "] },
+      { excludedIngredients: [""] },
+    ])("should reject invalid changes: %j", (invalidChanges) => {
+      const profileStore = useProfileStore();
+      const previousState = JSON.stringify(profileStore.$state);
+      const previousStorage = localStorage.getItem("profiles");
+
+      expect(() =>
+        profileStore.updateProfile("profile-123", {
+          ...changes,
+          ...invalidChanges,
+        }),
+      ).toThrow();
+
+      expect(JSON.stringify(profileStore.$state)).toBe(previousState);
+      expect(localStorage.getItem("profiles")).toBe(previousStorage);
+    });
+
+    it("should reject an unknown profile without changing data", () => {
+      const profileStore = useProfileStore();
+      const previousState = JSON.stringify(profileStore.$state);
+      const previousStorage = localStorage.getItem("profiles");
+
+      expect(() =>
+        profileStore.updateProfile("missing-profile", changes),
+      ).toThrow("Household profile not found.");
+
+      expect(JSON.stringify(profileStore.$state)).toBe(previousState);
+      expect(localStorage.getItem("profiles")).toBe(previousStorage);
+    });
+
+    it("should preserve data when saving fails", () => {
+      const profileStore = useProfileStore();
+      const previousState = JSON.stringify(profileStore.$state);
+      const previousStorage = localStorage.getItem("profiles");
+
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new Error("Storage unavailable");
+      });
+
+      expect(() =>
+        profileStore.updateProfile("profile-123", changes),
+      ).toThrow("Storage unavailable");
+
+      expect(JSON.stringify(profileStore.$state)).toBe(previousState);
+      expect(localStorage.getItem("profiles")).toBe(previousStorage);
     });
   });
 });
