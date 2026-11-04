@@ -3,10 +3,12 @@ import { useProfileStore } from "./profile";
 
 export const useHouseholdStore = defineStore("household", {
   state: () => ({
+    name: "",
     servingCount: "4",
     dietaryLifestyle: "None",
 
     allergies: [] as string[],
+    noAllergies: false,
     excludedIngredients: [] as string[],
 
     errorMessage: "",
@@ -21,6 +23,8 @@ export const useHouseholdStore = defineStore("household", {
       if (!this.allergies.includes(allergy)) {
         this.allergies.push(allergy);
       }
+
+      this.noAllergies = false;
 
       this.errorMessage = "";
     },
@@ -39,13 +43,21 @@ export const useHouseholdStore = defineStore("household", {
       }
     },
 
+    setNoAllergies(value: boolean) {
+      if (value && this.allergies.length > 0) return;
+
+      this.noAllergies = value;
+      this.errorMessage = "";
+    },
+
     removeIngredient(index: number) {
       this.excludedIngredients.splice(index, 1);
     },
 
     completeSetup() {
-      if (this.allergies.length === 0) {
-        this.errorMessage = "Allergy information is required.";
+      if (this.allergies.length === 0 && !this.noAllergies) {
+        this.errorMessage =
+          "Please specify your allergies or confirm that you have none.";
         return false;
       }
 
@@ -53,7 +65,7 @@ export const useHouseholdStore = defineStore("household", {
         const profileStore = useProfileStore();
 
         profileStore.createProfile({
-          name: "My Household",
+          name: this.name.trim(),
           servingCount: Number(this.servingCount),
           dietaryLifestyle: this.dietaryLifestyle,
           allergies: [...this.allergies],
