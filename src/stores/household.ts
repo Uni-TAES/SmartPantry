@@ -65,7 +65,7 @@ export const useHouseholdStore = defineStore("household", {
         const profileStore = useProfileStore();
 
         profileStore.createProfile({
-          name: this.name.trim(),
+          name: this.name.trim() || "My Household",
           servingCount: Number(this.servingCount),
           dietaryLifestyle: this.dietaryLifestyle,
           allergies: [...this.allergies],
