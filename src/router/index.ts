@@ -4,6 +4,8 @@ import Dashboard from "../pages/Dashboard.vue";
 import Profile from "../pages/Profile.vue";
 import { useProfileStore } from "../stores/profile";
 import EditProfile from "../pages/EditProfile.vue";
+import CreateProfile from "../pages/CreateProfile.vue";
+import Profiles from "../pages/Profiles.vue";
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
@@ -20,6 +22,18 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       {
         path: "/profile",
         component: Profile,
+      },
+      {
+        path: "/profiles",
+        name: "profiles",
+        component: Profiles,
+        meta: { requiresProfile: true },
+      },
+      {
+        path: "/profiles/new",
+        name: "create-profile",
+        component: CreateProfile,
+        meta: { requiresProfile: true },
       },
       {
         path: "/profiles/:id/edit",
