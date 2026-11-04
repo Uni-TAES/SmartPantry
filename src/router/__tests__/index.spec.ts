@@ -33,6 +33,18 @@ describe("Router navigation", () => {
 
       expect(router.currentRoute.value.path).toBe("/onboarding");
     });
+
+    it("should redirect profile management access to onboarding", async () => {
+      await router.push("/profiles");
+
+      expect(router.currentRoute.value.path).toBe("/onboarding");
+    });
+
+    it("should redirect new profile access to onboarding", async () => {
+      await router.push("/profiles/new");
+
+      expect(router.currentRoute.value.path).toBe("/onboarding");
+    });
   });
 
   describe("Returning users", () => {
@@ -70,6 +82,18 @@ describe("Router navigation", () => {
       await router.push("/dashboard");
 
       expect(router.currentRoute.value.path).toBe("/dashboard");
+    });
+
+    it("should allow access to profile management", async () => {
+      await router.push("/profiles");
+
+      expect(router.currentRoute.value.path).toBe("/profiles");
+    });
+
+    it("should allow access to the new profile form", async () => {
+      await router.push("/profiles/new");
+
+      expect(router.currentRoute.value.path).toBe("/profiles/new");
     });
   });
 });
