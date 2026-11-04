@@ -1,0 +1,75 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { createMemoryHistory } from "vue-router";
+import { createPinia, setActivePinia } from "pinia";
+
+import { createAppRouter } from "../index";
+import { useProfileStore } from "../../stores/profile";
+
+describe("Router navigation", () => {
+  let router: ReturnType<typeof createAppRouter>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+
+    router = createAppRouter(createMemoryHistory());
+  });
+
+  describe("New users", () => {
+    it("should redirect from the root path to onboarding", async () => {
+      await router.push("/");
+
+      expect(router.currentRoute.value.path).toBe("/onboarding");
+    });
+
+    it("should redirect dashboard access to onboarding", async () => {
+      await router.push("/dashboard");
+
+      expect(router.currentRoute.value.path).toBe("/onboarding");
+    });
+
+    it("should allow access to onboarding", async () => {
+      await router.push("/onboarding");
+
+      expect(router.currentRoute.value.path).toBe("/onboarding");
+    });
+  });
+
+  describe("Returning users", () => {
+    beforeEach(() => {
+      const profileStore = useProfileStore();
+
+      profileStore.profiles = [
+        {
+          id: "profile-123",
+          name: "My Household",
+          servingCount: 4,
+          dietaryLifestyle: "None",
+          allergies: ["Peanuts"],
+          excludedIngredients: [],
+          isDefault: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ];
+    });
+
+    it("should redirect from the root path to dashboard", async () => {
+      await router.push("/");
+
+      expect(router.currentRoute.value.path).toBe("/dashboard");
+    });
+
+    it("should redirect onboarding access to dashboard", async () => {
+      await router.push("/onboarding");
+
+      expect(router.currentRoute.value.path).toBe("/dashboard");
+    });
+
+    it("should allow access to dashboard", async () => {
+      await router.push("/dashboard");
+
+      expect(router.currentRoute.value.path).toBe("/dashboard");
+    });
+  });
+});
