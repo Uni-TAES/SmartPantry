@@ -80,5 +80,33 @@ export const useProfileStore = defineStore("profile", {
 
       return newProfile;
     },
+
+    deleteProfile(id: string) {
+      // 1. Filtra a lista mantendo apenas os perfis com ID diferente do selecionado
+      const updatedProfiles = this.profiles.filter(p => p.id !== id);
+
+      // 2. Se apagaste o perfil que estava ativo, limpa o ID ativo ou apanha o primeiro que sobrar
+      let updatedActiveId = this.activeProfileId;
+      if (this.activeProfileId === id) {
+        updatedActiveId = updatedProfiles.length > 0 ? updatedProfiles[0]!.id : null;
+      }
+
+      // 3. Grava as alterações no localStorage para não se perderem ao dar F5
+      localStorage.setItem(
+        "profiles",
+        JSON.stringify({
+          profiles: updatedProfiles,
+          activeProfileId: updatedActiveId,
+        }),
+      );
+
+      // 4. Atualiza o estado reativo da aplicação
+      this.profiles = updatedProfiles;
+      this.activeProfileId = updatedActiveId;
+    },
+
+    
   },
-});
+})
+
+
