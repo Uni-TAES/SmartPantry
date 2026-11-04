@@ -1,3 +1,4 @@
+
 <script setup lang="ts">
 import { onMounted } from "vue";
 import { useRouter } from "vue-router";
@@ -6,23 +7,21 @@ import { useProfileStore } from "../stores/profile";
 const router = useRouter();
 const profileStore = useProfileStore();
 
-// Proteção da página: Executa assim que o componente é montado no ecrã
 onMounted(() => {
   if (profileStore.profiles.length === 0) {
-    // Se não existir nenhum perfil, manda o utilizador para a criação (Onboarding)
     router.push("/onboarding");
   }
 });
 
-// A tua função para APAGAR o perfil real
 function deleteProfile(id: string) {
-  const confirmacao = confirm("Tens a certeza que queres eliminar este perfil do agregado familiar?");
-  
+  const confirmacao = confirm(
+    "Tens a certeza que queres eliminar este perfil do agregado familiar?"
+  );
+
   if (confirmacao) {
     profileStore.deleteProfile(id);
     alert("Perfil eliminado com sucesso!");
 
-    // Se apagaste o último perfil e a lista ficou vazia, manda também para o onboarding
     if (profileStore.profiles.length === 0) {
       router.push("/onboarding");
     }
@@ -33,28 +32,30 @@ function deleteProfile(id: string) {
 <template>
   <main class="dashboard-container">
     <h1>Dashboard</h1>
-    
-    <section class="profiles-management">
-      <h2>Gerir Perfis(TS-4)</h2>
-      
-      <!-- Lista de perfis REAIS com o teu botão de eliminar -->
+
+    <div class="profiles-management">
       <ul class="profile-list">
-        <li v-for="profile in profileStore.profiles" :key="profile.id" class="profile-item">
-          <div class="profile-details">
-            <span class="profile-icon">👤</span>
-            <div class="profile-text">
-              <strong>{{ profile.name }}</strong>
-              <small>Pessoas: {{ profile.servingCount }} | Dieta: {{ profile.dietaryLifestyle }}</small>
+        <li
+          v-for="profile in profileStore.profiles"
+          :key="profile.id"
+          class="profile-item"
+        >
+          <div class="profile-circle">
+            {{ profile.name.charAt(0).toUpperCase() }}
+
+            <div class="delete-container">
+              <button
+                type="button"
+                class="btn-delete"
+                @click="deleteProfile(profile.id)"
+              >
+                Eliminar
+              </button>
             </div>
           </div>
-          
-          <!-- O TEU BOTÃO DE APAGAR -->
-          <button type="button" class="btn-delete" @click="deleteProfile(profile.id)">
-            Eliminar
-          </button>
         </li>
       </ul>
-    </section>
+    </div>
   </main>
 </template>
 
@@ -64,6 +65,7 @@ function deleteProfile(id: string) {
   margin: 40px auto;
   padding: 0 20px;
   font-family: system-ui, -apple-system, sans-serif;
+  position: relative;
 }
 
 h1 {
@@ -72,76 +74,60 @@ h1 {
 }
 
 .profiles-management {
-  background: #f8f9fa;
-  border: 1px solid #e9ecef;
-  padding: 24px;
-  border-radius: 12px;
-}
-
-h2 {
-  font-size: 1.2rem;
-  color: #495057;
-  margin-top: 0;
-  margin-bottom: 16px;
+  position: absolute;
+  top: 0;
+  right: 20px;
 }
 
 .profile-list {
+  display: flex;
+  gap: 10px;
   list-style: none;
   padding: 0;
   margin: 0;
 }
 
-.profile-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: white;
-  padding: 12px 16px;
-  border-radius: 8px;
-  margin-bottom: 12px;
-  border: 1px solid #dee2e6;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-}
-
-.profile-details {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.profile-icon {
-  font-size: 24px;
-  background: #e9ecef;
-  padding: 6px;
+.profile-circle {
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-}
-
-.profile-text {
+  background: #e9ecef;
+  color: #343a40;
+  font-weight: bold;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
 }
 
-.profile-text strong {
-  color: #212529;
+.delete-container {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding-top: 8px;
+  display: none;
+  z-index: 10;
 }
 
-.profile-text small {
-  color: #6c757d;
+.profile-item:hover .delete-container,
+.profile-item:focus-within .delete-container {
+  display: block;
 }
 
 .btn-delete {
-  background-color: #dc3545;
+  background: #dc3545;
   color: white;
   border: none;
-  padding: 8px 16px;
+  padding: 8px 14px;
   border-radius: 6px;
   cursor: pointer;
-  font-weight: 600;
-  font-size: 0.9rem;
-  transition: background-color 0.15s ease-in-out;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .btn-delete:hover {
-  background-color: #bb2d3b;
+  background: #bb2d3b;
 }
 </style>
