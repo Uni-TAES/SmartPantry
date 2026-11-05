@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AddProductModal from "@/components/pantry/AddProductModal.vue";
+import ProductList from "@/components/pantry/ProductList.vue"; // novo
 </script>
 
 <template>
@@ -8,5 +9,6 @@ import AddProductModal from "@/components/pantry/AddProductModal.vue";
 
     <RouterLink to="/profile">Profile</RouterLink>
     <AddProductModal />
+    <ProductList />
   </main>
 </template>

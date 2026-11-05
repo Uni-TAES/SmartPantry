@@ -38,6 +38,14 @@ export const usePantryStore = defineStore("pantry", {
       };
       this.products.push(newProduct);
     },
+    // US17 - Remove a product from the pantry
+    deleteProduct(id: string) {
+      const exists = this.products.some((product) => product.id === id);
+
+      if (!exists) throw new Error("Product not found.");
+
+      this.products = this.products.filter((product) => product.id !== id);
+    },
   },
   persist: {
     afterHydrate({ store }) {
