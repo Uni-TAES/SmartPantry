@@ -77,7 +77,8 @@ const activeProfile = computed(() =>
         </template>
 
         <p v-else role="alert">No active profile found.</p>
-
+        
+        <RouterLink to="/profiles">Manage profiles</RouterLink>
         <RouterLink to="/dashboard">Back to dashboard</RouterLink>
     </main>
 </template>

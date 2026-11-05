@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import { validateProfileFields } from "./profileValidation";
 
 export interface HouseholdProfile {
   id: string;
@@ -59,10 +60,16 @@ export const useProfileStore = defineStore("profile", {
     createProfile(
       profile: Omit<HouseholdProfile, "id" | "createdAt" | "updatedAt">,
     ) {
+      if (!profile.name.trim()) {
+        throw new Error("Profile name is required.");
+      }
+
+      validateProfileFields(profile);
       const now = new Date().toISOString();
 
       const newProfile: HouseholdProfile = {
         ...profile,
+        name: profile.name.trim(),
         id: crypto.randomUUID(),
         createdAt: now,
         updatedAt: now,
@@ -87,6 +94,22 @@ export const useProfileStore = defineStore("profile", {
       this.activeProfileId = activeProfileId;
 
       return newProfile;
+    },
+
+    setActiveProfile(id: string) {
+      if (!this.profiles.some((profile) => profile.id === id)) {
+        throw new Error("Household profile not found.");
+      }
+
+      localStorage.setItem(
+        "profiles",
+        JSON.stringify({
+          profiles: this.profiles,
+          activeProfileId: id,
+        }),
+      );
+
+      this.activeProfileId = id;
     },
 
     updateProfile(
