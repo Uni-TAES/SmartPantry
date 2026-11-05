@@ -9,6 +9,11 @@ const activeProfile = computed(() =>
     (profile) => profile.id === profileStore.activeProfileId,
   ),
 );
+
+const handleProfileChange = (event: Event) => {
+  const target = event.target as HTMLSelectElement;
+  profileStore.setActiveProfile(target.value);
+};
 </script>
 
 <template>
@@ -18,6 +23,7 @@ const activeProfile = computed(() =>
     <select
       id="profile-switcher"
       :value="profileStore.activeProfileId ?? ''"
+      @change="handleProfileChange"
     >
       <option
         v-for="profile in profileStore.profiles"
