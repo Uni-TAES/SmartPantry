@@ -1,0 +1,121 @@
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { Product, usePantryStore } from "../pantry";
+
+describe("Pantry Store", () => {
+  let pantryStore: ReturnType<typeof usePantryStore>;
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    pantryStore = usePantryStore();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  describe("Initial State", () => {
+    it("should initialize with the default pantry values", () => {
+      expect(pantryStore.products).toStrictEqual([]);
+      expect(pantryStore.categories).toStrictEqual([]);
+    });
+  });
+
+  describe("Add product", () => {
+    it("should add a product to the pantry", () => {
+      const product: Omit<Product, "id"> = {
+        name: "Milk",
+        expirationDate: new Date("2027-12-31"),
+        measurementUnit: "liters",
+        quantity: "2",
+        storage: "Fridge",
+        categoryId: "123",
+      };
+      pantryStore.addProduct(product);
+      expect(pantryStore.products).toHaveLength(1);
+
+      const productInPantry = pantryStore.products[0];
+      expect(productInPantry.name).toBe("Milk");
+      expect(productInPantry.storage).toBe("Fridge");
+      expect(productInPantry.quantity).toBe("2");
+      expect(productInPantry.measurementUnit).toBe("liters");
+      expect(productInPantry.expirationDate).toEqual(new Date("2027-12-31"));
+      expect(productInPantry.id).toBeDefined();
+    });
+
+    it("can add multiple products", () => {
+      const store = usePantryStore();
+
+      store.addProduct({
+        name: "Milk",
+        storage: "Fridge",
+        quantity: "1",
+        measurementUnit: "liter",
+        expirationDate: null,
+      });
+
+      store.addProduct({
+        name: "Eggs",
+        storage: "Fridge",
+        quantity: "12",
+        measurementUnit: "units",
+        expirationDate: null,
+      });
+
+      expect(store.products).toHaveLength(2);
+      expect(store.products.map((p) => p.name)).toEqual(["Milk", "Eggs"]);
+    });
+
+    it("does not mutate the original object passed to addProduct", () => {
+      const store = usePantryStore();
+      const input = {
+        name: "Butter",
+        storage: "Fridge",
+        quantity: "250",
+        measurementUnit: "g",
+        expirationDate: null,
+      };
+
+      store.addProduct(input);
+      expect(input).not.toHaveProperty("id");
+    });
+
+    it("does not add a product when name is missing", () => {
+      expect(() =>
+        pantryStore.addProduct({
+          name: "",
+          storage: "Fridge",
+          quantity: "1",
+          expirationDate: null,
+          measurementUnit: "liter",
+          categoryId: "123",
+        }),
+      ).toThrow("Name is required");
+    });
+
+    it("does not add a product when quantity is missing", () => {
+      expect(() =>
+        pantryStore.addProduct({
+          name: "Milk",
+          expirationDate: null,
+          measurementUnit: "liter",
+          quantity: "",
+          storage: "Fridge",
+          categoryId: "123",
+        }),
+      ).toThrow("Quantity is required");
+    });
+    it("trims the product name before saving", () => {
+      const store = usePantryStore();
+
+      store.addProduct({
+        name: "  Milk  ",
+        storage: "Fridge",
+        quantity: "1",
+        measurementUnit: "liter",
+        expirationDate: null,
+      });
+
+      expect(store.products[0].name).toBe("Milk");
+    });
+  });
+});

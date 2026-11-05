@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import UserProfileMenu from "@/components/UserProfileMenu.vue";
+import AddProductModal from "@/components/pantry/AddProductModal.vue";
 </script>
 
 <template>
@@ -7,30 +7,6 @@ import UserProfileMenu from "@/components/UserProfileMenu.vue";
     <h1>Dashboard</h1>
 
     <RouterLink to="/profile">Profile</RouterLink>
+    <AddProductModal />
   </main>
 </template>
-
-<style scoped>
-.dashboard-container {
-  max-width: 800px;
-  margin: 40px auto;
-  padding: 0 20px;
-  font-family: system-ui, -apple-system, sans-serif;
-}
-
-.dashboard-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-}
-
-h1 {
-  color: #333;
-  margin: 0;
-}
-
-.dashboard-content {
-  margin-top: 20px;
-}
-</style>
