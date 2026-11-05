@@ -17,6 +17,7 @@ const profile = computed(() =>
 );
 
 const form = reactive({
+  name: "",
   servingCount: 4,
   dietaryLifestyle: "None",
   allergies: [] as string[],
@@ -28,6 +29,7 @@ function loadForm() {
 
   if (!current) return;
 
+  form.name = current.name;
   form.servingCount = current.servingCount;
   form.dietaryLifestyle = current.dietaryLifestyle;
   form.allergies = [...current.allergies];
@@ -83,6 +85,7 @@ function saveProfile() {
 
   try {
     profileStore.updateProfile(current.id, {
+      name: form.name,
       servingCount: form.servingCount,
       dietaryLifestyle: form.dietaryLifestyle,
       allergies: [...form.allergies],
@@ -107,6 +110,16 @@ function saveProfile() {
 
     <form v-if="profile" @submit.prevent="saveProfile">
       <h2>{{ profile.name }}</h2>
+
+      <div>
+        <label for="profileName">Profile name</label>
+        <input
+          id="profileName"
+          v-model="form.name"
+          type="text"
+          placeholder="e.g. My Household"
+        />
+      </div>
 
       <div>
         <label for="servingCount">Serving count</label>
