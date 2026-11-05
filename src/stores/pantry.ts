@@ -39,4 +39,14 @@ export const usePantryStore = defineStore("pantry", {
       this.products.push(newProduct);
     },
   },
+  persist: {
+    afterHydrate({ store }) {
+      store.products = store.products.map((product: Product) => ({
+        ...product,
+        expirationDate: product.expirationDate
+          ? new Date(product.expirationDate)
+          : null,
+      }));
+    },
+  },
 });
