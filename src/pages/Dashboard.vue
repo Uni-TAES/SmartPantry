@@ -3,11 +3,10 @@ import UserProfileMenu from "@/components/UserProfileMenu.vue";
 </script>
 
 <template>
-  <main class="dashboard-container">
-    <header class="dashboard-header">
-      <h1>Dashboard</h1>
-      <UserProfileMenu />
-    </header>
+  <main>
+    <h1>Dashboard</h1>
+
+    <RouterLink to="/profile">Profile</RouterLink>
   </main>
 </template>
 

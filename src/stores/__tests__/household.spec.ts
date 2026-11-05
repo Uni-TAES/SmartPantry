@@ -30,6 +30,7 @@ describe("Household Store", () => {
 
   describe("Initial state", () => {
     it("should initialize with the default household values", () => {
+      expect(householdStore.name).toBe("");
       expect(householdStore.servingCount).toBe("4");
       expect(householdStore.dietaryLifestyle).toBe("None");
       expect(householdStore.allergies).toEqual([]);
@@ -126,7 +127,7 @@ describe("Household Store", () => {
 
       expect(result).toBe(false);
       expect(householdStore.errorMessage).toBe(
-        "Allergy information is required.",
+        "Please specify your allergies or confirm that you have none.",
       );
       expect(createProfile).not.toHaveBeenCalled();
     });
