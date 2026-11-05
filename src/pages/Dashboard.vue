@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ProfileSwitcher from "@/components/ProfileSwitcher.vue";
+import AddProductModal from "@/components/pantry/AddProductModal.vue";
 </script>
 
 <template>
@@ -7,5 +7,6 @@ import ProfileSwitcher from "@/components/ProfileSwitcher.vue";
     <h1>Dashboard</h1>
 
     <RouterLink to="/profile">Profile</RouterLink>
+    <AddProductModal />
   </main>
 </template>

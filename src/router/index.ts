@@ -4,6 +4,7 @@ import Dashboard from "../pages/Dashboard.vue";
 import Profile from "../pages/Profile.vue";
 import { useProfileStore } from "../stores/profile";
 import EditProfile from "../pages/EditProfile.vue";
+import Pantry from "@/pages/Pantry.vue";
 import CreateProfile from "../pages/CreateProfile.vue";
 import Profiles from "../pages/Profiles.vue";
 
@@ -41,6 +42,14 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         component: EditProfile,
         meta: { requiresProfile: true },
       },
+      {
+        path: "/pantry",
+        name: "pantry",
+        component: Pantry,
+        meta: {
+          requiresProfile: true,
+        },
+      },
     ],
   });
 
@@ -65,11 +74,9 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
 
     if (
       !onboardingCompleted &&
-      (
-        to.path === "/dashboard" ||
+      (to.path === "/dashboard" ||
         to.path === "/profile" ||
-        to.meta.requiresProfile
-      )
+        to.meta.requiresProfile)
     ) {
       return "/onboarding";
     }
