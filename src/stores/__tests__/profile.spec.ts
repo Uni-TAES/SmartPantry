@@ -206,6 +206,88 @@ describe("Profile Store", () => {
       expect(profileStore.profiles).toHaveLength(2);
     });
   });
+<<<<<<< HEAD
+  
+describe("Profile deletion", () => {
+  it("should delete the selected profile", () => {
+    const profileStore = useProfileStore();
+
+    profileStore.createProfile(createProfileData());
+    profileStore.profiles.push({
+      id: "profile-456",
+      ...createProfileData({ name: "Second Household" }),
+      createdAt: "2026-01-01T10:00:00.000Z",
+      updatedAt: "2026-01-01T10:00:00.000Z",
+    });
+
+    profileStore.deleteProfile("profile-456");
+
+    expect(profileStore.profiles).toHaveLength(1);
+    expect(profileStore.profiles[0]!.id).toBe("profile-123");
+  });
+
+  it("should select another profile when deleting the active profile", () => {
+    const profileStore = useProfileStore();
+
+    profileStore.createProfile(createProfileData());
+
+    profileStore.profiles.push({
+      id: "profile-456",
+      ...createProfileData({ name: "Second Household" }),
+      createdAt: "2026-01-01T10:00:00.000Z",
+      updatedAt: "2026-01-01T10:00:00.000Z",
+    });
+
+    profileStore.deleteProfile("profile-123");
+
+    expect(profileStore.activeProfileId).toBe("profile-456");
+    expect(profileStore.profiles).toHaveLength(1);
+  });
+
+  it("should clear the active profile when deleting the last profile", () => {
+    const profileStore = useProfileStore();
+
+    profileStore.createProfile(createProfileData());
+
+    profileStore.deleteProfile("profile-123");
+
+    expect(profileStore.profiles).toHaveLength(0);
+    expect(profileStore.activeProfileId).toBeNull();
+  });
+
+  it("should persist the deletion to localStorage", () => {
+    const profileStore = useProfileStore();
+
+    profileStore.createProfile(createProfileData());
+    profileStore.deleteProfile("profile-123");
+
+    const storedData = JSON.parse(localStorage.getItem("profiles")!);
+
+    expect(storedData.profiles).toHaveLength(0);
+    expect(storedData.activeProfileId).toBeNull();
+  });
+
+  it("should preserve the active profile when deleting a non-active profile", () => {
+    const profileStore = useProfileStore();
+
+    profileStore.createProfile(createProfileData());
+
+    profileStore.profiles.push({
+      id: "profile-456",
+      ...createProfileData({ name: "Second Household" }),
+      createdAt: "2026-01-01T10:00:00.000Z",
+      updatedAt: "2026-01-01T10:00:00.000Z",
+    });
+
+    profileStore.deleteProfile("profile-456");
+
+    expect(profileStore.activeProfileId).toBe("profile-123");
+    expect(profileStore.profiles).toHaveLength(1);
+    expect(profileStore.profiles[0]!.id).toBe("profile-123");
+  });
+});
+
+=======
 
   describe("Profile update", () => {
     const changes = {
@@ -360,4 +442,5 @@ describe("Profile Store", () => {
       expect(localStorage.getItem("profiles")).toBe(previousStorage);
     });
   });
+>>>>>>> 5afd01034752c3dd0b92b9780981c8d1e37e5c5b
 });
