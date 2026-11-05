@@ -5,6 +5,7 @@ import ProfileSwitcher from "@/components/ProfileSwitcher.vue";
 <template>
   <main>
     <h1>Dashboard</h1>
+    <ProfileSwitcher />
 
     <RouterLink to="/profile">Profile</RouterLink>
   </main>
