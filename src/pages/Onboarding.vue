@@ -46,6 +46,16 @@ function completeSetup() {
 
     <form @submit.prevent="completeSetup">
       <section>
+        <h2>Household Name</h2>
+        <label for="householdName">What should this household be called</label>
+        <input
+          id="householdName"
+          v-model="householdStore.name"
+          type="text"
+          placeholder="e.g. Holidays"
+        />
+      </section>
+      <section>
         <h2>Typical Serving Count</h2>
 
         <label for="servingCount">How many people do you cook for?</label>
@@ -97,6 +107,17 @@ function completeSetup() {
             </button>
           </li>
         </ul>
+        <div>
+          <input
+            id="noAllergies"
+            type="checkbox"
+            :checked="householdStore.noAllergies"
+            :disabled="householdStore.allergies.length > 0"
+            @change="householdStore.setNoAllergies(!householdStore.noAllergies)"
+          />
+
+          <label for="noAllergies"> I have no food allergies </label>
+        </div>
       </section>
 
       <section>
