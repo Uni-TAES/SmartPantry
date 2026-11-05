@@ -1,3 +1,4 @@
+
 import { defineStore } from "pinia";
 import { validateProfileFields } from "./profileValidation";
 
@@ -93,6 +94,36 @@ export const useProfileStore = defineStore("profile", {
       return newProfile;
     },
 
+    deleteProfile(id: string) {
+      // Remove the selected profile
+      const updatedProfiles = this.profiles.filter(
+        (p) => p.id !== id,
+      );
+
+      // Update active profile if necessary
+      let updatedActiveId = this.activeProfileId;
+
+      if (this.activeProfileId === id) {
+        updatedActiveId =
+          updatedProfiles.length > 0
+            ? updatedProfiles[0]!.id
+            : null;
+      }
+
+      // Save changes to localStorage
+      localStorage.setItem(
+        "profiles",
+        JSON.stringify({
+          profiles: updatedProfiles,
+          activeProfileId: updatedActiveId,
+        }),
+      );
+
+      // Update reactive state
+      this.profiles = updatedProfiles;
+      this.activeProfileId = updatedActiveId;
+    },
+
     setActiveProfile(id: string) {
       if (!this.profiles.some((profile) => profile.id === id)) {
         throw new Error("Household profile not found.");
@@ -109,7 +140,10 @@ export const useProfileStore = defineStore("profile", {
       this.activeProfileId = id;
     },
 
-    updateProfile(id: string, changes: HouseholdProfileChanges) {
+    updateProfile(
+      id: string,
+      changes: HouseholdProfileChanges,
+    ) {
       const existingProfile = this.profiles.find(
         (profile) => profile.id === id,
       );
