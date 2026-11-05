@@ -291,6 +291,7 @@ describe("Profile deletion", () => {
 
   describe("Profile update", () => {
     const changes = {
+      name: "Updated Household",
       servingCount: 2,
       dietaryLifestyle: "Vegetarian",
       allergies: ["Shellfish"],

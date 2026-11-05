@@ -16,6 +16,7 @@ export interface HouseholdProfile {
 
 type HouseholdProfileChanges = Pick<
   HouseholdProfile,
+    "name"
   | "servingCount"
   | "dietaryLifestyle"
   | "allergies"
@@ -186,6 +187,7 @@ export const useProfileStore = defineStore("profile", {
 
       const updatedProfile: HouseholdProfile = {
         ...existingProfile,
+        name: changes.name.trim() || "My Household",
         servingCount: changes.servingCount,
         dietaryLifestyle: changes.dietaryLifestyle,
         allergies: changes.allergies.map((allergy) => allergy.trim()),
