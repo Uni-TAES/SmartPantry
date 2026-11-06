@@ -3,6 +3,7 @@ import { onMounted, ref, onBeforeUnmount } from "vue";
 import { useRouter } from "vue-router";
 import { useProfileStore } from "../stores/profile";
 import { storeToRefs } from "pinia";
+import Button from "./ui/button/Button.vue";
 
 const router = useRouter();
 const profileStore = useProfileStore();
@@ -36,7 +37,7 @@ function closeAllMenus() {
 
 function deleteProfile(id: string) {
   const confirmacao = confirm(
-    "Tens a certeza que queres eliminar este perfil do agregado familiar?"
+    "Tens a certeza que queres eliminar este perfil do agregado familiar?",
   );
 
   if (confirmacao) {
@@ -54,25 +55,17 @@ function deleteProfile(id: string) {
 <template>
   <div class="profiles-management">
     <ul class="profile-list">
-      <li
-        v-for="profile in profiles"
-        :key="profile.id"
-        class="profile-item"
-      >
+      <li v-for="profile in profiles" :key="profile.id" class="profile-item">
         <div class="profile-circle" @click="toggleMenu($event, profile.id)">
           {{ profile.name.charAt(0).toUpperCase() }}
-          <div 
-            class="delete-container" 
+          <div
+            class="delete-container"
             :class="{ 'is-open': activeMenuId === profile.id }"
             @click.stop
           >
-            <button
-              type="button"
-              class="btn-delete"
-              @click="deleteProfile(profile.id)"
-            >
+            <Button variant="destructive" @click="deleteProfile(profile.id)">
               Eliminar
-            </button>
+            </Button>
           </div>
         </div>
       </li>
@@ -114,7 +107,7 @@ function deleteProfile(id: string) {
   left: 50%;
   transform: translateX(-50%);
   padding-top: 8px;
-  display: none; 
+  display: none;
   z-index: 10;
 }
 
