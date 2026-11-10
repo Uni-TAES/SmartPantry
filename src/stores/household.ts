@@ -1,3 +1,4 @@
+
 import { defineStore } from "pinia";
 import { useProfileStore } from "./profile";
 
@@ -9,13 +10,17 @@ export const useHouseholdStore = defineStore("household", {
 
     allergies: [] as string[],
     noAllergies: false,
+
     excludedIngredients: [] as string[],
+    noExcludedIngredients: false,
 
     errorMessage: "",
   }),
 
   actions: {
     addAllergy(value: string) {
+      if (this.noAllergies) return;
+
       const allergy = value.trim();
 
       if (!allergy) return;
@@ -24,8 +29,6 @@ export const useHouseholdStore = defineStore("household", {
         this.allergies.push(allergy);
       }
 
-      this.noAllergies = false;
-
       this.errorMessage = "";
     },
 
@@ -33,7 +36,20 @@ export const useHouseholdStore = defineStore("household", {
       this.allergies.splice(index, 1);
     },
 
+
+    setNoAllergies(value: boolean) {
+      this.noAllergies = value;
+
+      if (value) {
+        this.allergies = [];
+      }
+
+      this.errorMessage = "";
+    },
+
     addIngredient(value: string) {
+      if (this.noExcludedIngredients) return;
+
       const ingredient = value.trim();
 
       if (!ingredient) return;
@@ -43,21 +59,33 @@ export const useHouseholdStore = defineStore("household", {
       }
     },
 
-    setNoAllergies(value: boolean) {
-      if (value && this.allergies.length > 0) return;
-
-      this.noAllergies = value;
-      this.errorMessage = "";
-    },
-
     removeIngredient(index: number) {
       this.excludedIngredients.splice(index, 1);
     },
 
+    setNoExcludedIngredients(value: boolean) {
+      this.noExcludedIngredients = value;
+
+      if (value) {
+        this.excludedIngredients = [];
+      }
+
+      this.errorMessage = "";
+    },
+
     completeSetup() {
-      if (this.allergies.length === 0 && !this.noAllergies) {
+      if (!this.noAllergies && this.allergies.length === 0) {
         this.errorMessage =
           "Please specify your allergies or confirm that you have none.";
+        return false;
+      }
+
+      if (
+        !this.noExcludedIngredients &&
+        this.excludedIngredients.length === 0
+      ) {
+        this.errorMessage =
+          "Please specify excluded ingredients or confirm that you have none.";
         return false;
       }
 
@@ -69,12 +97,13 @@ export const useHouseholdStore = defineStore("household", {
           servingCount: Number(this.servingCount),
           dietaryLifestyle: this.dietaryLifestyle,
           allergies: [...this.allergies],
+          noAllergies: this.noAllergies,
           excludedIngredients: [...this.excludedIngredients],
+          noExcludedIngredients: this.noExcludedIngredients,
           isDefault: true,
         });
 
         this.errorMessage = "";
-
         return true;
       } catch (error) {
         console.error("Failed to create household profile:", error);

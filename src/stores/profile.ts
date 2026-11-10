@@ -8,7 +8,9 @@ export interface HouseholdProfile {
   servingCount: number;
   dietaryLifestyle: string;
   allergies: string[];
+  noAllergies: boolean;
   excludedIngredients: string[];
+  noExcludedIngredients: boolean;
   isDefault: boolean;
   createdAt: string;
   updatedAt: string;
@@ -16,11 +18,13 @@ export interface HouseholdProfile {
 
 type HouseholdProfileChanges = Pick<
   HouseholdProfile,
-    "name"
+  | "name"
   | "servingCount"
   | "dietaryLifestyle"
   | "allergies"
+  | "noAllergies"
   | "excludedIngredients"
+  | "noExcludedIngredients"
 >;
 
 interface ProfileState {
@@ -28,35 +32,11 @@ interface ProfileState {
   activeProfileId: string | null;
 }
 
-function loadProfiles(): ProfileState {
-  try {
-    const stored = localStorage.getItem("profiles");
-
-    if (!stored) {
-      return {
-        profiles: [],
-        activeProfileId: null,
-      };
-    }
-
-    const data = JSON.parse(stored);
-
-    return {
-      profiles: Array.isArray(data.profiles) ? data.profiles : [],
-      activeProfileId: data.activeProfileId ?? null,
-    };
-  } catch (error) {
-    console.error("Failed to load profiles:", error);
-
-    return {
-      profiles: [],
-      activeProfileId: null,
-    };
-  }
-}
-
 export const useProfileStore = defineStore("profile", {
-  state: (): ProfileState => loadProfiles(),
+  state: (): ProfileState => ({
+    profiles: [],
+    activeProfileId: null,
+  }),
 
   actions: {
     createProfile(
@@ -67,6 +47,7 @@ export const useProfileStore = defineStore("profile", {
       }
 
       validateProfileFields(profile);
+
       const now = new Date().toISOString();
 
       const newProfile: HouseholdProfile = {
@@ -77,55 +58,23 @@ export const useProfileStore = defineStore("profile", {
         updatedAt: now,
       };
 
-      const profiles = [...this.profiles, newProfile];
+      this.profiles.push(newProfile);
 
-      const activeProfileId =
-        newProfile.isDefault || !this.activeProfileId
-          ? newProfile.id
-          : this.activeProfileId;
-
-      localStorage.setItem(
-        "profiles",
-        JSON.stringify({
-          profiles,
-          activeProfileId,
-        }),
-      );
-
-      this.profiles = profiles;
-      this.activeProfileId = activeProfileId;
+      if (newProfile.isDefault || !this.activeProfileId) {
+        this.activeProfileId = newProfile.id;
+      }
 
       return newProfile;
     },
 
     deleteProfile(id: string) {
-      // Remove the selected profile
-      const updatedProfiles = this.profiles.filter(
-        (p) => p.id !== id,
+      this.profiles = this.profiles.filter(
+        (profile) => profile.id !== id,
       );
-
-      // Update active profile if necessary
-      let updatedActiveId = this.activeProfileId;
 
       if (this.activeProfileId === id) {
-        updatedActiveId =
-          updatedProfiles.length > 0
-            ? updatedProfiles[0]!.id
-            : null;
+        this.activeProfileId = this.profiles[0]?.id ?? null;
       }
-
-      // Save changes to localStorage
-      localStorage.setItem(
-        "profiles",
-        JSON.stringify({
-          profiles: updatedProfiles,
-          activeProfileId: updatedActiveId,
-        }),
-      );
-
-      // Update reactive state
-      this.profiles = updatedProfiles;
-      this.activeProfileId = updatedActiveId;
     },
 
     setActiveProfile(id: string) {
@@ -133,21 +82,10 @@ export const useProfileStore = defineStore("profile", {
         throw new Error("Household profile not found.");
       }
 
-      localStorage.setItem(
-        "profiles",
-        JSON.stringify({
-          profiles: this.profiles,
-          activeProfileId: id,
-        }),
-      );
-
       this.activeProfileId = id;
     },
 
-    updateProfile(
-      id: string,
-      changes: HouseholdProfileChanges,
-    ) {
+    updateProfile(id: string, changes: HouseholdProfileChanges) {
       const existingProfile = this.profiles.find(
         (profile) => profile.id === id,
       );
@@ -156,34 +94,11 @@ export const useProfileStore = defineStore("profile", {
         throw new Error("Household profile not found.");
       }
 
-      const allowedServingCounts = [1, 2, 4, 6];
-      const allowedLifestyles = ["None", "Vegetarian", "Vegan"];
-
-      if (!allowedServingCounts.includes(changes.servingCount)) {
-        throw new Error("Invalid serving count.");
+      if (typeof changes.name !== "string") {
+        throw new Error("Invalid profile name.");
       }
 
-      if (!allowedLifestyles.includes(changes.dietaryLifestyle)) {
-        throw new Error("Invalid dietary lifestyle.");
-      }
-
-      const lists = [
-        changes.allergies,
-        changes.excludedIngredients,
-      ];
-
-      if (
-        !lists.every(
-          (list) =>
-            Array.isArray(list) &&
-            list.every(
-              (item) =>
-                typeof item === "string" && item.trim().length > 0,
-            ),
-        )
-      ) {
-        throw new Error("Invalid allergies or excluded ingredients.");
-      }
+      validateProfileFields(changes);
 
       const updatedProfile: HouseholdProfile = {
         ...existingProfile,
@@ -191,27 +106,21 @@ export const useProfileStore = defineStore("profile", {
         servingCount: changes.servingCount,
         dietaryLifestyle: changes.dietaryLifestyle,
         allergies: changes.allergies.map((allergy) => allergy.trim()),
+        noAllergies: changes.noAllergies,
         excludedIngredients: changes.excludedIngredients.map(
           (ingredient) => ingredient.trim(),
         ),
+        noExcludedIngredients: changes.noExcludedIngredients,
         updatedAt: new Date().toISOString(),
       };
 
-      const profiles = this.profiles.map((profile) =>
+      this.profiles = this.profiles.map((profile) =>
         profile.id === id ? updatedProfile : profile,
       );
-
-      localStorage.setItem(
-        "profiles",
-        JSON.stringify({
-          profiles,
-          activeProfileId: this.activeProfileId,
-        }),
-      );
-
-      this.profiles = profiles;
 
       return updatedProfile;
     },
   },
+
+  persist: true,
 });
