@@ -1,4 +1,7 @@
-<script setup lang="ts">
+<script
+  setup
+  lang="ts"
+>
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useProfileStore } from "../stores/profile";
@@ -91,16 +94,6 @@ function deleteActiveProfile() {
     <!-- Page header -->
     <div class="mb-6 flex flex-col gap-4 sm:mb-8">
       <div>
-        <div class="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
-          <RouterLink
-            to="/dashboard"
-            class="transition-colors hover:text-foreground"
-          >
-            Dashboard
-          </RouterLink>
-          <span>/</span>
-          <span class="text-foreground">Profile</span>
-        </div>
 
         <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
           Household Profile
@@ -128,10 +121,7 @@ function deleteActiveProfile() {
     </div>
 
     <!-- Success notification -->
-    <Alert
-      v-if="showSuccess"
-      class="mb-6 border-green-500/50 text-green-700 dark:text-green-400"
-    >
+    <Alert v-if="showSuccess" class="mb-6 border-green-500/50 text-green-700 dark:text-green-400">
       <CheckCircle2 class="size-4" />
       <AlertDescription> Profile updated successfully. </AlertDescription>
     </Alert>
@@ -140,13 +130,9 @@ function deleteActiveProfile() {
       <!-- Profile overview -->
       <Card class="mb-6">
         <CardHeader>
-          <div
-            class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
-          >
+          <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div class="flex items-center gap-3">
-              <div
-                class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-              >
+              <div class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <Users class="size-6" />
               </div>
 
@@ -158,18 +144,16 @@ function deleteActiveProfile() {
               </div>
             </div>
 
-            <Badge variant="secondary" class="w-fit"> Active </Badge>
+            <Badge variant="success" class="w-fit"> Active </Badge>
           </div>
         </CardHeader>
 
         <CardContent>
           <Button class="w-full sm:w-auto" as-child>
-            <RouterLink
-              :to="{
-                name: 'edit-profile',
-                params: { id: activeProfile.id },
-              }"
-            >
+            <RouterLink :to="{
+              name: 'edit-profile',
+              params: { id: activeProfile.id },
+            }">
               <Pencil class="mr-2 size-4" />
               Update Profile
             </RouterLink>
@@ -238,15 +222,8 @@ function deleteActiveProfile() {
               <div class="min-w-0 flex-1">
                 <p class="text-sm font-medium">Allergies</p>
 
-                <div
-                  v-if="activeProfile.allergies.length"
-                  class="mt-2 flex flex-wrap gap-2"
-                >
-                  <Badge
-                    v-for="allergy in activeProfile.allergies"
-                    :key="allergy"
-                    variant="destructive"
-                  >
+                <div v-if="activeProfile.allergies.length" class="mt-2 flex flex-wrap gap-2">
+                  <Badge v-for="allergy in activeProfile.allergies" :key="allergy" variant="destructive">
                     {{ allergy }}
                   </Badge>
                 </div>
@@ -267,15 +244,8 @@ function deleteActiveProfile() {
               <div class="min-w-0 flex-1">
                 <p class="text-sm font-medium">Excluded ingredients</p>
 
-                <div
-                  v-if="activeProfile.excludedIngredients.length"
-                  class="mt-2 flex flex-wrap gap-2"
-                >
-                  <Badge
-                    v-for="ingredient in activeProfile.excludedIngredients"
-                    :key="ingredient"
-                    variant="secondary"
-                  >
+                <div v-if="activeProfile.excludedIngredients.length" class="mt-2 flex flex-wrap gap-2">
+                  <Badge v-for="ingredient in activeProfile.excludedIngredients" :key="ingredient" variant="secondary">
                     {{ ingredient }}
                   </Badge>
                 </div>
@@ -298,20 +268,14 @@ function deleteActiveProfile() {
           </CardDescription>
         </CardHeader>
 
-        <CardContent
-          class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
-        >
+        <CardContent class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <p class="text-sm text-muted-foreground">
             This action cannot be undone.
           </p>
 
           <AlertDialog>
             <AlertDialogTrigger as-child>
-              <Button
-                variant="destructive"
-                class="w-full sm:w-auto"
-                :disabled="profileStore.profiles.length <= 1"
-              >
+              <Button variant="destructive" class="w-full sm:w-auto" :disabled="profileStore.profiles.length <= 1">
                 <Trash2 class="mr-2 size-4" />
                 Delete Profile
               </Button>
@@ -323,18 +287,15 @@ function deleteActiveProfile() {
 
                 <AlertDialogDescription>
                   Are you sure you want to delete
-                  <strong>{{ activeProfile.name }}</strong
-                  >? This action cannot be undone.
+                  <strong>{{ activeProfile.name }}</strong>? This action cannot be undone.
                 </AlertDialogDescription>
               </AlertDialogHeader>
 
               <AlertDialogFooter>
                 <AlertDialogCancel> Cancel </AlertDialogCancel>
 
-                <AlertDialogAction
-                  class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  @click="deleteActiveProfile"
-                >
+                <AlertDialogAction class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  @click="deleteActiveProfile">
                   Delete Profile
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -343,10 +304,7 @@ function deleteActiveProfile() {
         </CardContent>
       </Card>
 
-      <p
-        v-if="profileStore.profiles.length <= 1"
-        class="mt-3 text-xs text-muted-foreground"
-      >
+      <p v-if="profileStore.profiles.length <= 1" class="mt-3 text-xs text-muted-foreground">
         You cannot delete the last remaining household profile.
       </p>
     </template>

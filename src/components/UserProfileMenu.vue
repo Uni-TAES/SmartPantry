@@ -1,4 +1,7 @@
-<script setup lang="ts">
+<script
+  setup
+  lang="ts"
+>
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
@@ -66,9 +69,7 @@ function confirmDelete() {
 <template>
   <main class="container mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
     <!-- Page header -->
-    <div
-      class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
-    >
+    <div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div>
         <div class="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
           <Users class="size-4" />
@@ -104,28 +105,15 @@ function confirmDelete() {
     </div>
 
     <!-- Profiles grid -->
-    <div
-      v-if="profiles.length"
-      class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-    >
-      <Card
-        v-for="profile in profiles"
-        :key="profile.id"
-        class="relative transition-colors"
-        :class="
-          profile.id === activeProfileId
-            ? 'border-primary/50 bg-primary/[0.02]'
-            : ''
-        "
-      >
-        <CardHeader
-          class="flex flex-row items-start justify-between gap-3 space-y-0"
-        >
+    <div v-if="profiles.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <Card v-for="profile in profiles" :key="profile.id" class="relative transition-colors" :class="profile.id === activeProfileId
+          ? 'border-primary/50 bg-primary/[0.02]'
+          : ''
+        ">
+        <CardHeader class="flex flex-row items-start justify-between gap-3 space-y-0">
           <div class="flex min-w-0 items-center gap-3">
             <Avatar class="size-12 shrink-0">
-              <AvatarFallback
-                class="bg-primary/10 text-lg font-semibold text-primary"
-              >
+              <AvatarFallback class="bg-primary/10 text-lg font-semibold text-primary">
                 {{ profile.name.charAt(0).toUpperCase() }}
               </AvatarFallback>
             </Avatar>
@@ -143,33 +131,23 @@ function confirmDelete() {
 
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
-              <Button
-                variant="ghost"
-                size="icon"
-                class="size-8 shrink-0"
-                :aria-label="`Options for ${profile.name}`"
-              >
+              <Button variant="ghost" size="icon" class="size-8 shrink-0" :aria-label="`Options for ${profile.name}`">
                 <MoreHorizontal class="size-4" />
               </Button>
             </DropdownMenuTrigger>
 
             <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                @select="
-                  router.push({
-                    name: 'edit-profile',
-                    params: { id: profile.id },
-                  })
-                "
-              >
+              <DropdownMenuItem @select="
+                router.push({
+                  name: 'edit-profile',
+                  params: { id: profile.id },
+                })
+                ">
                 <Pencil class="mr-2 size-4" />
                 Edit profile
               </DropdownMenuItem>
 
-              <DropdownMenuItem
-                class="text-destructive focus:text-destructive"
-                @select="profileToDelete = profile.id"
-              >
+              <DropdownMenuItem class="text-destructive focus:text-destructive" @select="profileToDelete = profile.id">
                 <Trash2 class="mr-2 size-4" />
                 Delete profile
               </DropdownMenuItem>
@@ -179,9 +157,7 @@ function confirmDelete() {
 
         <CardContent class="space-y-4">
           <div>
-            <p
-              class="text-xs font-medium uppercase tracking-wide text-muted-foreground"
-            >
+            <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Dietary lifestyle
             </p>
             <p class="mt-1 text-sm">
@@ -190,7 +166,7 @@ function confirmDelete() {
           </div>
 
           <div class="flex items-center justify-between gap-2">
-            <Badge v-if="profile.id === activeProfileId" variant="secondary">
+            <Badge v-if="profile.id === activeProfileId" variant="success">
               <CheckCircle2 class="mr-1 size-3" />
               Active household
             </Badge>
@@ -204,9 +180,7 @@ function confirmDelete() {
     <!-- Empty state -->
     <Card v-else>
       <CardContent class="flex flex-col items-center py-12 text-center">
-        <div
-          class="mb-4 flex size-14 items-center justify-center rounded-full bg-muted"
-        >
+        <div class="mb-4 flex size-14 items-center justify-center rounded-full bg-muted">
           <Users class="size-7 text-muted-foreground" />
         </div>
 
@@ -226,32 +200,26 @@ function confirmDelete() {
     </Card>
 
     <!-- Delete confirmation -->
-    <AlertDialog
-      :open="profileToDelete !== null"
-      @update:open="
-        (open) => {
-          if (!open) profileToDelete = null;
-        }
-      "
-    >
+    <AlertDialog :open="profileToDelete !== null" @update:open="
+      (open) => {
+        if (!open) profileToDelete = null;
+      }
+    ">
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle> Delete household profile? </AlertDialogTitle>
 
           <AlertDialogDescription>
             Are you sure you want to delete
-            <strong>{{ selectedProfile?.name }}</strong
-            >? This action cannot be undone.
+            <strong>{{ selectedProfile?.name }}</strong>? This action cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
 
         <AlertDialogFooter>
           <AlertDialogCancel> Cancel </AlertDialogCancel>
 
-          <AlertDialogAction
-            class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            @click="confirmDelete"
-          >
+          <AlertDialogAction class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            @click="confirmDelete">
             <Trash2 class="mr-2 size-4" />
             Delete profile
           </AlertDialogAction>

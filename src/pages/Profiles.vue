@@ -1,4 +1,7 @@
-<script setup lang="ts">
+<script
+  setup
+  lang="ts"
+>
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { useProfileStore } from "@/stores/profile";
@@ -37,15 +40,10 @@ function setActiveProfile(id: string) {
 <template>
   <main class="container mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
     <!-- Page header -->
-    <div
-      class="mb-6 flex flex-col justify-between gap-4 sm:mb-8 sm:flex-row sm:items-end"
-    >
+    <div class="mb-6 flex flex-col justify-between gap-4 sm:mb-8 sm:flex-row sm:items-end">
       <div>
         <div class="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
-          <RouterLink
-            to="/dashboard"
-            class="transition-colors hover:text-foreground"
-          >
+          <RouterLink to="/dashboard" class="transition-colors hover:text-foreground">
             Dashboard
           </RouterLink>
           <span>/</span>
@@ -81,9 +79,7 @@ function setActiveProfile(id: string) {
     <div class="mb-6 grid gap-4 sm:grid-cols-2">
       <Card>
         <CardContent class="flex items-center gap-3 p-5">
-          <div
-            class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-          >
+          <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Users class="size-5" />
           </div>
           <div>
@@ -103,9 +99,7 @@ function setActiveProfile(id: string) {
 
       <Card>
         <CardContent class="flex items-center gap-3 p-5">
-          <div
-            class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-green-500/10 text-green-600"
-          >
+          <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-green-500/10 text-green-600">
             <CheckCircle2 class="size-5" />
           </div>
           <div>
@@ -132,22 +126,14 @@ function setActiveProfile(id: string) {
     </div>
 
     <div v-if="profiles.length" class="grid gap-4 md:grid-cols-2">
-      <Card
-        v-for="profile in profiles"
-        :key="profile.id"
-        class="flex flex-col transition-colors"
-        :class="
-          profile.id === profileStore.activeProfileId
-            ? 'border-primary/50 bg-primary/[0.02]'
-            : ''
-        "
-      >
+      <Card v-for="profile in profiles" :key="profile.id" class="flex flex-col transition-colors" :class="profile.id === profileStore.activeProfileId
+          ? 'border-primary/50 bg-primary/[0.02]'
+          : ''
+        ">
         <CardHeader class="pb-3">
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
-              <div
-                class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted"
-              >
+              <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted">
                 <UserRound class="size-5 text-muted-foreground" />
               </div>
 
@@ -162,11 +148,7 @@ function setActiveProfile(id: string) {
               </div>
             </div>
 
-            <Badge
-              v-if="profile.id === profileStore.activeProfileId"
-              variant="secondary"
-              class="shrink-0"
-            >
+            <Badge v-if="profile.id === profileStore.activeProfileId" variant="success" class="shrink-0">
               <CheckCircle2 class="mr-1 size-3" />
               Active
             </Badge>
@@ -189,12 +171,8 @@ function setActiveProfile(id: string) {
           <Separator class="my-4" />
 
           <div class="flex flex-col gap-2 sm:flex-row">
-            <Button
-              v-if="profile.id !== profileStore.activeProfileId"
-              variant="success"
-              class="flex-1"
-              @click="setActiveProfile(profile.id)"
-            >
+            <Button v-if="profile.id !== profileStore.activeProfileId" variant="success" class="flex-1"
+              @click="setActiveProfile(profile.id)">
               <CheckCircle2 class="mr-2 size-4" />
               Set as active
             </Button>
@@ -205,9 +183,7 @@ function setActiveProfile(id: string) {
             </Button>
 
             <Button variant="outline" class="flex-1" as-child>
-              <RouterLink
-                :to="{ name: 'edit-profile', params: { id: profile.id } }"
-              >
+              <RouterLink :to="{ name: 'edit-profile', params: { id: profile.id } }">
                 <Pencil class="mr-2 size-4" />
                 Edit
               </RouterLink>
