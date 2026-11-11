@@ -2,8 +2,8 @@
   setup
   lang="ts"
 >
-import { computed } from "vue";
-import { useRouter } from "vue-router";
+import { computed, h, onMounted, onUnmounted } from "vue";
+import { RouterLink, useRouter } from "vue-router";
 import { useProfileStore } from "@/stores/profile";
 
 import { Button } from "@/components/ui/button";
@@ -26,56 +26,53 @@ import {
   ArrowLeft,
   Utensils,
 } from "lucide-vue-next";
+import AppBar from "@/components/AppBar.vue";
+import { useAppBar } from "@/composables/useAppBar";
 
 const profileStore = useProfileStore();
 const router = useRouter();
+const { setAppBar, resetAppBar } = useAppBar();
 
 const profiles = computed(() => profileStore.profiles);
 
 function setActiveProfile(id: string) {
   profileStore.setActiveProfile(id);
 }
+
+onMounted(() => {
+  setAppBar({
+    title: "Profiles",
+    left: () =>
+      h(
+        Button,
+        {
+          variant: "ghost",
+          size: "icon",
+          onClick: () => router.back(),
+        },
+        () => h(ArrowLeft, { class: "size-5" })
+      ),
+    right: () =>
+      h(
+        Button,
+        { variant: "outline", size: "sm", asChild: true },
+        () =>
+          h(RouterLink, { to: "/profiles/new" }, () => [
+            h(Plus, { class: "mr-2 size-4" }),
+            "New",
+          ])
+      ),
+  });
+});
+
+onUnmounted(() => {
+  resetAppBar();
+});
 </script>
 
 <template>
   <main class="container mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
-    <!-- Page header -->
-    <div class="mb-6 flex flex-col justify-between gap-4 sm:mb-8 sm:flex-row sm:items-end">
-      <div>
-        <div class="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
-          <RouterLink to="/dashboard" class="transition-colors hover:text-foreground">
-            Dashboard
-          </RouterLink>
-          <span>/</span>
-          <span class="text-foreground">Household profiles</span>
-        </div>
 
-        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
-          Household Profiles
-        </h1>
-        <p class="mt-1 text-sm text-muted-foreground sm:text-base">
-          Manage your households and switch between their preferences.
-        </p>
-      </div>
-
-      <div class="flex flex-col gap-2 sm:flex-row">
-        <Button variant="outline" as-child>
-          <RouterLink to="/profile">
-            <ArrowLeft class="mr-2 size-4" />
-            Back to profile
-          </RouterLink>
-        </Button>
-
-        <Button as-child>
-          <RouterLink to="/profiles/new">
-            <Plus class="mr-2 size-4" />
-            New profile
-          </RouterLink>
-        </Button>
-      </div>
-    </div>
-
-    <!-- Profile summary -->
     <div class="mb-6 grid gap-4 sm:grid-cols-2">
       <Card>
         <CardContent class="flex items-center gap-3 p-5">
@@ -127,8 +124,8 @@ function setActiveProfile(id: string) {
 
     <div v-if="profiles.length" class="grid gap-4 md:grid-cols-2">
       <Card v-for="profile in profiles" :key="profile.id" class="flex flex-col transition-colors" :class="profile.id === profileStore.activeProfileId
-          ? 'border-primary/50 bg-primary/[0.02]'
-          : ''
+        ? 'border-primary/50 bg-primary/[0.02]'
+        : ''
         ">
         <CardHeader class="pb-3">
           <div class="flex items-start justify-between gap-3">
