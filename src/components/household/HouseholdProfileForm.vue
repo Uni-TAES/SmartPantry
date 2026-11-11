@@ -92,7 +92,8 @@ function updateServingCount(value: AcceptableValue) {
         <div class="space-y-2">
           <Label for="household-name">Profile name</Label>
 
-          <Input id="household-name" v-model="form.name" placeholder="e.g. My Household" required />
+          <Input id="household-name" v-model="form.name" placeholder="e.g. My Household" required
+            data-testId="profile_name_input" />
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
