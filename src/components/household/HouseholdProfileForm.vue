@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/card";
 
 import TagInput from "./TagInput.vue";
+import type { AcceptableValue } from "reka-ui";
 
 withDefaults(
   defineProps<{
@@ -72,10 +73,8 @@ function setNoExcludedIngredients(value: boolean) {
   }
 }
 
-function updateServingCount(value: string | undefined) {
-  if (value !== undefined) {
-    form.value.servingCount = Number(value);
-  }
+function updateServingCount(value: AcceptableValue) {
+  form.value.servingCount = Number(value);
 }
 </script>
 

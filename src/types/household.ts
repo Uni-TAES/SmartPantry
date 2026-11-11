@@ -7,4 +7,5 @@ export interface HouseholdProfileFormValues {
   noAllergies: boolean;
   excludedIngredients: string[];
   noExcludedIngredients: boolean;
+
 }

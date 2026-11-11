@@ -23,7 +23,7 @@ function handleSubmit() {
 
 <template>
   <main class="container mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
-    <div class="mb-6 space-y-2">
+    <!-- <div class="mb-6 space-y-2">
       <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
         Set up your household
       </h1>
@@ -32,7 +32,7 @@ function handleSubmit() {
         Tell us a little about your household to personalise your pantry
         experience.
       </p>
-    </div>
+    </div> -->
 
     <HouseholdProfileForm v-model="form" title="Household details"
       description="Set up your household information and food preferences." submit-label="Complete setup"
