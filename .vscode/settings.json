@@ -7,6 +7,8 @@
   },
   "typescript.tsdk": "node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": true,
+  "vue.server.hybridMode": false,
+  "vue.server.maxOldSpaceSize": 4096,
   "editor.formatOnSave": true,
   "[vue]": {
     "editor.defaultFormatter": "Vue.volar",

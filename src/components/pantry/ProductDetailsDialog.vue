@@ -31,7 +31,16 @@ const emit = defineEmits<{
 
 const isEditing = ref(false);
 
-const form = ref({
+
+type Form = {
+  name: string,
+  storage: string,
+  quantity: number,
+  measurementUnit: string,
+  expirationDate: string | undefined
+}
+
+const form = ref<Form>({
   name: "",
   storage: "",
   quantity: 1,
@@ -68,7 +77,7 @@ function startEditing() {
   form.value = {
     name: props.product.name,
     storage: props.product.storage,
-    quantity: props.product.quantity,
+    quantity: Number(props.product.quantity),
     measurementUnit: props.product.measurementUnit,
     expirationDate: props.product.expirationDate
       ? new Date(props.product.expirationDate).toISOString().split("T")[0]
