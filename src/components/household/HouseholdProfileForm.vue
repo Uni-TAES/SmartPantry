@@ -30,6 +30,7 @@ import type { AcceptableValue } from "reka-ui";
 
 withDefaults(
   defineProps<{
+    testId?: string
     title?: string;
     description?: string;
     errorMessage?: string;
@@ -38,6 +39,7 @@ withDefaults(
     submitting?: boolean;
   }>(),
   {
+    testId: "",
     title: "Household details",
     description: "Manage your household information and food preferences.",
     submitLabel: "Save changes",
@@ -78,7 +80,7 @@ function updateServingCount(value: AcceptableValue) {
 }
 </script>
 
-<template>
+<template @data-testId="{{ testId }}">
   <Card>
     <CardHeader>
       <CardTitle>{{ title }}</CardTitle>
