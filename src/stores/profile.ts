@@ -32,7 +32,7 @@ interface ProfileState {
   activeProfileId: string | null;
 }
 
-export const useProfileStore = defineStore("profile", {
+export const useProfileStore = defineStore("profiles", {
   state: (): ProfileState => ({
     profiles: [],
     activeProfileId: null,

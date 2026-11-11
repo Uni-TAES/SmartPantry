@@ -17,6 +17,7 @@ const props = defineProps<{
   noneLabel: string;
   modelValue: string[];
   noItems: boolean;
+  testId: string
 }>();
 
 const emit = defineEmits<{
@@ -56,27 +57,28 @@ function toggleNoItems(value: boolean | "indeterminate") {
   }
 }
 </script>
-
 <template>
-  <div class="space-y-3">
+  <div class="space-y-3" :data-testid="`${testId}-section`">
     <div class="space-y-2">
       <Label>{{ label }}</Label>
 
       <div class="flex gap-2">
-        <Input v-model="input" :disabled="noItems" :placeholder="placeholder" @keydown.enter.prevent="addItem" />
+        <Input v-model="input" :data-testid="`${testId}-input`" :disabled="noItems" :placeholder="placeholder"
+          @keydown.enter.prevent="addItem" />
 
-        <Button type="button" :disabled="noItems || !input.trim()" @click="addItem">
+        <Button type="button" :data-testid="`${testId}-add`" :disabled="noItems || !input.trim()" @click="addItem">
           <Plus class="size-4" />
         </Button>
       </div>
     </div>
 
     <div v-if="modelValue.length" class="flex flex-wrap gap-2">
-      <Badge v-for="(item, index) in modelValue" :key="item" variant="secondary" class="gap-1 pr-1">
+      <Badge v-for="(item, index) in modelValue" :key="item" variant="secondary" class="gap-1 pr-1"
+        :data-testid="`${testId}-item-${index}`">
         {{ item }}
 
-        <Button type="button" variant="ghost" size="icon" class="size-5 rounded-full" :disabled="noItems"
-          @click="removeItem(index)">
+        <Button type="button" variant="ghost" size="icon" class="size-5 rounded-full"
+          :data-testid="`${testId}-remove-${index}`" :disabled="noItems" @click="removeItem(index)">
           <X class="size-3" />
           <span class="sr-only">Remove {{ item }}</span>
         </Button>
@@ -84,7 +86,8 @@ function toggleNoItems(value: boolean | "indeterminate") {
     </div>
 
     <div class="flex items-center gap-2">
-      <Checkbox :id="checkboxId" :model-value="noItems" @update:model-value="toggleNoItems" />
+      <Checkbox :id="checkboxId" :data-testid="`${testId}-none`" :model-value="noItems"
+        @update:model-value="toggleNoItems" />
 
       <Label :for="checkboxId" class="cursor-pointer text-sm font-normal text-muted-foreground">
         {{ noneLabel }}

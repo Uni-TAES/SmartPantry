@@ -37,6 +37,6 @@ function handleSubmit() {
     <HouseholdProfileForm v-model="form" title="Household details"
       description="Set up your household information and food preferences." submit-label="Complete setup"
       :show-cancel="false" :submitting="isSubmitting" :error-message="householdStore.errorMessage"
-      @submit="handleSubmit" />
+      @submit="handleSubmit" test-id="onboarding" />
   </main>
 </template>

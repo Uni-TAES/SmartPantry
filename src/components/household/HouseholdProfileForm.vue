@@ -80,8 +80,8 @@ function updateServingCount(value: AcceptableValue) {
 }
 </script>
 
-<template @data-testId="{{ testId }}">
-  <Card>
+<template>
+  <Card :data-testId="testId">
     <CardHeader>
       <CardTitle>{{ title }}</CardTitle>
       <CardDescription>{{ description }}</CardDescription>
@@ -103,15 +103,23 @@ function updateServingCount(value: AcceptableValue) {
             <Label for="serving-count">Serving count</Label>
 
             <Select :model-value="String(form.servingCount)" @update:model-value="updateServingCount">
-              <SelectTrigger id="serving-count" class="w-full">
+              <SelectTrigger id="serving-count" data-testid="serving-count" class="w-full">
                 <SelectValue placeholder="Select serving count" />
               </SelectTrigger>
 
               <SelectContent>
-                <SelectItem value="1">1 person</SelectItem>
-                <SelectItem value="2">2 people</SelectItem>
-                <SelectItem value="4">4 people</SelectItem>
-                <SelectItem value="6">6 people</SelectItem>
+                <SelectItem value="1" data-testid="serving-count-1">
+                  1 person
+                </SelectItem>
+                <SelectItem value="2" data-testid="serving-count-2">
+                  2 people
+                </SelectItem>
+                <SelectItem value="4" data-testid="serving-count-4">
+                  4 people
+                </SelectItem>
+                <SelectItem value="6" data-testid="serving-count-6">
+                  6 people
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -120,14 +128,20 @@ function updateServingCount(value: AcceptableValue) {
             <Label for="dietary-lifestyle">Dietary lifestyle</Label>
 
             <Select v-model="form.dietaryLifestyle">
-              <SelectTrigger id="dietary-lifestyle" class="w-full">
+              <SelectTrigger id="dietary-lifestyle" data-testid="dietary-lifestyle" class="w-full">
                 <SelectValue placeholder="Select dietary lifestyle" />
               </SelectTrigger>
 
               <SelectContent>
-                <SelectItem value="None">None</SelectItem>
-                <SelectItem value="Vegetarian">Vegetarian</SelectItem>
-                <SelectItem value="Vegan">Vegan</SelectItem>
+                <SelectItem value="None" data-testid="dietary-lifestyle-none">
+                  None
+                </SelectItem>
+                <SelectItem value="Vegetarian" data-testid="dietary-lifestyle-vegetarian">
+                  Vegetarian
+                </SelectItem>
+                <SelectItem value="Vegan" data-testid="dietary-lifestyle-vegan">
+                  Vegan
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -136,12 +150,12 @@ function updateServingCount(value: AcceptableValue) {
         <Separator />
 
         <TagInput v-model="form.allergies" :no-items="form.noAllergies" label="Allergies" placeholder="e.g. Peanuts"
-          none-label="I have no food allergies" @update:no-items="setNoAllergies" />
+          none-label="I have no food allergies" @update:no-items="setNoAllergies" test-id="allergies" />
         <Separator />
 
         <TagInput v-model="form.excludedIngredients" label="Excluded ingredients" placeholder="e.g. Mushrooms"
           none-label="I have no excluded ingredients" :no-items="form.noExcludedIngredients"
-          @update:no-items="setNoExcludedIngredients" />
+          @update:no-items="setNoExcludedIngredients" test-id="ingredients" />
 
         <p v-if="errorMessage" role="alert" class="text-sm font-medium text-destructive">
           {{ errorMessage }}
