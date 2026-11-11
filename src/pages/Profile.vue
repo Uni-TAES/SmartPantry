@@ -2,8 +2,8 @@
   setup
   lang="ts"
 >
-import { computed, onMounted, onUnmounted, ref } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, h, onMounted, onUnmounted, ref } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import { useProfileStore } from "../stores/profile";
 
 import { Button } from "@/components/ui/button";
@@ -37,9 +37,9 @@ import {
   Ban,
   Pencil,
   Trash2,
-  ArrowLeft,
   Settings2,
 } from "lucide-vue-next";
+import { useAppBar } from "@/composables/useAppBar.ts";
 
 const profileStore = useProfileStore();
 const route = useRoute();
@@ -87,40 +87,32 @@ function deleteActiveProfile() {
     );
   }
 }
+
+const { setAppBar, resetAppBar } = useAppBar()
+onMounted(() => {
+  setAppBar({
+    title: "Profiles",
+    right: () =>
+      h(
+        Button,
+        { variant: "outline", size: "sm", asChild: true },
+        () =>
+          h(RouterLink, { to: "/profiles" }, () => [
+            h(Settings2, { class: "mr-2 size-4" }),
+            "Manage profiles",
+          ])
+      ),
+  })
+})
+
+onUnmounted(() => {
+  resetAppBar()
+})
 </script>
 
 <template>
   <main class="container mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
-    <!-- Page header -->
-    <div class="mb-6 flex flex-col gap-4 sm:mb-8">
-      <div>
 
-        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
-          Household Profile
-        </h1>
-        <p class="mt-1 text-sm text-muted-foreground sm:text-base">
-          View and manage your household preferences.
-        </p>
-      </div>
-
-      <div class="flex flex-wrap gap-2">
-        <Button variant="outline" as-child>
-          <RouterLink to="/dashboard">
-            <ArrowLeft class="mr-2 size-4" />
-            Dashboard
-          </RouterLink>
-        </Button>
-
-        <Button variant="outline" as-child>
-          <RouterLink to="/profiles">
-            <Settings2 class="mr-2 size-4" />
-            Manage profiles
-          </RouterLink>
-        </Button>
-      </div>
-    </div>
-
-    <!-- Success notification -->
     <Alert v-if="showSuccess" class="mb-6 border-green-500/50 text-green-700 dark:text-green-400">
       <CheckCircle2 class="size-4" />
       <AlertDescription> Profile updated successfully. </AlertDescription>
@@ -148,7 +140,7 @@ function deleteActiveProfile() {
           </div>
         </CardHeader>
 
-        <CardContent>
+        <CardContent class="flex flex-col gap-2 sm:flex-row">
           <Button class="w-full sm:w-auto" as-child>
             <RouterLink :to="{
               name: 'edit-profile',
@@ -156,6 +148,13 @@ function deleteActiveProfile() {
             }">
               <Pencil class="mr-2 size-4" />
               Update Profile
+            </RouterLink>
+          </Button>
+
+          <Button class="w-full sm:w-auto" variant="outline" as-child>
+            <RouterLink to="/profiles">
+              <Settings2 class="mr-2 size-4" />
+              Manage Profile
             </RouterLink>
           </Button>
         </CardContent>
