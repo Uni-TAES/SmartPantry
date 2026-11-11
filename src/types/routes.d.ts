@@ -4,6 +4,7 @@ declare module "vue-router" {
   interface RouteMeta {
     requiresProfile?: boolean;
     hideMobileNavigation?: boolean;
+    hideAppBar?: boolean
     navigation?: {
       label: string;
       icon: Component;
@@ -12,4 +13,4 @@ declare module "vue-router" {
   }
 }
 
-export {};
+export { };

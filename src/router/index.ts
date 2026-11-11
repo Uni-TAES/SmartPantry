@@ -17,6 +17,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         path: "/dashboard",
         component: Dashboard,
         meta: {
+          hideAppBar: true,
           navigation: {
             label: "Dashboard",
             icon: House,
@@ -28,6 +29,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         path: "/onboarding",
         component: Onboarding,
         meta: {
+          hideAppBar: true,
           hideMobileNavigation: true,
         },
       },
@@ -66,6 +68,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         component: Pantry,
         meta: {
           requiresProfile: true,
+          hideAppBar: true,
           navigation: {
             label: "Pantry",
             icon: Package,
