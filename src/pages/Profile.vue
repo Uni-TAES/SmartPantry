@@ -1,8 +1,5 @@
-<script
-  setup
-  lang="ts"
->
-import { computed, h, onMounted, onUnmounted, ref } from "vue";
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { useProfileStore } from "../stores/profile";
 
@@ -39,7 +36,6 @@ import {
   Trash2,
   Settings2,
 } from "lucide-vue-next";
-import { useAppBar } from "@/composables/useAppBar.ts";
 
 const profileStore = useProfileStore();
 const route = useRoute();
@@ -88,26 +84,7 @@ function deleteActiveProfile() {
   }
 }
 
-const { setAppBar, resetAppBar } = useAppBar()
-onMounted(() => {
-  setAppBar({
-    title: "Profiles",
-    right: () =>
-      h(
-        Button,
-        { variant: "outline", size: "sm", asChild: true },
-        () =>
-          h(RouterLink, { to: "/profiles" }, () => [
-            h(Settings2, { class: "mr-2 size-4" }),
-            "Manage profiles",
-          ])
-      ),
-  })
-})
 
-onUnmounted(() => {
-  resetAppBar()
-})
 </script>
 
 <template>
@@ -154,7 +131,7 @@ onUnmounted(() => {
           <Button class="w-full sm:w-auto" variant="outline" as-child>
             <RouterLink to="/profiles">
               <Settings2 class="mr-2 size-4" />
-              Manage Profile
+              Manage Profiles
             </RouterLink>
           </Button>
         </CardContent>

@@ -37,6 +37,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         path: "/profile",
         component: Profile,
         meta: {
+          hideAppBar: true,
           navigation: {
             label: "Profile",
             icon: User,
