@@ -12,7 +12,11 @@ const {
 <template>
     <nav v-if="!isNavigationHidden" aria-label="Main navigation" class="hidden border-b bg-background md:block">
         <div class="container mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
-            <span class="mr-auto font-semibold">SmartPantry</span>
+            <RouterLink to="/dashboard"
+                class="mr-auto rounded-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="SmartPantry — Dashboard">
+                SmartPantry
+            </RouterLink>
 
             <Button v-for="item in navigation" :key="item.path" :variant="isActive(item.path) ? 'secondary' : 'ghost'"
                 as-child>
