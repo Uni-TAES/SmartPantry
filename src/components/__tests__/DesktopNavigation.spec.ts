@@ -114,4 +114,19 @@ describe.each([
         expect(router.currentRoute.value.path).toBe("/onboarding");
         expect(wrapper.find("nav").exists()).toBe(false);
     });
+
+    if (component === DesktopNavigation) {
+        it("returns to Dashboard when clicking SmartPantry", async () => {
+            await router.push("/pantry");
+            await flushPromises();
+
+            await wrapper
+                .get('a[aria-label="SmartPantry — Dashboard"]')
+                .trigger("click");
+
+            await flushPromises();
+
+            expect(router.currentRoute.value.path).toBe("/dashboard");
+        });
+    }
 });
