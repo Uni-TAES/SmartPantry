@@ -30,7 +30,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         component: Onboarding,
         meta: {
           hideAppBar: true,
-          hideMobileNavigation: true,
+          hideNavigation: true,
         },
       },
       {

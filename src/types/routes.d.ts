@@ -4,7 +4,7 @@ declare module "vue-router" {
   interface RouteMeta {
     requiresProfile?: boolean;
     navigationParent?: string;
-    hideMobileNavigation?: boolean;
+    hideNavigation?: boolean;
     hideAppBar?: boolean
     navigation?: {
       label: string;

@@ -16,7 +16,7 @@ export function useNavigation() {
     );
 
     const isNavigationHidden = computed(
-        () => route.meta.hideMobileNavigation === true,
+        () => route.meta.hideNavigation === true,
     );
 
     function isActive(path: string): boolean {
