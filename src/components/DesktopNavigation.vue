@@ -10,7 +10,8 @@ const {
 </script>
 
 <template>
-    <nav v-if="!isNavigationHidden" aria-label="Main navigation" class="hidden border-b bg-background md:block">
+    <nav v-if="!isNavigationHidden" aria-label="Main navigation"
+        class="sticky top-0 z-40 hidden border-b bg-background md:block">
         <div class="container mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
             <RouterLink to="/dashboard"
                 class="mr-auto rounded-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
