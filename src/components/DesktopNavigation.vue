@@ -1,0 +1,26 @@
+<script setup lang="ts">
+import { Button } from "@/components/ui/button";
+import { useNavigation } from "@/composables/useNavigation";
+
+const {
+    navigation,
+    isNavigationHidden,
+    isActive,
+} = useNavigation();
+</script>
+
+<template>
+    <nav v-if="!isNavigationHidden" aria-label="Main navigation" class="hidden border-b bg-background md:block">
+        <div class="container mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
+            <span class="mr-auto font-semibold">SmartPantry</span>
+
+            <Button v-for="item in navigation" :key="item.path" :variant="isActive(item.path) ? 'secondary' : 'ghost'"
+                as-child>
+                <RouterLink :to="item.path" :aria-current="isActive(item.path) ? 'page' : undefined">
+                    <component :is="item.meta.navigation!.icon" class="size-4" aria-hidden="true" />
+                    <span>{{ item.meta.navigation!.label }}</span>
+                </RouterLink>
+            </Button>
+        </div>
+    </nav>
+</template>
