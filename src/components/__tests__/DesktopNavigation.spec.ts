@@ -4,10 +4,14 @@ import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory } from "vue-router";
 
 import DesktopNavigation from "../DesktopNavigation.vue";
+import MobileNavigation from "../MobileNavigation.vue";
 import { createAppRouter } from "../../router";
 import { useProfileStore } from "../../stores/profile";
 
-describe("Desktop navigation", () => {
+describe.each([
+    { name: "Desktop", component: DesktopNavigation },
+    { name: "Mobile", component: MobileNavigation },
+])("$name navigation", ({ component }) => {
     let wrapper: VueWrapper;
     let router: ReturnType<typeof createAppRouter>;
 
@@ -30,7 +34,7 @@ describe("Desktop navigation", () => {
         await router.push("/dashboard");
         await router.isReady();
 
-        wrapper = mount(DesktopNavigation, {
+        wrapper = mount(component, {
             global: {
                 plugins: [pinia, router],
             },
@@ -42,8 +46,10 @@ describe("Desktop navigation", () => {
     });
 
     it("provides links to the main pages", () => {
-        expect(wrapper.get('a[href="/dashboard"]').text())
-            .toBe("SmartPantry");
+        if (component === DesktopNavigation) {
+            expect(wrapper.get('a[href="/dashboard"]').text())
+                .toBe("SmartPantry");
+        }
 
         expect(wrapper.get('a[href="/pantry"]').text())
             .toBe("Pantry");
