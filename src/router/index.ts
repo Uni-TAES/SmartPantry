@@ -8,16 +8,12 @@ import Pantry from "@/pages/Pantry.vue";
 import CreateProfile from "../pages/CreateProfile.vue";
 import Profiles from "../pages/Profiles.vue";
 import { House, Package, User } from "lucide-vue-next";
-import BarcodeScanner from "@/pages/BarcodeScanner.vue";
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
     history,
     routes: [
-      {
-        path: '/dev/barcode',
-        component: BarcodeScanner
-      },
+
       {
         path: "/dashboard",
         component: Dashboard,

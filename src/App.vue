@@ -8,9 +8,12 @@ import MobileNavigation from "./components/MobileNavigation.vue";
 </script>
 
 <template>
-  <AppBar />
-  <div class="min-h-screen pb-20 md:pb-0">
-    <RouterView />
+  <div class="flex min-h-screen flex-col">
+    <AppBar />
+
+    <main class="flex-1 pb-20 md:pb-0">
+      <RouterView />
+    </main>
   </div>
 
   <MobileNavigation />
