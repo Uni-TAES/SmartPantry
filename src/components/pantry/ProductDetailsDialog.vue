@@ -1,0 +1,223 @@
+<script
+  setup
+  lang="ts"
+>
+import { computed, ref, watch } from "vue";
+import type { Product } from "@/stores/pantry";
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+
+const props = defineProps<{
+  product: Product;
+  open: boolean;
+}>();
+
+const emit = defineEmits<{
+  "update:open": [value: boolean];
+}>();
+
+const isEditing = ref(false);
+
+
+type Form = {
+  name: string,
+  storage: string,
+  quantity: number,
+  measurementUnit: string,
+  expirationDate: string | undefined
+}
+
+const form = ref<Form>({
+  name: "",
+  storage: "",
+  quantity: 1,
+  measurementUnit: "",
+  expirationDate: "",
+});
+
+const expirationDate = computed(() => {
+  if (!props.product.expirationDate) return null;
+
+  return new Date(props.product.expirationDate);
+});
+
+const isExpired = computed(() => {
+  if (!expirationDate.value) return false;
+
+  const date = new Date(expirationDate.value);
+  date.setHours(23, 59, 59, 999);
+
+  return date < new Date();
+});
+
+function formatDate(date: Date | null) {
+  if (!date) return "No expiration date";
+
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
+function startEditing() {
+  form.value = {
+    name: props.product.name,
+    storage: props.product.storage,
+    quantity: Number(props.product.quantity),
+    measurementUnit: props.product.measurementUnit,
+    expirationDate: props.product.expirationDate
+      ? new Date(props.product.expirationDate).toISOString().split("T")[0]
+      : "",
+  };
+
+  isEditing.value = true;
+}
+
+function cancelEditing() {
+  isEditing.value = false;
+}
+
+function closeDialog() {
+  isEditing.value = false;
+  emit("update:open", false);
+}
+
+watch(
+  () => props.open,
+  (open) => {
+    if (!open) isEditing.value = false;
+  },
+);
+</script>
+
+<template>
+  <Dialog :open="open" @update:open="emit('update:open', $event)">
+    <DialogContent class="w-[calc(100%-2rem)] max-w-md">
+      <template v-if="!isEditing">
+        <DialogHeader>
+          <div class="flex items-center justify-between gap-3">
+            <DialogTitle class="text-xl">
+              {{ product.name }}
+            </DialogTitle>
+
+            <Badge variant="secondary" class="capitalize">
+              {{ product.storage }}
+            </Badge>
+          </div>
+
+          <DialogDescription>
+            Product details and expiration information.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div class="space-y-4 py-2">
+          <div>
+            <p class="text-sm text-muted-foreground">Quantity</p>
+            <p class="mt-1 font-medium">
+              {{ product.quantity }} {{ product.measurementUnit }}
+            </p>
+          </div>
+
+          <Separator />
+
+          <div>
+            <p class="text-sm text-muted-foreground">Storage location</p>
+            <p class="mt-1 font-medium capitalize">
+              {{ product.storage }}
+            </p>
+          </div>
+
+          <Separator />
+
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-sm text-muted-foreground">Expiration date</p>
+
+              <Badge v-if="isExpired" variant="destructive">
+                Expired
+              </Badge>
+            </div>
+
+            <p class="mt-1 font-medium">
+              {{ formatDate(expirationDate) }}
+            </p>
+          </div>
+        </div>
+
+        <DialogFooter class="flex-row justify-end gap-2">
+          <Button variant="outline" @click="closeDialog">
+            Close
+          </Button>
+
+          <Button @click="startEditing">
+            Edit product
+          </Button>
+        </DialogFooter>
+      </template>
+
+      <template v-else>
+        <DialogHeader>
+          <DialogTitle>Edit product</DialogTitle>
+          <DialogDescription>
+            Update the information for {{ product.name }}.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form class="space-y-4 py-2" @submit.prevent="isEditing = false">
+          <div class="space-y-2">
+            <Label for="product-name">Product name</Label>
+            <Input id="product-name" v-model="form.name" placeholder="Product name" />
+          </div>
+
+          <div class="space-y-2">
+            <Label for="product-storage">Storage location</Label>
+            <Input id="product-storage" v-model="form.storage" placeholder="e.g. Fridge, Freezer, Pantry" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-2">
+              <Label for="product-quantity">Quantity</Label>
+              <Input id="product-quantity" v-model.number="form.quantity" type="number" min="1" />
+            </div>
+
+            <div class="space-y-2">
+              <Label for="product-unit">Measurement unit</Label>
+              <Input id="product-unit" v-model="form.measurementUnit" placeholder="e.g. kg, units" />
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <Label for="product-expiration">Expiration date</Label>
+            <Input id="product-expiration" v-model="form.expirationDate" type="date" />
+          </div>
+
+          <Separator />
+
+          <DialogFooter class="flex-row justify-end gap-2">
+            <Button type="button" variant="outline" @click="cancelEditing">
+              Cancel
+            </Button>
+
+            <Button type="submit">
+              Save changes
+            </Button>
+          </DialogFooter>
+        </form>
+      </template>
+    </DialogContent>
+  </Dialog>
+</template>

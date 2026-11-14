@@ -1,225 +1,139 @@
-<script setup lang="ts">
+<script
+  setup
+  lang="ts"
+>
 import { ref } from "vue";
-import { usePantryStore } from "@/stores/pantry"; // adjust path if needed
-import type { Product } from "@/stores/pantry";
+import { usePantryStore } from "@/stores/pantry";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+
+import ProductCard from "@/components/pantry/ProductCard.vue";
+import ProductFormDialog from "@/components/pantry/ProductFormDialog.vue";
+
+import { Package, PackagePlus, Plus, CheckCircle2 } from "lucide-vue-next";
 
 const pantryStore = usePantryStore();
 
-const isModalOpen = ref(false);
+const isDialogOpen = ref(false);
+const showSuccess = ref(false);
 
-const form = ref({
-  name: "",
-  storage: "",
-  quantity: "",
-  measurementUnit: "",
-  expirationDate: "",
+let successTimeout: ReturnType<typeof setTimeout> | undefined;
+
+function handleSuccess() {
+  showSuccess.value = true;
+
+  if (successTimeout !== undefined) {
+    clearTimeout(successTimeout);
+  }
+
+  successTimeout = setTimeout(() => {
+    showSuccess.value = false;
+  }, 3000);
+}
+
+import { onUnmounted } from "vue";
+
+onUnmounted(() => {
+  if (successTimeout !== undefined) {
+    clearTimeout(successTimeout);
+  }
 });
-
-function openModal() {
-  isModalOpen.value = true;
-}
-
-function closeModal() {
-  isModalOpen.value = false;
-  // reset form
-  form.value = {
-    name: "",
-    storage: "",
-    quantity: "",
-    measurementUnit: "",
-    expirationDate: "",
-  };
-}
-
-function handleSubmit() {
-  if (!form.value.name.trim()) return;
-
-  pantryStore.addProduct({
-    name: form.value.name,
-    storage: form.value.storage,
-    quantity: form.value.quantity,
-    measurementUnit: form.value.measurementUnit,
-    expirationDate: form.value.expirationDate
-      ? new Date(form.value.expirationDate)
-      : null,
-  });
-
-  closeModal();
-}
 </script>
 
 <template>
-  <div class="page">
-    <h1>Pantry</h1>
+  <main class="container mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
+    <!-- Page header -->
+    <div class="mb-6 flex flex-col justify-between gap-4 sm:mb-8 sm:flex-row sm:items-center">
+      <div>
+        <!-- <div class="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
+          <span>Dashboard</span>
+          <span>/</span>
+          <span class="text-foreground">Pantry</span>
+        </div> -->
 
-    <button class="btn-primary" @click="openModal">+ Add Product</button>
+        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Pantry</h1>
 
-    <!-- Simple Modal -->
-    <div v-if="isModalOpen" class="modal-overlay" @click.self="closeModal">
-      <div class="modal">
-        <header class="modal-header">
-          <h2>Add Product</h2>
-          <button class="close-btn" @click="closeModal">×</button>
-        </header>
-
-        <form @submit.prevent="handleSubmit" class="modal-body">
-          <div class="field">
-            <label>Name *</label>
-            <input
-              v-model="form.name"
-              type="text"
-              required
-              placeholder="e.g. Milk"
-            />
-          </div>
-
-          <div class="field">
-            <label>Storage</label>
-            <input
-              v-model="form.storage"
-              type="text"
-              placeholder="e.g. Fridge"
-            />
-          </div>
-
-          <div class="field-row">
-            <div class="field">
-              <label>Quantity</label>
-              <input v-model="form.quantity" type="text" placeholder="e.g. 2" />
-            </div>
-            <div class="field">
-              <label>Unit</label>
-              <input
-                v-model="form.measurementUnit"
-                type="text"
-                placeholder="e.g. liters"
-              />
-            </div>
-          </div>
-
-          <div class="field">
-            <label>Expiration Date</label>
-            <input v-model="form.expirationDate" type="date" />
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn-secondary" @click="closeModal">
-              Cancel
-            </button>
-            <button type="submit" class="btn-primary">Add Product</button>
-          </div>
-        </form>
+        <p class="mt-1 text-sm text-muted-foreground sm:text-base">
+          Keep track of your household food inventory.
+        </p>
       </div>
+
+      <Button class="w-full sm:w-auto" @click="isDialogOpen = true">
+        <Plus class="mr-2 size-4" />
+        Add Product
+      </Button>
     </div>
-  </div>
+
+    <!-- Success notification -->
+    <Alert v-if="showSuccess" class="mb-6 border-green-500/50 text-green-700 dark:text-green-400">
+      <CheckCircle2 class="size-4" />
+      <AlertDescription>
+        Product added to your pantry successfully.
+      </AlertDescription>
+    </Alert>
+
+    <!-- Pantry overview -->
+    <Card class="mb-6">
+      <CardContent class="flex items-center gap-4 p-5">
+        <div class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <Package class="size-6" />
+        </div>
+
+        <div class="min-w-0">
+          <p class="text-2xl font-bold tracking-tight">
+            {{ pantryStore.products.length }}
+          </p>
+
+          <p class="text-sm text-muted-foreground">
+            {{ pantryStore.products.length === 1 ? "Product" : "Products" }}
+            in your pantry
+          </p>
+        </div>
+      </CardContent>
+    </Card>
+
+    <!-- Product list -->
+    <section>
+      <div class="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold tracking-tight">Your Products</h2>
+
+          <p class="text-sm text-muted-foreground">
+            Products currently stored in your household.
+          </p>
+        </div>
+      </div>
+
+      <!-- Products -->
+      <div v-if="pantryStore.products.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <ProductCard v-for="product in pantryStore.products" :key="product.id" :product="product" />
+      </div>
+
+      <!-- Empty state -->
+      <Card v-else>
+        <CardContent class="flex flex-col items-center px-6 py-12 text-center">
+          <div class="mb-4 flex size-14 items-center justify-center rounded-2xl bg-muted">
+            <Package class="size-7 text-muted-foreground" />
+          </div>
+
+          <h3 class="text-lg font-semibold">Your pantry is empty</h3>
+
+          <p class="mt-1 max-w-sm text-sm text-muted-foreground">
+            Start tracking your household inventory by adding your first
+            product.
+          </p>
+
+          <Button class="mt-5" @click="isDialogOpen = true">
+            <PackagePlus class="mr-2 size-4" />
+            Add your first product
+          </Button>
+        </CardContent>
+      </Card>
+    </section>
+
+    <!-- Product dialog -->
+    <ProductFormDialog v-model:open="isDialogOpen" @success="handleSuccess" />
+  </main>
 </template>
-
-<style scoped>
-.page {
-  max-width: 800px;
-  margin: 2rem auto;
-  padding: 0 1rem;
-}
-
-.btn-primary {
-  background: #2563eb;
-  color: white;
-  border: none;
-  padding: 0.6rem 1.2rem;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 1rem;
-}
-
-.btn-primary:hover {
-  background: #1d4ed8;
-}
-
-.btn-secondary {
-  background: #e5e7eb;
-  color: #374151;
-  border: none;
-  padding: 0.6rem 1.2rem;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-}
-
-.modal {
-  background: white;
-  border-radius: 12px;
-  width: 100%;
-  max-width: 440px;
-  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1);
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1.25rem 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.modal-header h2 {
-  margin: 0;
-  font-size: 1.25rem;
-}
-
-.close-btn {
-  background: none;
-  border: none;
-  font-size: 1.5rem;
-  cursor: pointer;
-  color: #6b7280;
-  line-height: 1;
-}
-
-.modal-body {
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.field label {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #374151;
-}
-
-.field input {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 1rem;
-}
-
-.field-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-.modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
-}
-</style>

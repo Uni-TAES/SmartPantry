@@ -1,144 +1,87 @@
-<script setup lang="ts">
-import { reactive, ref } from "vue";
+<script
+  setup
+  lang="ts"
+>
+import { h, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
-import { useProfileStore } from "../stores/profile";
+
+import { useProfileStore } from "@/stores/profile";
+import type { HouseholdProfileFormValues } from "@/types/household";
+
+import HouseholdProfileForm from "@/components/household/HouseholdProfileForm.vue";
+
+import { ArrowLeft, Users } from "lucide-vue-next";
+import Button from "@/components/ui/button/Button.vue";
+import { useAppBar } from "@/composables/useAppBar";
 
 const router = useRouter();
 const profileStore = useProfileStore();
-
+const { setAppBar, resetAppBar } = useAppBar();
 const errorMessage = ref("");
 
-const form = reactive({
-    name: "",
-    servingCount: 4,
-    dietaryLifestyle: "None",
-    allergiesText: "",
-    excludedIngredientsText: "",
-    setAsActive: true,
+const form = reactive<HouseholdProfileFormValues>({
+  name: "",
+  servingCount: 4,
+  dietaryLifestyle: "None",
+  allergies: [],
+  noAllergies: false,
+  excludedIngredients: [],
+  noExcludedIngredients: false,
 });
 
-function parseList(value: string): string[] {
-    return value
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean);
-}
+function handleSubmit() {
+  errorMessage.value = "";
 
-function saveProfile() {
-    errorMessage.value = "";
-
-    const name = form.name.trim();
-
-    if (!name) {
-        errorMessage.value = "Profile name is required.";
-        return;
-    }
-
-    try {
-        const created = profileStore.createProfile({
-            name,
-            servingCount: form.servingCount,
-            dietaryLifestyle: form.dietaryLifestyle,
-            allergies: parseList(form.allergiesText),
-            excludedIngredients: parseList(form.excludedIngredientsText),
-            isDefault: false,
-        });
-
-        if (form.setAsActive) {
-            profileStore.setActiveProfile(created.id);
-        }
-    } catch (error) {
-        errorMessage.value =
-            error instanceof Error
-                ? error.message
-                : "Unable to create profile.";
-        return;
-    }
+  try {
+    profileStore.createProfile({
+      name: form.name.trim(),
+      servingCount: form.servingCount,
+      dietaryLifestyle: form.dietaryLifestyle,
+      allergies: [...form.allergies],
+      noAllergies: form.noAllergies,
+      excludedIngredients: [...form.excludedIngredients],
+      noExcludedIngredients: form.noExcludedIngredients,
+      isDefault: false,
+    });
 
     router.push("/profiles");
+  } catch (error) {
+    errorMessage.value =
+      error instanceof Error ? error.message : "Unable to create profile.";
+  }
 }
+
+function handleCancel() {
+  router.push("/profiles");
+}
+
+
+onMounted(() => {
+  setAppBar({
+    title: "New profile",
+    left: () =>
+      h(
+        Button,
+        {
+          variant: "ghost",
+          size: "icon",
+          onClick: () => router.back(),
+        },
+        () => h(ArrowLeft, { class: "size-5" })
+      ),
+  });
+});
+
+onUnmounted(() => {
+  resetAppBar();
+});
 </script>
 
 <template>
-    <main>
-        <h1>New Profile</h1>
+  <main class="container mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
 
-        <form @submit.prevent="saveProfile">
-            <div>
-                <label for="name">Profile name</label>
-                <input id="name" v-model="form.name" type="text" />
-            </div>
-
-            <div>
-                <label for="servingCount">Serving count</label>
-                <select id="servingCount" v-model.number="form.servingCount">
-                    <option :value="1">1</option>
-                    <option :value="2">2</option>
-                    <option :value="4">4</option>
-                    <option :value="6">6</option>
-                </select>
-            </div>
-
-            <div>
-                <label for="dietaryLifestyle">Dietary lifestyle</label>
-                <select id="dietaryLifestyle" v-model="form.dietaryLifestyle">
-                    <option value="None">None</option>
-                    <option value="Vegetarian">Vegetarian</option>
-                    <option value="Vegan">Vegan</option>
-                </select>
-            </div>
-
-            <div>
-                <label for="allergies">Allergies</label>
-                <input id="allergies" v-model="form.allergiesText" type="text" aria-describedby="allergies-help" />
-                <p id="allergies-help">
-                    Separate entries with commas. Leave empty if none.
-                </p>
-            </div>
-
-            <div>
-                <label for="excludedIngredients">Excluded ingredients</label>
-                <input id="excludedIngredients" v-model="form.excludedIngredientsText" type="text"
-                    aria-describedby="ingredients-help" />
-                <p id="ingredients-help">
-                    Separate entries with commas. Leave empty if none.
-                </p>
-            </div>
-
-            <div>
-                <label for="setAsActive">
-                    <input id="setAsActive" v-model="form.setAsActive" type="checkbox" />
-                    Set as active profile
-                </label>
-            </div>
-
-            <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
-
-            <button type="submit">Create profile</button>
-            <RouterLink to="/profiles">Cancel</RouterLink>
-        </form>
-    </main>
+    <HouseholdProfileForm v-model="form" title="Household details"
+      description="Set up your household information and food preferences." submit-label="Create profile"
+      :error-message="errorMessage" @submit="handleSubmit" @cancel="handleCancel" />
+  </main>
 </template>
-
-<style scoped>
-main {
-    max-width: 32rem;
-    margin: 0 auto;
-    padding: 1rem;
-}
-
-form,
-form>div {
-    display: grid;
-    gap: 0.75rem;
-}
-
-input[type="text"],
-select,
-button {
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 44px;
-    font: inherit;
-}
-</style>
