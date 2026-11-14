@@ -7,6 +7,7 @@ import EditProfile from "../pages/EditProfile.vue";
 import Pantry from "@/pages/Pantry.vue";
 import CreateProfile from "../pages/CreateProfile.vue";
 import Profiles from "../pages/Profiles.vue";
+import { House, Package, User } from "lucide-vue-next";
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
@@ -15,14 +16,33 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       {
         path: "/dashboard",
         component: Dashboard,
+        meta: {
+          hideAppBar: true,
+          navigation: {
+            label: "Dashboard",
+            icon: House,
+            order: 1,
+          },
+        },
       },
       {
         path: "/onboarding",
         component: Onboarding,
+        meta: {
+          hideAppBar: true,
+          hideMobileNavigation: true,
+        },
       },
       {
         path: "/profile",
         component: Profile,
+        meta: {
+          navigation: {
+            label: "Profile",
+            icon: User,
+            order: 3,
+          },
+        },
       },
       {
         path: "/profiles",
@@ -48,6 +68,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         component: Pantry,
         meta: {
           requiresProfile: true,
+          hideAppBar: true,
+          navigation: {
+            label: "Pantry",
+            icon: Package,
+            order: 2,
+          },
         },
       },
     ],
