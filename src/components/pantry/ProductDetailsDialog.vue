@@ -4,6 +4,7 @@
 >
 import { computed, ref, watch } from "vue";
 import type { Product } from "@/stores/pantry";
+import { usePantryStore } from "@/stores/pantry";
 
 import {
   Dialog,
@@ -73,6 +74,9 @@ function formatDate(date: Date | null) {
   }).format(date);
 }
 
+const pantryStore = usePantryStore();
+const errorMessage = ref("");
+
 function startEditing() {
   form.value = {
     name: props.product.name,
@@ -85,6 +89,27 @@ function startEditing() {
   };
 
   isEditing.value = true;
+}
+
+function saveChanges() {
+  errorMessage.value = "";
+
+  try {
+    pantryStore.updateProduct(props.product.id, {
+      name: form.value.name,
+      storage: form.value.storage,
+      quantity: String(form.value.quantity),
+      measurementUnit: form.value.measurementUnit,
+      expirationDate: form.value.expirationDate
+        ? new Date(form.value.expirationDate)
+        : null,
+    });
+
+    isEditing.value = false;
+  } catch (error) {
+    errorMessage.value =
+      error instanceof Error ? error.message : "Unable to save product.";
+  }
 }
 
 function cancelEditing() {
@@ -177,7 +202,7 @@ watch(
           </DialogDescription>
         </DialogHeader>
 
-        <form class="space-y-4 py-2" @submit.prevent="isEditing = false">
+        <form class="space-y-4 py-2" @submit.prevent="saveChanges">
           <div class="space-y-2">
             <Label for="product-name">Product name</Label>
             <Input id="product-name" v-model="form.name" placeholder="Product name" />
@@ -204,6 +229,10 @@ watch(
             <Label for="product-expiration">Expiration date</Label>
             <Input id="product-expiration" v-model="form.expirationDate" type="date" />
           </div>
+
+          <p v-if="errorMessage" role="alert" class="text-sm text-destructive">
+            {{ errorMessage }}
+          </p>
 
           <Separator />
 
