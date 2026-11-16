@@ -1,5 +1,6 @@
 import { productSchema } from "@/schemas/product";
 import { defineStore } from "pinia";
+import { getExpirationStatus } from "@/lib/expiration";
 
 export type Category = {
   id: string;
@@ -47,7 +48,7 @@ export const usePantryStore = defineStore("pantry", {
       this.products = this.products.filter((product) => product.id !== id);
     },
 
-        // US15 - Edit an existing product
+    // US15 - Edit an existing product
     updateProduct(id: string, data: Omit<Product, "id">) {
       const index = this.products.findIndex((p) => p.id === id);
       if (index === -1) throw new Error("Product not found.");
@@ -63,13 +64,15 @@ export const usePantryStore = defineStore("pantry", {
         id,
       };
     },
-  }, 
+  },
 
   getters: {
     expiringSoon: (state): Product[] => {
-      const limit = Date.now() + 48 * 60 * 60 * 1000;
+      const now = new Date();
+
       return state.products.filter(
-        (p) => p.expirationDate !== null && p.expirationDate.getTime() <= limit,
+        (product) =>
+          getExpirationStatus(product.expirationDate, now) === "expiring-soon",
       );
     },
   },

@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator";
 
 import { Package, CalendarDays } from "lucide-vue-next";
 import ProductDetailsDialog from "./ProductDetailsDialog.vue";
+import { getExpirationStatus } from "@/lib/expiration";
 
 defineProps<{
   product: Product;
@@ -25,14 +26,6 @@ function formatDate(date: Date | null) {
   }).format(new Date(date));
 }
 
-function isExpired(date: Date | null) {
-  if (!date) return false;
-
-  const expirationDate = new Date(date);
-  expirationDate.setHours(23, 59, 59, 999);
-
-  return expirationDate < new Date();
-}
 </script>
 
 <template>
@@ -68,11 +61,19 @@ function isExpired(date: Date | null) {
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 text-sm text-muted-foreground">
           <CalendarDays class="size-4 shrink-0" />
-          <span>{{ formatDate(product.expirationDate) }}</span>
+          <span data-testid="product-expiration-date">
+            {{ formatDate(product.expirationDate) }}
+          </span>
         </div>
 
-        <Badge v-if="isExpired(product.expirationDate)" variant="destructive">
+        <Badge v-if="getExpirationStatus(product.expirationDate) === 'expired'" variant="destructive"
+          data-testid="product-expired">
           Expired
+        </Badge>
+
+        <Badge v-else-if="getExpirationStatus(product.expirationDate) === 'expiring-soon'" variant="secondary"
+          data-testid="product-expiring-soon">
+          Expiring soon
         </Badge>
       </div>
     </CardContent>
