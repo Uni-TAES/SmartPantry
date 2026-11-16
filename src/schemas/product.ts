@@ -9,7 +9,10 @@ export const productSchema = z.object({
     z.string().trim().min(1, "Storage location is required"),
     z.number(),
   ]),
-  quantity: z.string().trim().min(1, "Quantity is required"),
+  quantity: z.union([
+    z.string().trim().min(1, "Quantity is required"),
+    z.number().positive("Quantity must be greater than zero"),
+  ]),
   measurementUnit: z.string().trim().min(1, "Measurement unit is required"),
   expirationDate: z.date().nullable(),
 });

@@ -1,6 +1,5 @@
-import { productSchema, type Product } from "@/schemas/product";
+import { productSchema, type CreateProductData, type Product, createProductSchema } from "@/schemas/product";
 import { defineStore } from "pinia";
-
 export type Category = {
   id: string;
   name: string;
@@ -20,8 +19,10 @@ export const usePantryStore = defineStore("pantry", {
     // US11 - Add Pantry Items
     // adds a product, Omit type will ignore the id from being passed to the method as the user will not have to type it manually
     addProduct(product: Omit<Product, "id">) {
-      const result = productSchema.safeParse(product);
-      if (!result.success) throw new Error(result.error.issues[0]?.message);
+      const result = createProductSchema.safeParse(product);
+      if (!result.success) {
+        throw new Error(result.error.issues[0]?.message);
+      }
       const newProduct: Product = {
         ...result.data,
         id: crypto.randomUUID(),
