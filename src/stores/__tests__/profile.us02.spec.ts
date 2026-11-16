@@ -1,21 +1,31 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-
+import { createApp, nextTick } from "vue";
+import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
 import { useProfileStore } from "../profile";
+
+function activatePersistedPinia() {
+  const pinia = createPinia();
+  pinia.use(piniaPluginPersistedstate);
+  createApp({}).use(pinia);
+  setActivePinia(pinia);
+}
 
 const newProfile = {
   name: "Kids",
   servingCount: 2,
   dietaryLifestyle: "Vegetarian",
   allergies: ["Peanuts"],
+  noAllergies: false,
   excludedIngredients: ["Mushrooms"],
+  noExcludedIngredients: false,
   isDefault: false,
 };
 
 describe("Profile store - multiple profiles (US02)", () => {
   beforeEach(() => {
     localStorage.clear();
-    setActivePinia(createPinia());
+    activatePersistedPinia();
   });
 
   it("adds a new profile to the list with the same fields", () => {
@@ -28,11 +38,12 @@ describe("Profile store - multiple profiles (US02)", () => {
     expect(created.id).toBeTruthy();
   });
 
-  it("persists the new profile in localStorage", () => {
+  it("persists the new profile in localStorage", async () => {
     const store = useProfileStore();
 
     store.createProfile(newProfile);
 
+    await nextTick();
     const stored = JSON.parse(localStorage.getItem("profiles") ?? "{}");
 
     expect(stored.profiles).toHaveLength(1);
@@ -64,7 +75,7 @@ describe("Profile store - multiple profiles (US02)", () => {
     expect(store.activeProfileId).toBe(second.id);
   });
 
-  it("persists the active profile in localStorage", () => {
+  it("persists the active profile in localStorage", async () => {
     const store = useProfileStore();
 
     store.createProfile({ ...newProfile, name: "Home", isDefault: true });
@@ -72,6 +83,7 @@ describe("Profile store - multiple profiles (US02)", () => {
 
     store.setActiveProfile(second.id);
 
+    await nextTick();
     const stored = JSON.parse(localStorage.getItem("profiles") ?? "{}");
 
     expect(stored.activeProfileId).toBe(second.id);

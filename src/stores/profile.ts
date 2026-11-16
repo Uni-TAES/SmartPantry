@@ -114,13 +114,30 @@ export const useProfileStore = defineStore("profiles", {
         updatedAt: new Date().toISOString(),
       };
 
-      this.profiles = this.profiles.map((profile) =>
+      const updatedProfiles = this.profiles.map((profile) =>
         profile.id === id ? updatedProfile : profile,
       );
+
+      // Persist before publishing the update so a storage failure leaves state intact.
+      localStorage.setItem(
+        "profiles",
+        JSON.stringify({
+          profiles: updatedProfiles,
+          activeProfileId: this.activeProfileId,
+        }),
+      );
+      this.profiles = updatedProfiles;
 
       return updatedProfile;
     },
   },
 
-  persist: true,
+  persist: {
+    afterHydrate({ store }) {
+      if (!Array.isArray(store.profiles)) {
+        store.profiles = [];
+        store.activeProfileId = null;
+      }
+    },
+  },
 });
