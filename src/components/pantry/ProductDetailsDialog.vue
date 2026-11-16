@@ -1,10 +1,8 @@
-<script
-  setup
-  lang="ts"
->
+<script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { Product } from "@/stores/pantry";
 import { usePantryStore } from "@/stores/pantry";
+import { fromDateInput, toDateInput } from "@/lib/expiration";
 
 import {
   Dialog,
@@ -83,9 +81,7 @@ function startEditing() {
     storage: props.product.storage,
     quantity: Number(props.product.quantity),
     measurementUnit: props.product.measurementUnit,
-    expirationDate: props.product.expirationDate
-      ? new Date(props.product.expirationDate).toISOString().split("T")[0]
-      : "",
+    expirationDate: toDateInput(props.product.expirationDate),
   };
 
   isEditing.value = true;
@@ -100,9 +96,7 @@ function saveChanges() {
       storage: form.value.storage,
       quantity: String(form.value.quantity),
       measurementUnit: form.value.measurementUnit,
-      expirationDate: form.value.expirationDate
-        ? new Date(form.value.expirationDate)
-        : null,
+      expirationDate: fromDateInput(form.value.expirationDate ?? ""),
     });
 
     isEditing.value = false;
