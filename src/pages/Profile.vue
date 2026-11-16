@@ -129,7 +129,7 @@ function deleteActiveProfile() {
           </Button>
 
           <Button class="w-full sm:w-auto" variant="outline" as-child>
-            <RouterLink to="/profiles">
+            <RouterLink to="/profiles" data-testid="profile-manage-profiles">
               <Settings2 class="mr-2 size-4" />
               Manage Profiles
             </RouterLink>
