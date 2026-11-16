@@ -1,6 +1,7 @@
 import { productSchema } from "@/schemas/product";
 import { defineStore } from "pinia";
 import { getExpirationStatus } from "@/lib/expiration";
+import { expirationNow } from "@/composables/useExpirationClock";
 
 export type Category = {
   id: string;
@@ -68,7 +69,7 @@ export const usePantryStore = defineStore("pantry", {
 
   getters: {
     expiringSoon: (state): Product[] => {
-      const now = new Date();
+      const now = expirationNow.value ?? new Date();
 
       return state.products.filter(
         (product) =>

@@ -11,13 +11,17 @@ import {
 } from "lucide-vue-next";
 import ProductDetailsDialog from "./ProductDetailsDialog.vue";
 import { getExpirationStatus } from "@/lib/expiration";
+import { expirationNow } from "@/composables/useExpirationClock";
 
 const props = defineProps<{
   product: Product;
 }>();
 
 const expirationStatus = computed(() =>
-  getExpirationStatus(props.product.expirationDate),
+  getExpirationStatus(
+    props.product.expirationDate,
+    expirationNow.value ?? new Date(),
+  ),
 );
 
 const isDialogOpen = ref(false);

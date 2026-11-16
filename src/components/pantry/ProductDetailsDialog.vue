@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import type { Product } from "@/stores/pantry";
 import { usePantryStore } from "@/stores/pantry";
 import { fromDateInput, toDateInput, getExpirationStatus, } from "@/lib/expiration";
+import { expirationNow } from "@/composables/useExpirationClock";
 
 import {
   Dialog,
@@ -54,7 +55,10 @@ const expirationDate = computed(() => {
 });
 
 const expirationStatus = computed(() =>
-  getExpirationStatus(expirationDate.value),
+  getExpirationStatus(
+    expirationDate.value,
+    expirationNow.value ?? new Date(),
+  ),
 );
 
 function formatDate(date: Date | null) {
