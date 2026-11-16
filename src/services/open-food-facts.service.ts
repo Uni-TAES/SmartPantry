@@ -30,8 +30,7 @@ export interface ProductLookupResult {
   product: OpenFoodFactsProduct | null
 }
 
-
-const API_URL = import.meta.env.VITE_OPEN_FOOD_FACTS_API_URL;
+const API_URL = import.meta.env.VITE_OPEN_FOOD_FACTS_API_URL
 
 export async function getProductByBarcode(
   barcode: string,
@@ -52,7 +51,7 @@ export async function getProductByBarcode(
     'nutriments',
   ].join(',')
 
-  const url = `${API_URL}/api/v2/product/${encodeURI(barcode)}.json?fields=${fields}`
+  const url = `${API_URL.replace(/\/$/, '')}/api/v2/product/${encodeURIComponent(barcode)}.json?fields=${fields}`
 
   const response = await fetch(url, {
     headers: {
@@ -60,6 +59,15 @@ export async function getProductByBarcode(
     },
   })
 
+  // A barcode that doesn't exist is a normal lookup result.
+  if (response.status === 404) {
+    return {
+      found: false,
+      product: null,
+    }
+  }
+
+  // Preserve errors for genuine API failures.
   if (!response.ok) {
     throw new Error(
       `Open Food Facts request failed: ${response.status} ${response.statusText}`,

@@ -1,19 +1,9 @@
-import { productSchema } from "@/schemas/product";
+import { productSchema, type Product } from "@/schemas/product";
 import { defineStore } from "pinia";
 
 export type Category = {
   id: string;
   name: string;
-};
-
-export type Product = {
-  id: string;
-  categoryId?: string;
-  name: string; // ac2
-  storage: string; //ac3
-  quantity: string; //ac4
-  measurementUnit: string; //ac5
-  expirationDate: Date | null; // ac6
 };
 
 interface PantryState {
@@ -40,11 +30,11 @@ export const usePantryStore = defineStore("pantry", {
     },
     // US17 - Remove a product from the pantry
     deleteProduct(id: string) {
-      const exists = this.products.some((product) => product.id === id);
+      const exists = this.products.some((product: Product) => product.id === id);
 
       if (!exists) throw new Error("Product not found.");
 
-      this.products = this.products.filter((product) => product.id !== id);
+      this.products = this.products.filter((product: Product) => product.id !== id);
     },
   },
   persist: {
