@@ -117,5 +117,46 @@ describe("Pantry Store", () => {
 
       expect(store.products[0].name).toBe("Milk");
     });
+
+    it.each(["2", "0.5", "1.5", " 2 "])(
+      "accepts a positive numeric quantity: %j",
+      (quantity) => {
+        pantryStore.addProduct({
+          name: "Milk",
+          storage: "Fridge",
+          quantity,
+          measurementUnit: "liters",
+          expirationDate: null,
+        });
+
+        expect(pantryStore.products).toHaveLength(1);
+        expect(pantryStore.products[0]!.quantity).toBe(quantity.trim());
+      },
+    );
+
+    it.each([
+      "",
+      "   ",
+      "abc",
+      "2abc",
+      "0",
+      "-2",
+      "NaN",
+      "Infinity",
+      "1e309",
+      "0x10",
+    ])("rejects an invalid quantity without adding a product: %j", (quantity) => {
+      expect(() =>
+        pantryStore.addProduct({
+          name: "Milk",
+          storage: "Fridge",
+          quantity,
+          measurementUnit: "liters",
+          expirationDate: null,
+        }),
+      ).toThrow();
+
+      expect(pantryStore.products).toHaveLength(0);
+    });
   });
 });

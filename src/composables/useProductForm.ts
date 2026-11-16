@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from "vue";
 import { usePantryStore } from "@/stores/pantry";
+import { quantitySchema } from "@/schemas/product";
 
 export interface ProductFormValues {
   name: string;
@@ -45,8 +46,10 @@ export function useProductForm() {
       errors.storage = "Storage location is required.";
     }
 
-    if (!form.quantity.trim()) {
-      errors.quantity = "Quantity is required.";
+    const quantityResult = quantitySchema.safeParse(form.quantity);
+
+    if (!quantityResult.success) {
+      errors.quantity = quantityResult.error.issues[0]?.message;
     }
 
     if (!form.measurementUnit.trim()) {
