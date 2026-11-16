@@ -7,9 +7,16 @@ import type { Product } from "@/stores/pantry";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 
-import { Package, CalendarDays } from "lucide-vue-next";
+import {
+  Package,
+  CalendarDays,
+  MapPin,
+  AlertTriangle,
+  Clock3,
+  ChevronRight,
+} from "lucide-vue-next";
+
 import ProductDetailsDialog from "./ProductDetailsDialog.vue";
 
 defineProps<{
@@ -28,54 +35,91 @@ function formatDate(date: Date | null) {
   }).format(new Date(date));
 }
 
-function isExpired(date: Date | null) {
-  if (!date) return false;
+const imageFailed = ref(false);
+
+function getExpirationStatus(date: Date | null) {
+  if (!date) return "none";
 
   const expirationDate = new Date(date);
   expirationDate.setHours(23, 59, 59, 999);
 
-  return expirationDate < new Date();
+  const now = new Date();
+
+  if (expirationDate < now) return "expired";
+
+  const daysUntilExpiration = Math.ceil(
+    (expirationDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
+  );
+
+  if (daysUntilExpiration <= 7) return "soon";
+
+  return "normal";
+}
+
+function openDialog() {
+  isDialogOpen.value = true;
 }
 </script>
 
 <template>
-  <Card role="button" tabindex="0"
-    class="cursor-pointer transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    :aria-label="`View details for ${product.name}`" @click="isDialogOpen = true" @keydown.enter="isDialogOpen = true"
-    @keydown.space.prevent="isDialogOpen = true">
+  <Card role="button" tabindex="0" data-testid="pantry-product" :aria-label="`View details for ${product.name}`"
+    class="group cursor-pointer overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    @click="openDialog" @keydown.enter="openDialog" @keydown.space.prevent="openDialog">
     <CardContent class="p-4 sm:p-5">
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex min-w-0 items-start gap-3">
-          <div class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-            <Package class="size-5 text-muted-foreground" />
-          </div>
+      <!-- Product information -->
+      <div class="flex items-start gap-3">
+        <div class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
+          <img v-if="product.imageUrl && !imageFailed" :src="product.imageUrl" :alt="product.name"
+            class="size-full object-contain" @error="imageFailed = true" />
 
-          <div class="min-w-0">
-            <h3 class="truncate font-semibold">
+          <Package v-else class="size-8 text-muted-foreground" />
+        </div>
+
+        <div class="min-w-0 flex-1">
+          <div class="flex items-start justify-between gap-2">
+            <h3 data-testid="pantry-product-name" class="truncate font-semibold leading-5">
               {{ product.name }}
             </h3>
 
-            <p class="mt-1 text-sm text-muted-foreground">
-              {{ product.quantity }} {{ product.measurementUnit }}
-            </p>
+            <ChevronRight
+              class="size-4 shrink-0 text-muted-foreground opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
           </div>
-        </div>
 
-        <Badge variant="secondary" class="shrink-0 capitalize">
+          <p class="mt-1 text-sm text-muted-foreground">
+            {{ product.quantity }} {{ product.measurementUnit }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Storage location -->
+      <div class="mt-4 flex items-center gap-2">
+        <MapPin class="size-3.5 text-muted-foreground" />
+
+        <Badge variant="secondary" class="font-normal capitalize">
           {{ product.storage }}
         </Badge>
       </div>
 
-      <Separator class="my-4" />
+      <!-- Expiration information -->
+      <div class="mt-4 flex items-center justify-between gap-2 border-t pt-3">
+        <div class="flex min-w-0 items-center gap-2 text-sm">
+          <CalendarDays class="size-4 shrink-0 text-muted-foreground" />
 
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 text-sm text-muted-foreground">
-          <CalendarDays class="size-4 shrink-0" />
-          <span>{{ formatDate(product.expirationDate) }}</span>
+          <span class="truncate text-muted-foreground">
+            {{ formatDate(product.expirationDate) }}
+          </span>
         </div>
 
-        <Badge v-if="isExpired(product.expirationDate)" variant="destructive">
+        <Badge v-if="getExpirationStatus(product.expirationDate) === 'expired'" variant="destructive"
+          class="shrink-0 gap-1">
+          <AlertTriangle class="size-3" />
           Expired
+        </Badge>
+
+        <Badge v-else-if="getExpirationStatus(product.expirationDate) === 'soon'" variant="outline"
+          class="shrink-0 gap-1 border-amber-500/40 text-amber-600 dark:text-amber-400">
+          <Clock3 class="size-3" />
+          Expiring soon
         </Badge>
       </div>
     </CardContent>

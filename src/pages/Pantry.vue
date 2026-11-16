@@ -31,7 +31,7 @@ import {
 import ProductFormDialog from '@/components/pantry/ProductFormDialog.vue'
 import BarcodeScanner from '@/components/barcode-scanner/BarcodeScanner.vue'
 import ProductConfirmation from '@/components/product-confirmation/ProductConfirmation.vue'
-
+import ProductCard from '@/components/pantry/ProductCard.vue'
 const pantryStore = usePantryStore()
 
 // Dialogs
@@ -227,6 +227,7 @@ function addBarcodeProduct() {
     pantryStore.addProduct({
       name: product.value.product_name || 'Unknown product',
       storage: storage.value.trim(),
+      imageUrl: product.value.image_url || null,
       quantity: quantity.value,
       measurementUnit: measurementUnit.value.trim(),
       expirationDate: null,
@@ -323,21 +324,7 @@ function handleManualProductSuccess() {
       </div>
 
       <div v-if="pantryStore.products.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Card v-for="item in pantryStore.products" :key="item.id">
-          <CardContent class="p-4">
-            <h3 class="font-semibold">
-              {{ item.name }}
-            </h3>
-
-            <p class="text-sm text-muted-foreground">
-              {{ item.quantity }} {{ item.measurementUnit }}
-            </p>
-
-            <p class="text-sm text-muted-foreground">
-              {{ item.storage }}
-            </p>
-          </CardContent>
-        </Card>
+        <ProductCard v-for="item in pantryStore.products" :key="item.id" :product="item" />
       </div>
 
       <Card v-else>
