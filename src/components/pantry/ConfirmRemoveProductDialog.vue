@@ -36,19 +36,19 @@ async function confirmRemove() {
 
 <template>
   <AlertDialog :open="open" @update:open="emit('update:open', $event)">
-    <AlertDialogContent>
+    <AlertDialogContent data-testid="remove-confirm-dialog">
       <AlertDialogHeader>
         <AlertDialogTitle>Remove product</AlertDialogTitle>
 
         <AlertDialogDescription>
           Are you sure you want to remove
-          <strong>{{ product.name }}</strong> from your pantry?
+          <strong data-testid="remove-confirm-product">{{ product.name }}</strong> from your pantry?
         </AlertDialogDescription>
       </AlertDialogHeader>
 
       <AlertDialogFooter>
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
-        <AlertDialogAction @click="confirmRemove">Confirm</AlertDialogAction>
+        <AlertDialogCancel data-testid="remove-confirm-cancel">Cancel</AlertDialogCancel>
+        <AlertDialogAction data-testid="remove-confirm-confirm" @click="confirmRemove">Confirm</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>
