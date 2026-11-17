@@ -8,6 +8,7 @@ import ProductFormDialog from "@/components/pantry/ProductFormDialog.vue";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import ExpirationAlerts from "@/components/pantry/ExpirationAlerts.vue";
 
 const pantryStore = usePantryStore();
 const isDialogOpen = ref(false);
@@ -42,7 +43,7 @@ function openProductForm() {
         Product added to your pantry successfully.
       </AlertDescription>
     </Alert>
-
+    <ExpirationAlerts class="mt-6" />
     <section class="mt-8" aria-labelledby="dashboard-products-heading">
       <div class="mb-4 flex items-center justify-between gap-4">
         <div>
