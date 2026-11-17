@@ -2,172 +2,65 @@
   setup
   lang="ts"
 >
-import { ref } from 'vue'
-import { BrowserMultiFormatReader } from '@zxing/browser'
+import { computed, ref } from 'vue'
 
 import AppFab, {
   type FabAction,
 } from '@/components/AppFab.vue'
 
-import { usePantryStore } from '@/stores/pantry'
-import {
-  getProductByBarcode,
-  type OpenFoodFactsProduct,
-} from '@/services/open-food-facts.service'
+import ProductFormDialog from '@/components/pantry/ProductFormDialog.vue'
+import PantryOverview from '@/components/pantry/PantryOverview.vue'
+import PantryProductList from '@/components/pantry/PantryProductList.vue'
+import BarcodeProductDetails from '@/components/pantry/BarcodeProductDetails.vue'
+import BarcodeProductNotFound from '@/components/barcode-scanner/BarcodeProductNotFound.vue'
+import BarcodeWorkflowError from '@/components/barcode-scanner/BarcodeWorkflowError.vue'
+import BarcodeLookupLoading from '@/components/barcode-scanner/BarcodeLookupLoading.vue'
 
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import BarcodeScanner from '@/components/barcode-scanner/BarcodeScanner.vue'
+import ProductConfirmation from '@/components/product-confirmation/ProductConfirmation.vue'
+
+import { usePantryStore } from '@/stores/pantry'
+import { useBarcodeProductFlow } from '@/composables/useBarcodeProductFlow'
+import { useBarcodePhoto } from '@/composables/useBarcodePhoto'
+import { useTimedNotification } from '@/composables/useTimedNotifications'
+
 import { Alert, AlertDescription } from '@/components/ui/alert'
 
 import {
   CheckCircle2,
-  Package,
-  PackagePlus,
   Pencil,
-  Image as ImageIcon,
   ScanBarcode,
 } from 'lucide-vue-next'
 
-import ProductFormDialog from '@/components/pantry/ProductFormDialog.vue'
-import BarcodeScanner from '@/components/barcode-scanner/BarcodeScanner.vue'
-import ProductConfirmation from '@/components/product-confirmation/ProductConfirmation.vue'
-import ProductCard from '@/components/pantry/ProductCard.vue'
 const pantryStore = usePantryStore()
 
-// Dialogs
-const isDialogOpen = ref(false)
+// Dialog state
+const isManualDialogOpen = ref(false)
 const scannerOpen = ref(false)
-const isConfirmationOpen = ref(false)
+const isBarcodeDetailsOpen = ref(false)
 
-// Notifications
-const showSuccess = ref(false)
-let successTimeout: ReturnType<typeof setTimeout> | undefined
+// Composables
+const notification = useTimedNotification()
+const barcodePhoto = useBarcodePhoto()
+const barcodeFlow = useBarcodeProductFlow()
 
-function handleSuccess() {
-  showSuccess.value = true
-
-  if (successTimeout) {
-    clearTimeout(successTimeout)
-  }
-
-  successTimeout = setTimeout(() => {
-    showSuccess.value = false
-    successTimeout = undefined
-  }, 3000)
-}
-
-// Barcode lookup
-const isLoading = ref(false)
-const product = ref<OpenFoodFactsProduct | null>(null)
-const lookupError = ref<string | null>(null)
-const productNotFound = ref(false)
-const isProductConfirmed = ref(false)
-
-// Barcode product details
-const storage = ref('')
-const quantity = ref('1')
-const measurementUnit = ref('unit')
-const addProductError = ref<string | null>(null)
-
-// Photo barcode scanning
+// Image input
 const photoInput = ref<HTMLInputElement | null>(null)
-const barcodeReader = new BrowserMultiFormatReader()
 
-// Open Food Facts and product flow
-function openManualDialog() {
-  isDialogOpen.value = true
-}
+// Workflow dialog visibility
+const productNotFoundOpen = computed({
+  get: () => barcodeFlow.productNotFound.value,
+  set: (value) => {
+    if (!value) barcodeFlow.reset()
+  },
+})
 
-function openScanner() {
-  resetBarcodeFlow()
-  scannerOpen.value = true
-}
-
-function openPhotoPicker() {
-  photoInput.value?.click()
-}
-
-async function handleBarcodeDetected(barcode: string) {
-  isLoading.value = true
-  lookupError.value = null
-  productNotFound.value = false
-  product.value = null
-  isProductConfirmed.value = false
-  isConfirmationOpen.value = false
-
-  try {
-    const result = await getProductByBarcode(barcode)
-
-    if (!result.found || !result.product) {
-      productNotFound.value = true
-      return
-    }
-
-    product.value = result.product
-
-    // Extract quantity and measurement unit from Open Food Facts.
-    const quantityMatch = result.product.quantity?.match(
-      /^\s*(\d+(?:[.,]\d+)?)\s*(.*?)\s*$/,
-    )
-
-    quantity.value = quantityMatch?.[1]?.replace(',', '.') ?? '1'
-    measurementUnit.value = quantityMatch?.[2] || 'unit'
-
-    // Open the product confirmation modal.
-    isConfirmationOpen.value = true
-  } catch (error) {
-    console.error('Product lookup failed:', error)
-
-    lookupError.value = error instanceof Error
-      ? error.message
-      : 'Unable to retrieve product information.'
-  } finally {
-    isLoading.value = false
-  }
-}
-
-// Decode barcode from an image selected from the gallery.
-async function handleBarcodePhoto(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-
-  if (!file) return
-
-  const imageUrl = URL.createObjectURL(file)
-
-  try {
-    lookupError.value = null
-    productNotFound.value = false
-
-    const image = document.createElement('img')
-    image.src = imageUrl
-
-    // Wait until the image is loaded before decoding.
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve()
-      image.onerror = () => reject(
-        new Error('Unable to load the selected image.'),
-      )
-    })
-
-    const result = await barcodeReader.decodeFromImageElement(image)
-
-    // Reuse the existing barcode lookup flow.
-    await handleBarcodeDetected(result.getText())
-  } catch (error) {
-    console.error('Barcode photo processing failed:', error)
-
-    lookupError.value = error instanceof Error
-      && error.message === 'Unable to load the selected image.'
-      ? error.message
-      : 'No barcode could be detected in this image. Try another photo or scan the barcode with your camera.'
-  } finally {
-    URL.revokeObjectURL(imageUrl)
-
-    // Allow the same image to be selected again.
-    input.value = ''
-  }
-}
+const workflowErrorOpen = computed({
+  get: () => !!barcodeFlow.lookupError.value,
+  set: (value) => {
+    if (!value) barcodeFlow.reset()
+  },
+})
 
 // FAB actions
 const fabActions: FabAction[] = [
@@ -183,13 +76,17 @@ const fabActions: FabAction[] = [
     icon: ScanBarcode,
     testId: 'add-product-barcode',
   },
-  {
-    id: 'photo',
-    label: 'Choose a photo',
-    icon: ImageIcon,
-    testId: 'add-product-photo',
-  },
 ]
+
+// Dialog handlers
+function openManualDialog() {
+  isManualDialogOpen.value = true
+}
+
+function openScanner() {
+  barcodeFlow.reset()
+  scannerOpen.value = true
+}
 
 function handleFabAction(action: string) {
   switch (action) {
@@ -200,76 +97,107 @@ function handleFabAction(action: string) {
     case 'barcode':
       openScanner()
       break
-
-    case 'photo':
-      openPhotoPicker()
-      break
   }
+}
+
+// Barcode lookup
+function handleBarcodeDetected(barcode: string) {
+  void barcodeFlow.lookupProduct(barcode)
+}
+
+// Barcode image upload
+function openPhotoPicker() {
+  photoInput.value?.click()
+}
+
+async function handleBarcodePhoto(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+
+  if (!file) return
+
+  try {
+    const barcode = await barcodePhoto.decodeBarcode(file)
+    await barcodeFlow.lookupProduct(barcode)
+  } catch (error) {
+    console.error('Barcode photo processing failed:', error)
+
+    barcodeFlow.setLookupError(
+      error instanceof Error
+        ? error.message
+        : 'Unable to process the selected image.',
+    )
+  } finally {
+    input.value = ''
+  }
+}
+
+// Not-found recovery
+function handleNotFoundScanAgain() {
+  barcodeFlow.reset()
+  openScanner()
+}
+
+function handleNotFoundUpload() {
+  barcodeFlow.reset()
+  openPhotoPicker()
+}
+
+function handleNotFoundManual() {
+  barcodeFlow.reset()
+  openManualDialog()
+}
+
+// Lookup error recovery
+function handleWorkflowRetry() {
+  void barcodeFlow.retryLookup()
+}
+
+function handleWorkflowScanAgain() {
+  barcodeFlow.reset()
+  openScanner()
+}
+
+function handleWorkflowUpload() {
+  barcodeFlow.reset()
+  openPhotoPicker()
+}
+
+function handleWorkflowManual() {
+  barcodeFlow.reset()
+  openManualDialog()
 }
 
 // Product confirmation
 function handleProductConfirmed() {
-  isProductConfirmed.value = true
-  isConfirmationOpen.value = false
-  addProductError.value = null
+  barcodeFlow.confirmProduct()
+  isBarcodeDetailsOpen.value = true
 }
 
 function handleProductRejected() {
-  resetBarcodeFlow()
-  scannerOpen.value = true
+  barcodeFlow.rejectProduct()
+  openScanner()
 }
 
-// Add barcode product to pantry
-function addBarcodeProduct() {
-  if (!product.value) return
-
-  try {
-    pantryStore.addProduct({
-      name: product.value.product_name || 'Unknown product',
-      storage: storage.value.trim(),
-      imageUrl: product.value.image_url || null,
-      quantity: quantity.value,
-      measurementUnit: measurementUnit.value.trim(),
-      expirationDate: null,
-    })
-
-    resetBarcodeFlow()
-    handleSuccess()
-  } catch (error) {
-    console.error('Failed to add barcode product:', error)
-
-    addProductError.value = error instanceof Error
-      ? error.message
-      : 'Unable to add the product to your pantry.'
+// Add barcode product
+function handleAddBarcodeProduct() {
+  if (barcodeFlow.addProduct()) {
+    isBarcodeDetailsOpen.value = false
+    notification.show()
   }
 }
 
-// Reset barcode workflow
-function resetBarcodeFlow() {
-  product.value = null
-  lookupError.value = null
-  productNotFound.value = false
-  isProductConfirmed.value = false
-  isLoading.value = false
-  isConfirmationOpen.value = false
-
-  storage.value = ''
-  quantity.value = '1'
-  measurementUnit.value = 'unit'
-
-  addProductError.value = null
-}
-
 function handleBarcodeCancel() {
-  resetBarcodeFlow()
+  isBarcodeDetailsOpen.value = false
+  barcodeFlow.reset()
 }
 
+// Manual product creation
 function handleManualProductSuccess() {
-  isDialogOpen.value = false
-  handleSuccess()
+  isManualDialogOpen.value = false
+  notification.show()
 }
 </script>
-
 <template>
   <main class="container mx-auto w-full max-w-5xl px-4 py-6 pb-28 sm:px-6 sm:py-10">
     <!-- Page header -->
@@ -284,7 +212,7 @@ function handleManualProductSuccess() {
     </header>
 
     <!-- Success notification -->
-    <Alert v-if="showSuccess" class="mb-6 border-green-500/50 text-green-700 dark:text-green-400">
+    <Alert v-if="notification.isVisible.value" class="mb-6 border-green-500/50 text-green-700 dark:text-green-400">
       <CheckCircle2 class="size-4" />
       <AlertDescription>
         Product added to your pantry successfully.
@@ -292,64 +220,12 @@ function handleManualProductSuccess() {
     </Alert>
 
     <!-- Pantry overview -->
-    <Card class="mb-6">
-      <CardContent class="flex items-center gap-4 p-5">
-        <div class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Package class="size-6" />
-        </div>
+    <PantryOverview :product-count="pantryStore.products.length" />
 
-        <div>
-          <p class="text-2xl font-bold tracking-tight">
-            {{ pantryStore.products.length }}
-          </p>
+    <!-- Pantry products -->
+    <PantryProductList :products="pantryStore.products" @add="openManualDialog" />
 
-          <p class="text-sm text-muted-foreground">
-            {{ pantryStore.products.length === 1 ? 'Product' : 'Products' }}
-            in your pantry
-          </p>
-        </div>
-      </CardContent>
-    </Card>
-
-    <!-- Product list -->
-    <section>
-      <div class="mb-4">
-        <h2 class="text-lg font-semibold tracking-tight">
-          Your Products
-        </h2>
-
-        <p class="text-sm text-muted-foreground">
-          Products currently stored in your household.
-        </p>
-      </div>
-
-      <div v-if="pantryStore.products.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <ProductCard v-for="item in pantryStore.products" :key="item.id" :product="item" />
-      </div>
-
-      <Card v-else>
-        <CardContent class="flex flex-col items-center px-6 py-12 text-center">
-          <div class="mb-4 flex size-14 items-center justify-center rounded-2xl bg-muted">
-            <Package class="size-7 text-muted-foreground" />
-          </div>
-
-          <h3 class="text-lg font-semibold">
-            Your pantry is empty
-          </h3>
-
-          <p class="mt-1 max-w-sm text-sm text-muted-foreground">
-            Start tracking your household inventory by adding your first product.
-          </p>
-
-          <Button class="mt-5" @click="openManualDialog">
-            <PackagePlus class="mr-2 size-4" />
-            Add your first product
-          </Button>
-        </CardContent>
-      </Card>
-    </section>
-
-    <!-- Hidden photo input -->
+    <!-- Hidden image input -->
     <input ref="photoInput" type="file" accept="image/*" class="hidden" data-testid="barcode-photo-input"
       @change="handleBarcodePhoto" />
 
@@ -358,120 +234,33 @@ function handleManualProductSuccess() {
       trigger-test-id="toggle-add-product-menu" menu-test-id="add-product-menu" @action="handleFabAction" />
 
     <!-- Manual product dialog -->
-    <ProductFormDialog v-model:open="isDialogOpen" @success="handleManualProductSuccess" />
+    <ProductFormDialog v-model:open="isManualDialogOpen" @success="handleManualProductSuccess" />
 
     <!-- Barcode scanner -->
-    <BarcodeScanner v-model:open="scannerOpen" @detected="handleBarcodeDetected" />
+    <BarcodeScanner v-model:open="scannerOpen" @detected="handleBarcodeDetected" @upload="openPhotoPicker"
+      @manual-product="openManualDialog" />
 
-    <!-- Product lookup loading -->
-    <Card v-if="isLoading" class="mt-6" data-testid="product-loading">
-      <CardContent class="flex items-center justify-center gap-3 py-8">
-        <span class="size-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-
-        <p class="text-sm text-muted-foreground">
-          Looking up product information...
-        </p>
-      </CardContent>
-    </Card>
-
-    <!-- Product lookup error -->
-    <Alert v-if="lookupError" class="mt-6" variant="destructive" data-testid="product-lookup-error">
-      <AlertDescription>
-        {{ lookupError }}
-      </AlertDescription>
-    </Alert>
+    <!-- Barcode lookup loading -->
+    <BarcodeLookupLoading :open="barcodeFlow.isLoading.value" />
 
     <!-- Product not found -->
-    <Card v-if="productNotFound" class="mt-6" data-testid="product-not-found">
-      <CardContent class="space-y-4 py-6">
-        <h3 class="font-semibold">
-          Product not found
-        </h3>
+    <BarcodeProductNotFound v-if="barcodeFlow.productNotFound.value" v-model:open="productNotFoundOpen"
+      @scan-again="handleNotFoundScanAgain" @upload="handleNotFoundUpload" @add-manually="handleNotFoundManual" />
 
-        <p class="text-sm text-muted-foreground">
-          We couldn't find this barcode in Open Food Facts.
-          You can try another barcode or add the product manually.
-        </p>
+    <!-- Lookup / image processing error -->
+    <BarcodeWorkflowError v-if="barcodeFlow.lookupError.value" v-model:open="workflowErrorOpen"
+      :message="barcodeFlow.lookupError.value" :can-retry="barcodeFlow.canRetryLookup.value"
+      @retry="handleWorkflowRetry" @scan-again="handleWorkflowScanAgain" @upload="handleWorkflowUpload"
+      @add-manually="handleWorkflowManual" />
 
-        <div class="flex flex-col gap-2 sm:flex-row">
-          <Button class="flex-1" @click="openScanner">
-            Scan again
-          </Button>
+    <!-- Product confirmation -->
+    <ProductConfirmation v-if="barcodeFlow.product.value" v-model:open="barcodeFlow.isConfirmationOpen.value"
+      :product="barcodeFlow.product.value" @confirm="handleProductConfirmed" @reject="handleProductRejected" />
 
-          <Button class="flex-1" variant="outline" @click="openManualDialog">
-            Add manually
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-
-    <!-- Product confirmation modal -->
-    <ProductConfirmation v-if="product" v-model:open="isConfirmationOpen" :product="product"
-      @confirm="handleProductConfirmed" @reject="handleProductRejected" />
-
-    <!-- Additional barcode product details -->
-    <Card v-if="product && isProductConfirmed" class="mt-6" data-testid="barcode-product-details">
-      <CardContent class="space-y-5 py-6">
-        <div>
-          <h3 class="text-lg font-semibold">
-            Add to your pantry
-          </h3>
-
-          <p class="text-sm text-muted-foreground">
-            Confirm the storage location and quantity before adding this product.
-          </p>
-        </div>
-
-        <form class="space-y-4" @submit.prevent="addBarcodeProduct">
-          <div class="space-y-2">
-            <label for="barcode-storage" class="text-sm font-medium">
-              Storage location
-            </label>
-
-            <input id="barcode-storage" v-model="storage" required placeholder="e.g. Pantry, Fridge, Freezer"
-              class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              data-testid="barcode-storage" />
-          </div>
-
-          <div class="grid grid-cols-2 gap-3">
-            <div class="space-y-2">
-              <label for="barcode-quantity" class="text-sm font-medium">
-                Quantity
-              </label>
-
-              <input id="barcode-quantity" v-model="quantity" required min="0" step="any" type="number"
-                class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                data-testid="barcode-quantity" />
-            </div>
-
-            <div class="space-y-2">
-              <label for="barcode-unit" class="text-sm font-medium">
-                Measurement unit
-              </label>
-
-              <input id="barcode-unit" v-model="measurementUnit" required placeholder="e.g. g, ml, units"
-                class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                data-testid="barcode-unit" />
-            </div>
-          </div>
-
-          <Alert v-if="addProductError" variant="destructive">
-            <AlertDescription>
-              {{ addProductError }}
-            </AlertDescription>
-          </Alert>
-
-          <div class="flex flex-col gap-2 sm:flex-row">
-            <Button type="submit" class="flex-1" data-testid="confirm-add-barcode-product">
-              Add to pantry
-            </Button>
-
-            <Button type="button" variant="outline" class="flex-1" @click="handleBarcodeCancel">
-              Cancel
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+    <!-- Additional product details -->
+    <BarcodeProductDetails v-if="barcodeFlow.product.value && barcodeFlow.isProductConfirmed.value"
+      v-model:open="isBarcodeDetailsOpen" v-model:storage="barcodeFlow.storage.value"
+      v-model:quantity="barcodeFlow.quantity.value" v-model:measurement-unit="barcodeFlow.measurementUnit.value"
+      :error="barcodeFlow.addProductError.value" @submit="handleAddBarcodeProduct" @cancel="handleBarcodeCancel" />
   </main>
 </template>

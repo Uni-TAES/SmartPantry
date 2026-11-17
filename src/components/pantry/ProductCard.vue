@@ -3,7 +3,7 @@
   lang="ts"
 >
 import { ref } from "vue";
-import type { Product } from "@/stores/pantry";
+import type { Product } from "@/schemas/product.ts";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";

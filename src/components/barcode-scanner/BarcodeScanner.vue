@@ -2,9 +2,14 @@
   setup
   lang="ts"
 >
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { useBarcodeScanner } from '@/composables/useBarcodeScanner'
+import { useManualBarcodeInput } from '@/composables/useManualBarcodeInput'
+
+import BarcodeScannerViewport from './BarcodeScannerViewport.vue'
+import BarcodeScannerActions from './BarcodeScannerActions.vue'
+import ManualBarcodeInput from './ManualBarcodeInput.vue'
 
 import {
   Dialog,
@@ -16,11 +21,9 @@ import {
 } from '@/components/ui/dialog'
 
 import { Button } from '@/components/ui/button'
+import { PackagePlus, X } from 'lucide-vue-next'
 
-import {
-  Alert,
-  AlertDescription,
-} from '@/components/ui/alert'
+type ScannerMode = 'camera' | 'manual'
 
 const props = defineProps<{
   open: boolean
@@ -29,9 +32,12 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:open': [value: boolean]
   detected: [barcode: string]
+  upload: []
+  'manual-product': []
 }>()
 
-const video = ref<HTMLVideoElement | null>(null)
+const mode = ref<ScannerMode>('camera')
+const viewport = ref<InstanceType<typeof BarcodeScannerViewport> | null>(null)
 
 const {
   isScanning,
@@ -41,126 +47,183 @@ const {
   stop,
 } = useBarcodeScanner()
 
-let wasScanning = false
+const {
+  barcode,
+  validationError,
+  validate,
+  reset,
+  clearError,
+} = useManualBarcodeInput()
+
+const isManualMode = computed(() => mode.value === 'manual')
 
 async function startCamera() {
   await nextTick()
 
-  if (!props.open || !video.value) return
+  if (!props.open || isManualMode.value) return
 
-  await start(video.value, (barcode) => {
-    emit('detected', barcode)
-    closeScanner()
-  })
+  const videoElement = viewport.value?.videoElement
+
+  if (!videoElement) return
+
+  await start(videoElement, handleBarcodeDetected)
+}
+
+function handleBarcodeDetected(value: string) {
+  stop()
+  reset()
+  mode.value = 'camera'
+  emit('detected', value)
+  emit('update:open', false)
 }
 
 function closeScanner() {
   stop()
+  reset()
+  mode.value = 'camera'
   emit('update:open', false)
+}
+
+function handleManualEntry() {
+  stop()
+  reset()
+  mode.value = 'manual'
+}
+
+function handleManualSubmit() {
+  const value = validate()
+
+  if (!value) return
+
+  handleBarcodeDetected(value)
+}
+
+function handleBackToCamera() {
+  reset()
+  mode.value = 'camera'
+}
+
+function handleUpload() {
+  stop()
+  reset()
+  mode.value = 'camera'
+  emit('update:open', false)
+  emit('upload')
+}
+
+function handleManualProduct() {
+  closeScanner()
+  emit('manual-product')
+}
+
+function handleRetry() {
+  void startCamera()
 }
 
 function handleVisibilityChange() {
   if (document.hidden) {
-    wasScanning = isScanning.value
     stop()
     return
   }
 
-  if (wasScanning && props.open) {
-    wasScanning = false
+  if (props.open && !isManualMode.value) {
     void startCamera()
   }
 }
-
-// Start when the dialog opens.
+const canRetry = computed(() => {
+  return !error.value?.toLowerCase().includes('permission was denied')
+})
 watch(
   () => props.open,
   (isOpen) => {
     if (!isOpen) {
       stop()
+      reset()
+      mode.value = 'camera'
       return
     }
 
+    mode.value = 'camera'
     void startCamera()
   },
   { flush: 'post' },
 )
 
-// Also handle the video element becoming available.
 watch(
-  video,
-  (element) => {
-    if (element && props.open) {
+  mode,
+  (newMode) => {
+    if (newMode === 'manual') {
+      stop()
+      return
+    }
+
+    if (props.open) {
       void startCamera()
     }
   },
   { flush: 'post' },
 )
 
+watch(barcode, clearError)
+
 onMounted(() => {
-  document.addEventListener(
-    'visibilitychange',
-    handleVisibilityChange,
-  )
+  document.addEventListener('visibilitychange', handleVisibilityChange)
 })
 
 onBeforeUnmount(() => {
-  document.removeEventListener(
-    'visibilitychange',
-    handleVisibilityChange,
-  )
-
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   stop()
 })
 </script>
 
 <template>
-  <Dialog :open="open" @update:open="emit('update:open', $event)">
-    <DialogContent data-testid="barcode-scanner-dialog" class="w-[calc(100%-2rem)] max-w-md gap-4 rounded-2xl">
+  <Dialog :open="open" @update:open="value => value ? emit('update:open', true) : closeScanner()">
+    <DialogContent data-testid="barcode-scanner-dialog" class="w-[calc(100%-2rem)] max-w-md gap-3 rounded-2xl">
       <DialogHeader>
         <DialogTitle data-testid="barcode-scanner-title">
-          Scan barcode
+          {{ isManualMode ? 'Enter barcode manually' : 'Scan barcode' }}
         </DialogTitle>
 
         <DialogDescription>
-          Position the barcode inside the scanning frame.
+          {{
+            isManualMode
+              ? 'Enter the numbers printed underneath the product barcode.'
+              : 'Position the barcode inside the scanning frame.'
+          }}
         </DialogDescription>
       </DialogHeader>
 
-      <div class="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-black"
-        data-testid="barcode-scanner-viewport">
-        <video ref="video" data-testid="barcode-scanner-video" autoplay muted playsinline
-          class="h-full w-full object-cover" />
+      <template v-if="isManualMode">
+        <ManualBarcodeInput v-model="barcode" :error="validationError" @submit="handleManualSubmit"
+          @back="handleBackToCamera" />
+      </template>
 
-        <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div data-testid="barcode-scanner-target"
-            class="h-[35%] w-[80%] rounded-lg border-2 border-white shadow-[0_0_0_999px_rgba(0,0,0,0.45)]" />
+      <template v-else>
+        <div v-if="error" class="rounded-lg border border-border bg-muted/40 p-3 text-red-700 text-center">
+          <p class="text-sm font-medium">
+            Camera unavailable
+          </p>
+
+          <p class="mt-1 text-sm text-muted-foreground">
+            {{ error }}
+          </p>
         </div>
 
-        <div v-if="isStarting" data-testid="barcode-scanner-loading"
-          class="absolute inset-x-0 bottom-4 text-center text-sm text-white">
-          Requesting camera access...
-        </div>
+        <BarcodeScannerViewport v-if="!error" ref="viewport" :is-starting="isStarting" :is-scanning="isScanning"
+          :error="error" />
 
-        <div v-else-if="isScanning" data-testid="barcode-scanner-status"
-          class="absolute inset-x-0 bottom-4 text-center text-sm text-white">
-          Looking for a barcode...
-        </div>
-      </div>
+        <BarcodeScannerActions :is-scanning="isScanning" :is-starting="isStarting" :has-error="!!error"
+          :can-retry="!error || canRetry" @upload="handleUpload" @manual="handleManualEntry" @retry="handleRetry" />
 
-      <Alert v-if="error" variant="destructive" data-testid="barcode-scanner-error">
-        <AlertDescription>
-          {{ error }}
-        </AlertDescription>
-      </Alert>
-
-      <DialogFooter class="flex-col gap-2 sm:flex-col">
-        <Button v-if="error || (!isScanning && !isStarting)" class="w-full" data-testid="barcode-scanner-retry"
-          @click="startCamera">
-          Try again
+        <Button variant="outline" class="w-full" data-testid="add-product-without-barcode" @click="handleManualProduct">
+          <PackagePlus class="mr-2 size-4" />
+          Add product manually
         </Button>
+      </template>
 
+      <DialogFooter>
         <Button variant="outline" class="w-full" data-testid="barcode-scanner-cancel" @click="closeScanner">
+          <X class="mr-2 size-4" />
           Cancel
         </Button>
       </DialogFooter>

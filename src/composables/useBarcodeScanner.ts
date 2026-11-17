@@ -11,12 +11,15 @@ export function useBarcodeScanner() {
 
   let controls: { stop: () => void } | null = null
   let hasDetected = false
+  let startId = 0
 
   async function start(
     videoElement: HTMLVideoElement,
     onDetected: (barcode: string) => void,
   ) {
     if (isScanning.value || isStarting.value) return
+
+    const currentStartId = ++startId
 
     error.value = null
     hasDetected = false
@@ -29,7 +32,7 @@ export function useBarcodeScanner() {
         )
       }
 
-      controls = await reader.decodeFromConstraints(
+      const newControls = await reader.decodeFromConstraints(
         {
           audio: false,
           video: {
@@ -38,7 +41,7 @@ export function useBarcodeScanner() {
         },
         videoElement,
         (result) => {
-          if (!result || hasDetected) return
+          if (!result || hasDetected || currentStartId !== startId) return
 
           hasDetected = true
 
@@ -49,14 +52,24 @@ export function useBarcodeScanner() {
         },
       )
 
+      // The scanner may have been closed while camera permission was pending.
+      if (currentStartId !== startId) {
+        newControls.stop()
+        return
+      }
+
+      controls = newControls
       isScanning.value = true
     } catch (err) {
+      if (currentStartId !== startId) return
+
       const cameraError = err as Error
 
       switch (cameraError.name) {
         case 'NotAllowedError':
         case 'PermissionDeniedError':
-          error.value = 'Camera permission was denied. Allow camera access in your browser settings.'
+          error.value =
+            'Camera permission was denied. Allow camera access in your browser settings.'
           break
 
         case 'NotFoundError':
@@ -64,18 +77,25 @@ export function useBarcodeScanner() {
           break
 
         case 'NotReadableError':
-          error.value = 'The camera is already being used by another application.'
+          error.value =
+            'The camera is already being used by another application.'
           break
 
         default:
-          error.value = cameraError.message || 'Unable to access the camera.'
+          error.value =
+            cameraError.message || 'Unable to access the camera.'
       }
     } finally {
-      isStarting.value = false
+      if (currentStartId === startId) {
+        isStarting.value = false
+      }
     }
   }
 
   function stop() {
+    // Invalidate any pending camera startup.
+    startId++
+
     controls?.stop()
     controls = null
 
