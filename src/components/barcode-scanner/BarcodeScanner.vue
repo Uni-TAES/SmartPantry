@@ -117,6 +117,8 @@ function handleManualProduct() {
 }
 
 function handleRetry() {
+  if (!canRetry.value) return
+
   void startCamera()
 }
 
@@ -133,6 +135,7 @@ function handleVisibilityChange() {
 const canRetry = computed(() => {
   return !error.value?.toLowerCase().includes('permission was denied')
 })
+
 watch(
   () => props.open,
   (isOpen) => {
@@ -168,6 +171,10 @@ watch(barcode, clearError)
 
 onMounted(() => {
   document.addEventListener('visibilitychange', handleVisibilityChange)
+
+  if (props.open) {
+    void startCamera()
+  }
 })
 
 onBeforeUnmount(() => {
@@ -209,7 +216,7 @@ onBeforeUnmount(() => {
           </p>
         </div>
 
-        <BarcodeScannerViewport v-if="!error" ref="viewport" :is-starting="isStarting" :is-scanning="isScanning"
+        <BarcodeScannerViewport ref="viewport" v-show="!error" :is-starting="isStarting" :is-scanning="isScanning"
           :error="error" />
 
         <BarcodeScannerActions :is-scanning="isScanning" :is-starting="isStarting" :has-error="!!error"
