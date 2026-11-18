@@ -39,4 +39,22 @@ describe("ShoppingList page", () => {
     expect(items[1].find('[data-testid="shopping-list-item-quantity"]').exists()).toBe(false);
     expect(items[1].get('[data-testid="shopping-list-item-status"]').text()).toBe("Purchased");
   });
+
+  it("shows a single add button when the list is empty", () => {
+    const wrapper = mount(ShoppingList);
+
+    expect(wrapper.find('[data-testid="shopping-list-add"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="shopping-list-add-first"]').exists()).toBe(true);
+  });
+
+  it("shows only the header add button when the list has items", () => {
+    useShoppingListStore().$patch({
+      items: [{ id: "1", name: "Milk", quantity: null, unit: "", checked: false }],
+    });
+
+    const wrapper = mount(ShoppingList);
+
+    expect(wrapper.find('[data-testid="shopping-list-add"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="shopping-list-add-first"]').exists()).toBe(false);
+  });
 });
