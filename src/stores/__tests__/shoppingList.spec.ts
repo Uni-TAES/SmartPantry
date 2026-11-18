@@ -1,0 +1,122 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
+import { nextTick } from "vue";
+
+import { useShoppingListStore } from "../shoppingList";
+import { useProfileStore } from "../profile";
+
+function freshPinia() {
+  const pinia = createPinia();
+  pinia.use(piniaPluginPersistedstate);
+  setActivePinia(pinia);
+}
+
+describe("Shopping list store", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    freshPinia();
+  });
+
+  it("starts empty", () => {
+    expect(useShoppingListStore().items).toEqual([]);
+  });
+
+  describe("addItem (US51)", () => {
+    it("adds an unchecked item with only a name", () => {
+      const store = useShoppingListStore();
+
+      store.addItem({ name: "Bread" });
+
+      expect(store.items).toHaveLength(1);
+      expect(store.items[0]).toMatchObject({
+        name: "Bread",
+        quantity: null,
+        unit: "",
+        checked: false,
+      });
+      expect(store.items[0].id).toBeTruthy();
+    });
+
+    it("stores the optional quantity and unit", () => {
+      const store = useShoppingListStore();
+
+      store.addItem({ name: "Milk", quantity: 2, unit: "liters" });
+
+      expect(store.items[0]).toMatchObject({ quantity: 2, unit: "liters" });
+    });
+
+    it("trims the name", () => {
+      const store = useShoppingListStore();
+
+      store.addItem({ name: "  Eggs  " });
+
+      expect(store.items[0].name).toBe("Eggs");
+    });
+
+    it("rejects an empty name", () => {
+      const store = useShoppingListStore();
+
+      expect(() => store.addItem({ name: "" })).toThrow("Name is required");
+      expect(store.items).toHaveLength(0);
+    });
+
+    it("rejects a whitespace-only name", () => {
+      const store = useShoppingListStore();
+
+      expect(() => store.addItem({ name: "   " })).toThrow("Name is required");
+      expect(store.items).toHaveLength(0);
+    });
+
+    it("rejects a quantity of zero", () => {
+      const store = useShoppingListStore();
+
+      expect(() => store.addItem({ name: "Milk", quantity: 0 })).toThrow(
+        "Quantity must be greater than zero",
+      );
+      expect(store.items).toHaveLength(0);
+    });
+
+    it("rejects a negative quantity", () => {
+      const store = useShoppingListStore();
+
+      expect(() => store.addItem({ name: "Milk", quantity: -1 })).toThrow(
+        "Quantity must be greater than zero",
+      );
+    });
+  });
+
+  describe("persistence (US50)", () => {
+    it("saves the items locally and restores them after a restart", async () => {
+      const store = useShoppingListStore();
+
+      store.addItem({ name: "Milk", quantity: 2, unit: "liters" });
+      await nextTick();
+
+      const saved = JSON.parse(localStorage.getItem("shoppingList") ?? "{}");
+      expect(saved.items).toHaveLength(1);
+
+      // Simulates restarting the application
+      freshPinia();
+
+      const restored = useShoppingListStore();
+      expect(restored.items).toHaveLength(1);
+      expect(restored.items[0]).toMatchObject({ name: "Milk", quantity: 2, unit: "liters" });
+    });
+  });
+
+  describe("household profiles (US50)", () => {
+    it("is shared across profiles: switching the active profile keeps the items", () => {
+      const profileStore = useProfileStore();
+      const store = useShoppingListStore();
+
+      store.addItem({ name: "Milk" });
+      const before = JSON.parse(JSON.stringify(store.items));
+
+      profileStore.$patch({ activeProfileId: "profile-1" });
+      profileStore.$patch({ activeProfileId: "profile-2" });
+
+      expect(store.items).toEqual(before);
+    });
+  });
+});
