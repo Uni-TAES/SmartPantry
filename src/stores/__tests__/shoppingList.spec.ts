@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
-import { nextTick } from "vue";
+import { nextTick, createApp } from "vue";
+
 
 import { useShoppingListStore } from "../shoppingList";
 import { useProfileStore } from "../profile";
@@ -9,6 +10,7 @@ import { useProfileStore } from "../profile";
 function freshPinia() {
   const pinia = createPinia();
   pinia.use(piniaPluginPersistedstate);
+  createApp({}).use(pinia);
   setActivePinia(pinia);
 }
 
