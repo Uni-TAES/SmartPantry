@@ -45,6 +45,12 @@ describe("Router navigation", () => {
 
       expect(router.currentRoute.value.path).toBe("/onboarding");
     });
+    
+    it("should redirect shopping list access to onboarding", async () => {
+      await router.push("/shopping-list");
+
+      expect(router.currentRoute.value.path).toBe("/onboarding");
+    });
   });
 
   describe("Returning users", () => {
@@ -94,6 +100,12 @@ describe("Router navigation", () => {
       await router.push("/profiles/new");
 
       expect(router.currentRoute.value.path).toBe("/profiles/new");
+    });
+
+    it("should allow access to the shopping list", async () => {
+      await router.push("/shopping-list");
+
+      expect(router.currentRoute.value.path).toBe("/shopping-list");
     });
   });
 });
