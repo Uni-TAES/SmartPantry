@@ -50,7 +50,7 @@ function quantityLabel(item: ShoppingItem) {
         </p>
       </div>
 
-      <Button class="w-full sm:w-auto" data-testid="shopping-list-add" @click="isDialogOpen = true">
+      <Button v-if="store.items.length" class="w-full sm:w-auto" data-testid="shopping-list-add" @click="isDialogOpen = true">
         <Plus class="mr-2 size-4" />
         Add item
       </Button>
