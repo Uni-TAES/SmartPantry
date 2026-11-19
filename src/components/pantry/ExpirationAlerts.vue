@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed } from "vue";
 import { usePantryStore } from "@/stores/pantry";
 import { getExpirationAlerts } from "@/utils/expiration";
+import { expirationNow } from "@/composables/useExpirationClock";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -14,29 +15,13 @@ import {
 
 const pantryStore = usePantryStore();
 
-const now = ref(new Date());
-let timer: ReturnType<typeof setInterval> | undefined;
 
-function refreshNow() {
-  now.value = new Date();
-}
-
-onMounted(() => {
-  refreshNow();
-  document.addEventListener("visibilitychange", refreshNow);
-  window.addEventListener("focus", refreshNow);
-  timer = setInterval(refreshNow, 60_000);
-});
-
-onUnmounted(() => {
-  document.removeEventListener("visibilitychange", refreshNow);
-  window.removeEventListener("focus", refreshNow);
-
-  if (timer !== undefined) clearInterval(timer);
-});
 
 const alerts = computed(() =>
-  getExpirationAlerts(pantryStore.products, now.value),
+  getExpirationAlerts(
+    pantryStore.products,
+    expirationNow.value ?? new Date(),
+  ),
 );
 
 function formatDate(date: Date | null) {
@@ -61,21 +46,14 @@ function formatDate(date: Date | null) {
 
     <CardContent class="space-y-6">
       <div data-testid="expiration-alerts-soon">
-        <p
-          v-if="alerts.expiringSoon.length === 0"
-          class="text-sm text-muted-foreground"
-          data-testid="expiration-alerts-empty"
-        >
+        <p v-if="alerts.expiringSoon.length === 0" class="text-sm text-muted-foreground"
+          data-testid="expiration-alerts-empty">
           No products are close to their expiration date.
         </p>
 
         <ul v-else class="space-y-2">
-          <li
-            v-for="product in alerts.expiringSoon"
-            :key="product.id"
-            class="flex items-center justify-between gap-3 rounded-lg border p-3"
-            data-testid="expiration-alert-item"
-          >
+          <li v-for="product in alerts.expiringSoon" :key="product.id"
+            class="flex items-center justify-between gap-3 rounded-lg border p-3" data-testid="expiration-alert-item">
             <span class="min-w-0 truncate font-medium" data-testid="expiration-alert-name">
               {{ product.name }}
             </span>
@@ -91,12 +69,8 @@ function formatDate(date: Date | null) {
         <h3 class="mb-2 text-sm font-semibold">Expired</h3>
 
         <ul class="space-y-2">
-          <li
-            v-for="product in alerts.expired"
-            :key="product.id"
-            class="flex items-center justify-between gap-3 rounded-lg border p-3"
-            data-testid="expiration-expired-item"
-          >
+          <li v-for="product in alerts.expired" :key="product.id"
+            class="flex items-center justify-between gap-3 rounded-lg border p-3" data-testid="expiration-expired-item">
             <span class="min-w-0 truncate font-medium" data-testid="expiration-expired-name">
               {{ product.name }}
             </span>

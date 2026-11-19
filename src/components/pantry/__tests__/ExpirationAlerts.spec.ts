@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mount } from "@vue/test-utils";
+import { mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { nextTick } from "vue";
+import { defineComponent, nextTick } from "vue";
+import { useExpirationClock } from "../../../composables/useExpirationClock";
 
 import ExpirationAlerts from "../ExpirationAlerts.vue";
 import { usePantryStore } from "@/stores/pantry";
@@ -20,13 +21,25 @@ function seed(products: Array<{ name: string; date: Date | null }>) {
 }
 
 describe("ExpirationAlerts", () => {
+  let clockWrapper: VueWrapper | undefined;
+
+  const ClockHarness = defineComponent({
+    setup() {
+      useExpirationClock();
+      return () => null;
+    },
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2027, 0, 14, 10, 0, 0));
+    clockWrapper = mount(ClockHarness);
     setActivePinia(createPinia());
   });
 
   afterEach(() => {
+    clockWrapper?.unmount();
+    clockWrapper = undefined;
     vi.useRealTimers();
   });
 
