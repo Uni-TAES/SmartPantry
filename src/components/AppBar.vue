@@ -1,7 +1,4 @@
-<script
-  setup
-  lang="ts"
->
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useAppBar } from '@/composables/useAppBar'
 
@@ -26,7 +23,7 @@ const show = computed(() => shouldShow())
 
 <template>
   <header v-if="show"
-    class="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+    class="sticky top-0 z-40 md:top-16 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60"
     :class="{ 'shadow-sm': isScrolled }">
     <div class="pt-[env(safe-area-inset-top)]">
       <div class="flex h-14 items-center gap-2 px-3">

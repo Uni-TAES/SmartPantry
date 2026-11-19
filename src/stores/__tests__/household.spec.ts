@@ -150,7 +150,9 @@ describe("Household Store", () => {
         servingCount: 2,
         dietaryLifestyle: "Vegetarian",
         allergies: ["Peanuts", "Shellfish"],
+        noAllergies: false,
         excludedIngredients: ["Mushrooms", "Olives"],
+        noExcludedIngredients: false,
         isDefault: true,
       });
       expect(householdStore.errorMessage).toBe("");
@@ -158,6 +160,7 @@ describe("Household Store", () => {
 
     it("should clear the error message after successful setup", () => {
       householdStore.addAllergy("Peanuts");
+      householdStore.setNoExcludedIngredients(true);
       householdStore.errorMessage = "Previous error";
 
       const result = householdStore.completeSetup();
@@ -170,6 +173,7 @@ describe("Household Store", () => {
       const error = new Error("Storage unavailable");
 
       householdStore.addAllergy("Peanuts");
+      householdStore.setNoExcludedIngredients(true);
       createProfile.mockImplementation(() => {
         throw error;
       });

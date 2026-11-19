@@ -1,66 +1,127 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { describe, it, expect, beforeEach } from "vitest";
-import AddProductModal from "../AddProductModal.vue";
-import { usePantryStore } from "../../../stores/pantry";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { usePantryStore } from "@/stores/pantry";
+import ProductDetailsDialog from "../ProductDetailsDialog.vue";
 
-const milk = {
-  id: "1",
-  name: "Milk",
-  storage: "Fridge",
-  quantity: "2",
-  measurementUnit: "liters",
-  expirationDate: new Date("2030-11-20T00:00:00"),
-};
+describe("Edit product (ProductDetailsDialog)", () => {
+  let wrapper: VueWrapper | undefined;
 
-describe("AddProductModal - edit mode", () => {
-  beforeEach(() => setActivePinia(createPinia()));
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
 
-  function mountEdit() {
-    const store = usePantryStore();
-    store.products.push({ ...milk });
-    const wrapper = mount(AddProductModal, {
-      props: { product: milk },
-    });
-    return { wrapper, store };
+  afterEach(() => {
+    wrapper?.unmount();
+    wrapper = undefined;
+    document.body.innerHTML = "";
+  });
+
+  // The dialog is rendered in a portal, so we query document.body
+  function byTestId<T extends HTMLElement>(id: string): T | null {
+    return document.body.querySelector<T>(`[data-testid="${id}"]`);
   }
 
-  const value = (w: ReturnType<typeof mountEdit>["wrapper"], sel: string) =>
-    (w.get(sel).element as HTMLInputElement).value;
+  function mountDialog() {
+    const store = usePantryStore();
 
-  it("opens pre-filled with the current data", () => {
-    const { wrapper } = mountEdit();
-    expect(value(wrapper, "#product-name")).toBe("Milk");
-    expect(value(wrapper, "#product-storage")).toBe("Fridge");
-    expect(value(wrapper, "#product-quantity")).toBe("2");
-    expect(value(wrapper, "#product-unit")).toBe("liters");
-    expect(value(wrapper, "#product-expiration")).toBe("2030-11-20");
+    store.addProduct({
+      name: "Milk",
+      storage: "Fridge",
+      quantity: "2",
+      measurementUnit: "liters",
+      expirationDate: null,
+    });
+
+    const product = store.products[0]!;
+
+    wrapper = mount(ProductDetailsDialog, {
+      props: { product, open: true },
+      attachTo: document.body,
+    });
+
+    return { store, product };
+  }
+
+  async function openEditForm() {
+    const ctx = mountDialog();
+
+    await flushPromises();
+
+    byTestId<HTMLButtonElement>("edit-product-button")!.click();
+
+    await flushPromises();
+
+    return ctx;
+  }
+
+  async function setName(value: string) {
+    const input = byTestId<HTMLInputElement>("product-name-input")!;
+
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+
+    await flushPromises();
+  }
+
+  async function submit() {
+    byTestId<HTMLFormElement>("edit-product-form")!.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+
+    await flushPromises();
+  }
+
+  it("shows the product details with an edit button", async () => {
+    mountDialog();
+
+    await flushPromises();
+
+    expect(byTestId("product-details-name")?.textContent).toContain("Milk");
+    expect(byTestId("edit-product-button")).not.toBeNull();
   });
 
-  it("saves changes without creating a duplicate", async () => {
-    const { wrapper, store } = mountEdit();
-    await wrapper.get("#product-quantity").setValue("5");
-    await wrapper.get("form").trigger("submit");
+  it("opens the edit form pre-filled with the product data", async () => {
+    await openEditForm();
+
+    expect(byTestId<HTMLInputElement>("product-name-input")!.value).toBe("Milk");
+    expect(byTestId<HTMLInputElement>("product-storage-input")!.value).toBe("Fridge");
+    expect(byTestId<HTMLInputElement>("product-quantity-input")!.value).toBe("2");
+    expect(byTestId<HTMLInputElement>("product-unit-input")!.value).toBe("liters");
+  });
+
+  it("saves the changes through the store and keeps the id", async () => {
+    const { store, product } = await openEditForm();
+
+    await setName("Oat Milk");
+    await submit();
 
     expect(store.products).toHaveLength(1);
-    expect(store.products[0]!.quantity).toBe("5");
+    expect(store.products[0]!.name).toBe("Oat Milk");
+    expect(store.products[0]!.id).toBe(product.id);
+    expect(byTestId("product-form-error")).toBeNull();
   });
 
-  it("applies the same validations as registration", async () => {
-    const { wrapper, store } = mountEdit();
-    await wrapper.get("#product-name").setValue("");
-    await wrapper.get("form").trigger("submit");
+  it("shows a validation error and does not save an empty name", async () => {
+    const { store } = await openEditForm();
 
-    expect(wrapper.text()).toContain("Name is required");
+    await setName("");
+    await submit();
+
+    expect(byTestId("product-form-error")?.textContent).toContain("Name is required");
     expect(store.products[0]!.name).toBe("Milk");
+    expect(byTestId("edit-product-form")).not.toBeNull();
   });
 
-  it("keeps the previous data when cancelling", async () => {
-    const { wrapper, store } = mountEdit();
-    await wrapper.get("#product-name").setValue("Changed");
-    await wrapper.get(".btn-secondary").trigger("click");
+  it("discards the changes when editing is cancelled", async () => {
+    const { store } = await openEditForm();
+
+    await setName("Something else");
+
+    byTestId<HTMLButtonElement>("cancel-edit-button")!.click();
+    await flushPromises();
 
     expect(store.products[0]!.name).toBe("Milk");
-    expect(wrapper.emitted("close")).toBeTruthy();
+    expect(byTestId("edit-product-form")).toBeNull();
   });
 });
