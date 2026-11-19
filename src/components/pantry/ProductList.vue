@@ -37,11 +37,7 @@ function formatDate(date: Date | null) {
     <p v-if="pantryStore.products.length === 0">No pantry items yet.</p>
 
     <ul v-else class="product-list">
-      <li
-        v-for="product in pantryStore.products"
-        :key="product.id"
-        class="product-item"
-      >
+      <li v-for="product in pantryStore.products" :key="product.id" class="product-item">
         <div>
           <strong>{{ product.name }}</strong>
           <p>
@@ -52,20 +48,12 @@ function formatDate(date: Date | null) {
         </div>
 
         <div class="item-actions">
-          <button
-            type="button"
-            class="btn-secondary"
-            :aria-label="`Edit ${product.name}`"
-            @click="productToEdit = product"
-          >
+          <button type="button" class="btn-secondary" :aria-label="`Edit ${product.name}`"
+            @click="productToEdit = product">
             Edit
           </button>
-          <button
-            type="button"
-            class="btn-danger"
-            :aria-label="`Remove ${product.name}`"
-            @click="requestDelete(product)"
-          >
+          <button type="button" class="btn-danger" :aria-label="`Remove ${product.name}`"
+            @click="requestDelete(product)">
             Remove
           </button>
         </div>
@@ -73,12 +61,7 @@ function formatDate(date: Date | null) {
     </ul>
 
     <div v-if="productToDelete" class="dialog-overlay" @click.self="cancelDelete">
-      <div
-        class="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="delete-title"
-      >
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title">
         <h3 id="delete-title">Remove product</h3>
 
         <p>
@@ -96,12 +79,8 @@ function formatDate(date: Date | null) {
         </div>
       </div>
     </div>
-    <AddProductModal
-  v-if="productToEdit"
-  :key="productToEdit.id"
-  :product="productToEdit"
-  @close="productToEdit = null"
-/>
+    <AddProductModal v-if="productToEdit" :key="productToEdit.id" :product="productToEdit"
+      @close="productToEdit = null" />
   </section>
 </template>
 

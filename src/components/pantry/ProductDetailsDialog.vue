@@ -1,10 +1,9 @@
-<script
-  setup
-  lang="ts"
->
+<script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { Product } from "@/stores/pantry";
 import { usePantryStore } from "@/stores/pantry";
+import { fromDateInput, toDateInput, getExpirationStatus, } from "@/lib/expiration";
+import { expirationNow } from "@/composables/useExpirationClock";
 
 import {
   Dialog,
@@ -60,14 +59,12 @@ const expirationDate = computed(() => {
   return new Date(props.product.expirationDate);
 });
 
-const isExpired = computed(() => {
-  if (!expirationDate.value) return false;
-
-  const date = new Date(expirationDate.value);
-  date.setHours(23, 59, 59, 999);
-
-  return date < new Date();
-});
+const expirationStatus = computed(() =>
+  getExpirationStatus(
+    expirationDate.value,
+    expirationNow.value ?? new Date(),
+  ),
+);
 
 function formatDate(date: Date | null) {
   if (!date) return "No expiration date";
@@ -110,9 +107,7 @@ function startEditing() {
     storage: props.product.storage,
     quantity: Number(props.product.quantity),
     measurementUnit: props.product.measurementUnit,
-    expirationDate: props.product.expirationDate
-      ? new Date(props.product.expirationDate).toISOString().split("T")[0]
-      : "",
+    expirationDate: toDateInput(props.product.expirationDate),
     categoryId: props.product.categoryId, // US19
   };
 
@@ -128,9 +123,7 @@ function saveChanges() {
       storage: form.value.storage,
       quantity: String(form.value.quantity),
       measurementUnit: form.value.measurementUnit,
-      expirationDate: form.value.expirationDate
-        ? new Date(form.value.expirationDate)
-        : null,
+      expirationDate: fromDateInput(form.value.expirationDate ?? ""),
       categoryId: form.value.categoryId, // US19
     });
 
@@ -207,12 +200,17 @@ watch(
             <div class="flex items-center justify-between gap-2">
               <p class="text-sm text-muted-foreground">Expiration date</p>
 
-              <Badge v-if="isExpired" variant="destructive">
+              <Badge v-if="expirationStatus === 'expired'" variant="destructive" data-testid="product-details-expired">
                 Expired
+              </Badge>
+
+              <Badge v-else-if="expirationStatus === 'expiring-soon'" variant="secondary"
+                data-testid="product-details-expiring-soon">
+                Expiring soon
               </Badge>
             </div>
 
-            <p class="mt-1 font-medium">
+            <p class="mt-1 font-medium" data-testid="product-details-expiration-date">
               {{ formatDate(expirationDate) }}
             </p>
           </div>
