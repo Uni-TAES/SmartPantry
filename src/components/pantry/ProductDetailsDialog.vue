@@ -4,6 +4,7 @@
 >
 import { computed, ref, watch } from "vue";
 import type { Product } from "@/stores/pantry";
+import { usePantryStore } from "@/stores/pantry";
 
 import {
   Dialog,
@@ -76,7 +77,12 @@ function formatDate(date: Date | null) {
   }).format(date);
 }
 
+const pantryStore = usePantryStore();
+const errorMessage = ref("");
+
 function startEditing() {
+  errorMessage.value = "";
+
   form.value = {
     name: props.product.name,
     storage: props.product.storage,
@@ -90,7 +96,29 @@ function startEditing() {
   isEditing.value = true;
 }
 
+function saveChanges() {
+  errorMessage.value = "";
+
+  try {
+    pantryStore.updateProduct(props.product.id, {
+      name: form.value.name,
+      storage: form.value.storage,
+      quantity: String(form.value.quantity),
+      measurementUnit: form.value.measurementUnit,
+      expirationDate: form.value.expirationDate
+        ? new Date(form.value.expirationDate)
+        : null,
+    });
+
+    isEditing.value = false;
+  } catch (error) {
+    errorMessage.value =
+      error instanceof Error ? error.message : "Unable to save product.";
+  }
+}
+
 function cancelEditing() {
+  errorMessage.value = "";
   isEditing.value = false;
 }
 
@@ -114,11 +142,11 @@ watch(
 
 <template>
   <Dialog :open="open" @update:open="emit('update:open', $event)">
-    <DialogContent class="w-[calc(100%-2rem)] max-w-md">
+    <DialogContent data-testid="product-details-dialog" class="w-[calc(100%-2rem)] max-w-md">
       <template v-if="!isEditing">
         <DialogHeader>
           <div class="flex items-center justify-between gap-3">
-            <DialogTitle class="text-xl">
+            <DialogTitle class="text-xl" data-testid="product-details-name">
               {{ product.name }}
             </DialogTitle>
 
@@ -175,7 +203,7 @@ watch(
             Remove
           </Button>
 
-          <Button @click="startEditing">
+          <Button data-testid="edit-product-button" @click="startEditing">
             Edit product
           </Button>
         </DialogFooter>
@@ -189,26 +217,26 @@ watch(
           </DialogDescription>
         </DialogHeader>
 
-        <form class="space-y-4 py-2" @submit.prevent="isEditing = false">
+        <form data-testid="edit-product-form" class="space-y-4 py-2" @submit.prevent="saveChanges">
           <div class="space-y-2">
             <Label for="product-name">Product name</Label>
-            <Input id="product-name" v-model="form.name" placeholder="Product name" />
+            <Input id="product-name" data-testid="product-name-input" v-model="form.name" placeholder="Product name" />
           </div>
 
           <div class="space-y-2">
             <Label for="product-storage">Storage location</Label>
-            <Input id="product-storage" v-model="form.storage" placeholder="e.g. Fridge, Freezer, Pantry" />
+            <Input id="product-storage" data-testid="product-storage-input" v-model="form.storage" placeholder="e.g. Fridge, Freezer, Pantry" />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-2">
               <Label for="product-quantity">Quantity</Label>
-              <Input id="product-quantity" v-model.number="form.quantity" type="number" min="1" />
+              <Input id="product-quantity" data-testid="product-quantity-input" v-model.number="form.quantity" type="number" min="1" />
             </div>
 
             <div class="space-y-2">
               <Label for="product-unit">Measurement unit</Label>
-              <Input id="product-unit" v-model="form.measurementUnit" placeholder="e.g. kg, units" />
+              <Input id="product-unit" data-testid="product-unit-input" v-model="form.measurementUnit" placeholder="e.g. kg, units" />
             </div>
           </div>
 
@@ -217,14 +245,18 @@ watch(
             <Input id="product-expiration" v-model="form.expirationDate" type="date" />
           </div>
 
+          <p v-if="errorMessage" role="alert" data-testid="product-form-error" class="text-sm text-destructive">
+            {{ errorMessage }}
+          </p>
+
           <Separator />
 
           <DialogFooter class="flex-row justify-end gap-2">
-            <Button type="button" variant="outline" @click="cancelEditing">
+            <Button data-testid="cancel-edit-button" type="button" variant="outline" @click="cancelEditing">
               Cancel
             </Button>
 
-            <Button type="submit">
+            <Button data-testid="save-product-button" type="submit">
               Save changes
             </Button>
           </DialogFooter>
