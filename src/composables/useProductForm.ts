@@ -7,6 +7,7 @@ export interface ProductFormValues {
   quantity: string;
   measurementUnit: string;
   expirationDate: string;
+  categoryId: string; // US19
 }
 
 const createInitialForm = (): ProductFormValues => ({
@@ -15,6 +16,7 @@ const createInitialForm = (): ProductFormValues => ({
   quantity: "",
   measurementUnit: "",
   expirationDate: "",
+  categoryId: "", // US19
 });
 
 export function useProductForm() {
@@ -24,6 +26,10 @@ export function useProductForm() {
   const errors = reactive<Partial<Record<keyof ProductFormValues, string>>>({});
   const isSubmitting = ref(false);
 
+  // US19
+  const newCategoryName = ref("");
+  const categoryError = ref("");
+
   const isValid = computed(
     () =>
       form.name.trim().length > 0 &&
@@ -31,6 +37,20 @@ export function useProductForm() {
       form.quantity.trim().length > 0 &&
       form.measurementUnit.trim().length > 0,
   );
+
+  // US19: creates the category and selects it, the rest of the form is untouched
+  function createCategory() {
+    categoryError.value = "";
+
+    try {
+      const category = pantryStore.addCategory(newCategoryName.value);
+      form.categoryId = category.id;
+      newCategoryName.value = "";
+    } catch (error) {
+      categoryError.value =
+        error instanceof Error ? error.message : "Unable to create category.";
+    }
+  }
 
   function validate(): boolean {
     Object.keys(errors).forEach((key) => {
@@ -59,6 +79,9 @@ export function useProductForm() {
   function reset() {
     Object.assign(form, createInitialForm());
 
+    newCategoryName.value = ""; // US19
+    categoryError.value = ""; // US19
+
     Object.keys(errors).forEach((key) => {
       delete errors[key as keyof ProductFormValues];
     });
@@ -80,6 +103,7 @@ export function useProductForm() {
         expirationDate: form.expirationDate
           ? new Date(`${form.expirationDate}T00:00:00`)
           : null,
+        categoryId: form.categoryId || undefined, // US19
       });
 
       reset();
@@ -97,6 +121,9 @@ export function useProductForm() {
     errors,
     isValid,
     isSubmitting,
+    newCategoryName, // US19
+    categoryError, // US19
+    createCategory, // US19
     validate,
     reset,
     submit,

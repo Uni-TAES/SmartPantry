@@ -41,7 +41,8 @@ type Form = {
   storage: string,
   quantity: number,
   measurementUnit: string,
-  expirationDate: string | undefined
+  expirationDate: string | undefined,
+  categoryId: string | undefined // US19
 }
 
 const form = ref<Form>({
@@ -50,6 +51,7 @@ const form = ref<Form>({
   quantity: 1,
   measurementUnit: "",
   expirationDate: "",
+  categoryId: undefined, // US19
 });
 
 const expirationDate = computed(() => {
@@ -80,8 +82,28 @@ function formatDate(date: Date | null) {
 const pantryStore = usePantryStore();
 const errorMessage = ref("");
 
+// US19
+const newCategoryName = ref("");
+const categoryError = ref("");
+
+// US19
+function createCategory() {
+  categoryError.value = "";
+
+  try {
+    const category = pantryStore.addCategory(newCategoryName.value);
+    form.value.categoryId = category.id;
+    newCategoryName.value = "";
+  } catch (error) {
+    categoryError.value =
+      error instanceof Error ? error.message : "Unable to create category.";
+  }
+}
+
 function startEditing() {
   errorMessage.value = "";
+  categoryError.value = ""; // US19
+  newCategoryName.value = ""; // US19
 
   form.value = {
     name: props.product.name,
@@ -91,6 +113,7 @@ function startEditing() {
     expirationDate: props.product.expirationDate
       ? new Date(props.product.expirationDate).toISOString().split("T")[0]
       : "",
+    categoryId: props.product.categoryId, // US19
   };
 
   isEditing.value = true;
@@ -108,6 +131,7 @@ function saveChanges() {
       expirationDate: form.value.expirationDate
         ? new Date(form.value.expirationDate)
         : null,
+      categoryId: form.value.categoryId, // US19
     });
 
     isEditing.value = false;
@@ -238,6 +262,52 @@ watch(
               <Label for="product-unit">Measurement unit</Label>
               <Input id="product-unit" data-testid="product-unit-input" v-model="form.measurementUnit" placeholder="e.g. kg, units" />
             </div>
+          </div>
+
+          <!-- US19 -->
+          <div class="space-y-2">
+            <Label for="product-category">Category</Label>
+            <select
+              id="product-category"
+              data-testid="product-category-select"
+              v-model="form.categoryId"
+              class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+            >
+              <option :value="undefined">No category</option>
+              <option
+                v-for="category in pantryStore.categories"
+                :key="category.id"
+                :value="category.id"
+              >
+                {{ category.name }}
+              </option>
+            </select>
+
+            <div class="flex gap-2">
+              <Input
+                data-testid="new-category-input"
+                v-model="newCategoryName"
+                placeholder="New category"
+                @keydown.enter.prevent="createCategory"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                data-testid="add-category-button"
+                @click="createCategory"
+              >
+                Add
+              </Button>
+            </div>
+
+            <p
+              v-if="categoryError"
+              role="alert"
+              data-testid="category-error"
+              class="text-xs text-destructive"
+            >
+              {{ categoryError }}
+            </p>
           </div>
 
           <div class="space-y-2">

@@ -47,7 +47,7 @@ export const usePantryStore = defineStore("pantry", {
       this.products = this.products.filter((product) => product.id !== id);
     },
 
-        // US15 - Edit an existing product
+    // US15 - Edit an existing product
     updateProduct(id: string, data: Omit<Product, "id">) {
       const index = this.products.findIndex((p) => p.id === id);
       if (index === -1) throw new Error("Product not found.");
@@ -63,7 +63,25 @@ export const usePantryStore = defineStore("pantry", {
         id,
       };
     },
-  }, 
+
+    // US19 - Create a category
+    addCategory(name: string): Category {
+      const trimmed = name.trim();
+
+      if (!trimmed) throw new Error("Category name is required");
+
+      const exists = this.categories.some(
+        (c) => c.name.trim().toLowerCase() === trimmed.toLowerCase(),
+      );
+
+      if (exists) throw new Error("Category already exists");
+
+      const category: Category = { id: crypto.randomUUID(), name: trimmed };
+      this.categories.push(category);
+
+      return category;
+    },
+  },
 
   getters: {
     expiringSoon: (state): Product[] => {
