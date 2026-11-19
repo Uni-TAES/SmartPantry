@@ -30,13 +30,14 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         component: Onboarding,
         meta: {
           hideAppBar: true,
-          hideMobileNavigation: true,
+          hideNavigation: true,
         },
       },
       {
         path: "/profile",
         component: Profile,
         meta: {
+          hideAppBar: true,
           navigation: {
             label: "Profile",
             icon: User,
@@ -48,19 +49,28 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         path: "/profiles",
         name: "profiles",
         component: Profiles,
-        meta: { requiresProfile: true },
+        meta: {
+          requiresProfile: true,
+          navigationParent: "/profile",
+        },
       },
       {
         path: "/profiles/new",
         name: "create-profile",
         component: CreateProfile,
-        meta: { requiresProfile: true },
+        meta: {
+          requiresProfile: true,
+          navigationParent: "/profile",
+        },
       },
       {
         path: "/profiles/:id/edit",
         name: "edit-profile",
         component: EditProfile,
-        meta: { requiresProfile: true },
+        meta: {
+          requiresProfile: true,
+          navigationParent: "/profile",
+        },
       },
       {
         path: "/pantry",

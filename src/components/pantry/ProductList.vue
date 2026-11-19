@@ -2,10 +2,13 @@
 import { ref } from "vue";
 import { usePantryStore } from "@/stores/pantry";
 import type { Product } from "@/stores/pantry";
+import AddProductModal from "./AddProductModal.vue";
 
 const pantryStore = usePantryStore();
 
 const productToDelete = ref<Product | null>(null);
+
+const productToEdit = ref<Product | null>(null);
 
 function requestDelete(product: Product) {
   productToDelete.value = product;
@@ -48,14 +51,24 @@ function formatDate(date: Date | null) {
           <p>Expires: {{ formatDate(product.expirationDate) }}</p>
         </div>
 
-        <button
-          type="button"
-          class="btn-danger"
-          :aria-label="`Remove ${product.name}`"
-          @click="requestDelete(product)"
-        >
-          Remove
-        </button>
+        <div class="item-actions">
+          <button
+            type="button"
+            class="btn-secondary"
+            :aria-label="`Edit ${product.name}`"
+            @click="productToEdit = product"
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            class="btn-danger"
+            :aria-label="`Remove ${product.name}`"
+            @click="requestDelete(product)"
+          >
+            Remove
+          </button>
+        </div>
       </li>
     </ul>
 
@@ -83,6 +96,12 @@ function formatDate(date: Date | null) {
         </div>
       </div>
     </div>
+    <AddProductModal
+  v-if="productToEdit"
+  :key="productToEdit.id"
+  :product="productToEdit"
+  @close="productToEdit = null"
+/>
   </section>
 </template>
 
@@ -93,6 +112,12 @@ function formatDate(date: Date | null) {
   display: grid;
   gap: 0.75rem;
 }
+
+.item-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 
 .product-item {
   display: flex;
