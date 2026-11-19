@@ -37,7 +37,34 @@ export const usePantryStore = defineStore("pantry", {
 
       this.products = this.products.filter((product: Product) => product.id !== id);
     },
+
+        // US15 - Edit an existing product
+    updateProduct(id: string, data: Omit<Product, "id">) {
+      const index = this.products.findIndex((p) => p.id === id);
+      if (index === -1) throw new Error("Product not found.");
+
+      const result = productSchema.safeParse(data);
+      if (!result.success) throw new Error(result.error.issues[0]?.message);
+
+      const existing = this.products[index]!;
+
+      this.products[index] = {
+        ...existing,
+        ...result.data,
+        id,
+      };
+    },
+  }, 
+
+  getters: {
+    expiringSoon: (state): Product[] => {
+      const limit = Date.now() + 48 * 60 * 60 * 1000;
+      return state.products.filter(
+        (p) => p.expirationDate !== null && p.expirationDate.getTime() <= limit,
+      );
+    },
   },
+
   persist: {
     afterHydrate({ store }) {
       store.products = store.products.map((product: Product) => ({

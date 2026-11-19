@@ -33,7 +33,7 @@ function handleSubmit() {
   errorMessage.value = "";
 
   try {
-    const created = profileStore.createProfile({
+    profileStore.createProfile({
       name: form.name.trim(),
       servingCount: form.servingCount,
       dietaryLifestyle: form.dietaryLifestyle,
@@ -45,11 +45,6 @@ function handleSubmit() {
     });
 
     router.push("/profiles");
-
-    // Activate the new profile only if requested.
-    if (created && form.setAsActive) {
-      profileStore.setActiveProfile(created.id);
-    }
   } catch (error) {
     errorMessage.value =
       error instanceof Error ? error.message : "Unable to create profile.";

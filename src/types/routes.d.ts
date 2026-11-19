@@ -3,7 +3,8 @@ import type { Component } from "vue";
 declare module "vue-router" {
   interface RouteMeta {
     requiresProfile?: boolean;
-    hideMobileNavigation?: boolean;
+    navigationParent?: string;
+    hideNavigation?: boolean;
     hideAppBar?: boolean
     navigation?: {
       label: string;

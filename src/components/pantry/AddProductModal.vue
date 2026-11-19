@@ -2,12 +2,26 @@
   setup
   lang="ts"
 >
-import { ref } from "vue";
 import { usePantryStore } from "@/stores/pantry";
-import { productSchema } from "@/schemas/product";
-import type { CreateProductData } from "@/schemas/product";
+import { productSchema, type CreateProductData, type Product } from "@/schemas/product";
+import { ref, computed, watch } from "vue";
+
+const props = defineProps<{
+  product?: Product | null; // se existir => modo edição
+}>();
+const emit = defineEmits<{ (e: "close"): void }>();
 
 const pantryStore = usePantryStore();
+
+const isEdit = computed(() => !!props.product);
+
+function toDateInput(date: Date | null): string {
+  if (!date) return "";
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 const isModalOpen = ref(false);
 
@@ -33,7 +47,25 @@ function closeModal() {
   isModalOpen.value = false;
   form.value = initialForm();
   errors.value = {};
+  emit("close");
 }
+
+watch(
+  () => props.product,
+  (p) => {
+    if (!p) return;
+    errors.value = {};
+    form.value = {
+      name: p.name,
+      storage: String(p.storage),
+      quantity: String(p.quantity),
+      measurementUnit: p.measurementUnit,
+      expirationDate: toDateInput(p.expirationDate),
+    };
+    isModalOpen.value = true;
+  },
+  { immediate: true },
+);
 
 // Clear an individual error when the user edits its field
 function clearError(field: keyof CreateProductData) {
@@ -66,7 +98,11 @@ function handleSubmit() {
     return;
   }
 
-  pantryStore.addProduct(result.data);
+  if (props.product) {
+    pantryStore.updateProduct(props.product.id, result.data);
+  } else {
+    pantryStore.addProduct(result.data);
+  }
 
   closeModal();
 }
@@ -75,7 +111,7 @@ function handleSubmit() {
 <template>
   <div>
     <!-- Trigger -->
-    <button class="btn-primary" @click="openModal">
+    <button v-if="!isEdit" class="btn-primary" @click="openModal">
       <slot name="trigger">+ Add Product</slot>
     </button>
 
@@ -83,7 +119,7 @@ function handleSubmit() {
     <div v-if="isModalOpen" class="modal-overlay" @click.self="closeModal">
       <div class="modal">
         <header class="modal-header">
-          <h2>Add Product</h2>
+          <h2>{{ isEdit ? "Edit Product" : "Add Product" }}</h2>
           <button type="button" class="close-btn" aria-label="Close modal" @click="closeModal">
             ×
           </button>
@@ -142,7 +178,9 @@ function handleSubmit() {
               Cancel
             </button>
 
-            <button type="submit" class="btn-primary">Add Product</button>
+            <button type="submit" class="btn-primary">
+              {{ isEdit ? "Save Changes" : "Add Product" }}
+            </button>
           </div>
         </form>
       </div>

@@ -5,6 +5,7 @@
 import "./assets/main.css";
 import AppBar from "./components/AppBar.vue";
 import MobileNavigation from "./components/MobileNavigation.vue";
+import DesktopNavigation from "./components/DesktopNavigation.vue";
 </script>
 
 <template>
@@ -14,7 +15,11 @@ import MobileNavigation from "./components/MobileNavigation.vue";
     <main class="flex-1 pb-20 md:pb-0">
       <RouterView />
     </main>
+    <DesktopNavigation />
+    <AppBar />
+    <div class="min-h-screen pb-20 md:pb-0">
+      <RouterView />
+    </div>
   </div>
-
   <MobileNavigation />
 </template>
