@@ -1,11 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
+import { createApp, nextTick } from "vue";
+import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
 import { useProfileStore } from "../profile";
+
+function activatePersistedPinia() {
+  const pinia = createPinia();
+  pinia.use(piniaPluginPersistedstate);
+  createApp({}).use(pinia);
+  setActivePinia(pinia);
+}
 
 describe("Profile Store", () => {
   beforeEach(() => {
     localStorage.clear();
-    setActivePinia(createPinia());
+    activatePersistedPinia();
 
     vi.stubGlobal("crypto", {
       randomUUID: vi.fn(() => "profile-123"),
@@ -27,7 +36,9 @@ describe("Profile Store", () => {
     servingCount: 4,
     dietaryLifestyle: "None",
     allergies: ["Peanuts"],
+    noAllergies: false,
     excludedIngredients: ["Mushrooms"],
+    noExcludedIngredients: false,
     isDefault: true,
     ...overrides,
   });
@@ -49,7 +60,9 @@ describe("Profile Store", () => {
             servingCount: 4,
             dietaryLifestyle: "None",
             allergies: ["Peanuts"],
+            noAllergies: false,
             excludedIngredients: ["Mushrooms"],
+            noExcludedIngredients: false,
             isDefault: true,
             createdAt: "2026-01-01T10:00:00.000Z",
             updatedAt: "2026-01-01T10:00:00.000Z",
@@ -69,18 +82,10 @@ describe("Profile Store", () => {
     it("should handle invalid JSON in localStorage", () => {
       localStorage.setItem("profiles", "invalid-json");
 
-      const consoleError = vi
-        .spyOn(console, "error")
-        .mockImplementation(() => { });
-
       const profileStore = useProfileStore();
 
       expect(profileStore.profiles).toEqual([]);
       expect(profileStore.activeProfileId).toBeNull();
-      expect(consoleError).toHaveBeenCalledWith(
-        "Failed to load profiles:",
-        expect.any(Error),
-      );
     });
 
     it("should initialize with an empty profile list when stored profiles are invalid", () => {
@@ -95,7 +100,7 @@ describe("Profile Store", () => {
       const profileStore = useProfileStore();
 
       expect(profileStore.profiles).toEqual([]);
-      expect(profileStore.activeProfileId).toBe("profile-123");
+      expect(profileStore.activeProfileId).toBeNull();
     });
   });
 
@@ -111,7 +116,9 @@ describe("Profile Store", () => {
         servingCount: 4,
         dietaryLifestyle: "None",
         allergies: ["Peanuts"],
+        noAllergies: false,
         excludedIngredients: ["Mushrooms"],
+        noExcludedIngredients: false,
         isDefault: true,
       });
 
@@ -142,11 +149,12 @@ describe("Profile Store", () => {
       expect(profileStore.profiles[0]).toEqual(newProfile);
     });
 
-    it("should persist the profile to localStorage", () => {
+    it("should persist the profile to localStorage", async () => {
       const profileStore = useProfileStore();
 
       profileStore.createProfile(createProfileData());
 
+      await nextTick();
       const storedData = JSON.parse(localStorage.getItem("profiles")!);
 
       expect(storedData.profiles).toHaveLength(1);
@@ -254,12 +262,13 @@ describe("Profile Store", () => {
       expect(profileStore.activeProfileId).toBeNull();
     });
 
-    it("should persist the deletion to localStorage", () => {
+    it("should persist the deletion to localStorage", async () => {
       const profileStore = useProfileStore();
 
       profileStore.createProfile(createProfileData());
       profileStore.deleteProfile("profile-123");
 
+      await nextTick();
       const storedData = JSON.parse(localStorage.getItem("profiles")!);
 
       expect(storedData.profiles).toHaveLength(0);
@@ -286,14 +295,15 @@ describe("Profile Store", () => {
     });
   });
 
-
   describe("Profile update", () => {
     const changes = {
       name: "Updated Household",
       servingCount: 2,
       dietaryLifestyle: "Vegetarian",
       allergies: ["Shellfish"],
+      noAllergies: false,
       excludedIngredients: ["Olives"],
+      noExcludedIngredients: false,
     };
 
     beforeEach(() => {
@@ -354,12 +364,13 @@ describe("Profile Store", () => {
       dateSpy.mockRestore();
     });
 
-    it("should persist changes and load them in a new store", () => {
+    it("should persist changes and load them in a new store", async () => {
       const profileStore = useProfileStore();
 
       profileStore.updateProfile("profile-123", changes);
+      await nextTick();
 
-      setActivePinia(createPinia());
+      activatePersistedPinia();
       const reloadedStore = useProfileStore();
 
       expect(reloadedStore.profiles[0]).toMatchObject(changes);
@@ -383,7 +394,9 @@ describe("Profile Store", () => {
       const updated = profileStore.updateProfile("profile-123", {
         ...changes,
         allergies: [],
+        noAllergies: true,
         excludedIngredients: [],
+        noExcludedIngredients: true,
       });
 
       expect(updated.allergies).toEqual([]);
