@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { watch } from "vue";
 import { useProductForm } from "@/composables/useProductForm";
+import { usePantryStore } from "@/stores/pantry";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,8 @@ import {
   MapPin,
   Scale,
   Package,
+  Tag,
+  Plus,
 } from "lucide-vue-next";
 
 const props = defineProps<{
@@ -31,7 +34,19 @@ const emit = defineEmits<{
   success: [];
 }>();
 
-const { form, errors, isValid, isSubmitting, reset, submit } = useProductForm();
+const {
+  form,
+  errors,
+  isValid,
+  isSubmitting,
+  newCategoryName,
+  categoryError,
+  createCategory,
+  reset,
+  submit,
+} = useProductForm();
+
+const pantryStore = usePantryStore();
 
 watch(
   () => props.open,
@@ -114,6 +129,54 @@ function handleSubmit() {
 
           <p v-if="errors.storage" class="text-xs text-destructive">
             {{ errors.storage }}
+          </p>
+        </div>
+
+        <!-- Category (US19) -->
+        <div class="space-y-2">
+          <Label for="product-category">
+            Category
+            <span class="font-normal text-muted-foreground">(Optional)</span>
+          </Label>
+
+          <div class="relative">
+            <Tag
+              class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+
+            <select
+              id="product-category"
+              v-model="form.categoryId"
+              class="h-9 w-full rounded-md border border-input bg-transparent pl-9 pr-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <option value="">No category</option>
+              <option
+                v-for="category in pantryStore.categories"
+                :key="category.id"
+                :value="category.id"
+              >
+                {{ category.name }}
+              </option>
+            </select>
+          </div>
+
+          <div class="flex gap-2">
+            <Input
+              id="new-category-name"
+              v-model="newCategoryName"
+              placeholder="New category, e.g. Snacks"
+              :aria-invalid="!!categoryError"
+              @keydown.enter.prevent="createCategory"
+            />
+
+            <Button type="button" variant="outline" @click="createCategory">
+              <Plus class="mr-1 size-4" />
+              Create
+            </Button>
+          </div>
+
+          <p v-if="categoryError" class="text-xs text-destructive">
+            {{ categoryError }}
           </p>
         </div>
 
