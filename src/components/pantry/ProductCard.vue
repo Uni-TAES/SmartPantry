@@ -1,20 +1,28 @@
-<script
-  setup
-  lang="ts"
->
-import { ref } from "vue";
+<script setup lang="ts">
+import { computed, ref } from "vue";
 import type { Product } from "@/stores/pantry";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 
-import { Package, CalendarDays } from "lucide-vue-next";
+import {
+  Package, CalendarDays, TriangleAlert, Clock,
+} from "lucide-vue-next";
 import ProductDetailsDialog from "./ProductDetailsDialog.vue";
+import { getExpirationStatus } from "@/lib/expiration";
+import { expirationNow } from "@/composables/useExpirationClock";
 
-defineProps<{
+const props = defineProps<{
   product: Product;
 }>();
+
+const expirationStatus = computed(() =>
+  getExpirationStatus(
+    props.product.expirationDate,
+    expirationNow.value ?? new Date(),
+  ),
+);
 
 const isDialogOpen = ref(false);
 
@@ -28,21 +36,16 @@ function formatDate(date: Date | null) {
   }).format(new Date(date));
 }
 
-function isExpired(date: Date | null) {
-  if (!date) return false;
-
-  const expirationDate = new Date(date);
-  expirationDate.setHours(23, 59, 59, 999);
-
-  return expirationDate < new Date();
-}
 </script>
 
 <template>
   <Card role="button" tabindex="0"
     class="cursor-pointer transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    :aria-label="`View details for ${product.name}`" @click="isDialogOpen = true" @keydown.enter="isDialogOpen = true"
-    @keydown.space.prevent="isDialogOpen = true">
+    :class="{
+      'border-destructive/60 bg-destructive/5 hover:border-destructive':
+        expirationStatus === 'expired',
+    }" :data-expiration-status="expirationStatus" :aria-label="`View details for ${product.name}`"
+    @click="isDialogOpen = true" @keydown.enter="isDialogOpen = true" @keydown.space.prevent="isDialogOpen = true">
     <CardContent class="p-4 sm:p-5">
       <div class="flex items-start justify-between gap-3">
         <div class="flex min-w-0 items-start gap-3">
@@ -69,13 +72,30 @@ function isExpired(date: Date | null) {
       <Separator class="my-4" />
 
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 text-sm text-muted-foreground">
+        <div class="flex items-center gap-2 text-sm" :class="{
+          'font-medium text-destructive': expirationStatus === 'expired',
+          'font-medium text-amber-800 dark:text-amber-300':
+            expirationStatus === 'expiring-soon',
+          'text-muted-foreground':
+            expirationStatus === 'ok' || expirationStatus === 'none',
+        }">
           <CalendarDays class="size-4 shrink-0" />
-          <span>{{ formatDate(product.expirationDate) }}</span>
+          <span data-testid="product-expiration-date">
+            {{ formatDate(product.expirationDate) }}
+          </span>
         </div>
 
-        <Badge v-if="isExpired(product.expirationDate)" variant="destructive">
+        <Badge v-if="expirationStatus === 'expired'" variant="destructive" class="shrink-0 gap-1"
+          data-testid="product-expired">
+          <TriangleAlert class="size-3.5" aria-hidden="true" />
           Expired
+        </Badge>
+
+        <Badge v-else-if="expirationStatus === 'expiring-soon'" variant="outline"
+          class="shrink-0 gap-1 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+          data-testid="product-expiring-soon">
+          <Clock class="size-3.5" aria-hidden="true" />
+          Expiring soon
         </Badge>
       </div>
     </CardContent>
