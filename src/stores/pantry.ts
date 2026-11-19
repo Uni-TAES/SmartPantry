@@ -6,6 +6,14 @@ export type Category = {
   name: string;
 };
 
+function defaultCategories(): Category[] {
+  return [
+    { id: "storage-fridge", name: "Fridge" },
+    { id: "storage-freezer", name: "Freezer" },
+    { id: "storage-pantry", name: "Pantry" },
+  ];
+}
+
 export type Product = {
   id: string;
   categoryId?: string;
@@ -24,7 +32,7 @@ interface PantryState {
 export const usePantryStore = defineStore("pantry", {
   state: (): PantryState => ({
     products: [],
-    categories: [],
+    categories: defaultCategories(),
   }),
   actions: {
     // US11 - Add Pantry Items
@@ -94,6 +102,16 @@ export const usePantryStore = defineStore("pantry", {
 
   persist: {
     afterHydrate({ store }) {
+      // Older saved pantries have no predefined categories. Preserve custom
+      // category IDs and avoid duplicating an existing name during migration.
+      const categories: Category[] = store.categories;
+      const missingDefaults = defaultCategories().filter(
+        (predefined) => !categories.some(
+          (category) => category.name.trim().toLowerCase() === predefined.name.toLowerCase(),
+        ),
+      );
+      store.categories = [...categories, ...missingDefaults];
+
       store.products = store.products.map((product: Product) => ({
         ...product,
         expirationDate: product.expirationDate

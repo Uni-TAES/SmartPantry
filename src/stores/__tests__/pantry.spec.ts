@@ -16,7 +16,11 @@ describe("Pantry Store", () => {
   describe("Initial State", () => {
     it("should initialize with the default pantry values", () => {
       expect(pantryStore.products).toStrictEqual([]);
-      expect(pantryStore.categories).toStrictEqual([]);
+      expect(pantryStore.categories).toStrictEqual([
+        { id: "storage-fridge", name: "Fridge" },
+        { id: "storage-freezer", name: "Freezer" },
+        { id: "storage-pantry", name: "Pantry" },
+      ]);
     });
   });
 
@@ -121,10 +125,12 @@ describe("Pantry Store", () => {
 
   describe("US19 - Add category", () => {
     it("should create a category and add it to the store", () => {
+      const initialCount = pantryStore.categories.length;
       const category = pantryStore.addCategory("  Dairy  ");
 
       expect(category).toEqual({ id: expect.any(String), name: "Dairy" });
-      expect(pantryStore.categories).toEqual([category]);
+      expect(pantryStore.categories).toHaveLength(initialCount + 1);
+      expect(pantryStore.categories).toContainEqual(category);
     });
 
     it.each(["", "   "])("should reject an empty name: %j", (name) => {
@@ -137,11 +143,12 @@ describe("Pantry Store", () => {
       "should reject a duplicate name: %j",
       (duplicate) => {
         pantryStore.addCategory("Dairy");
+        const initialCount = pantryStore.categories.length;
 
         expect(() => pantryStore.addCategory(duplicate)).toThrow(
           "Category already exists",
         );
-        expect(pantryStore.categories).toHaveLength(1);
+        expect(pantryStore.categories).toHaveLength(initialCount);
       },
     );
 
