@@ -30,10 +30,10 @@ describe("Expiration dates", () => {
         ).toBe("expiring-soon");
     });
 
-    it("marks later expiration as fresh", () => {
+    it("marks later expiration as ok", () => {
         expect(
             getExpirationStatus(new Date(2027, 6, 17), now),
-        ).toBe("fresh");
+        ).toBe("ok");
     });
 
     it("includes the exact 48-hour boundary", () => {
@@ -46,7 +46,7 @@ describe("Expiration dates", () => {
 
         expect(
             getExpirationStatus(expiration, new Date(reference.getTime() - 1)),
-        ).toBe("fresh");
+        ).toBe("ok");
     });
 
     it("expires only after the end of the selected day", () => {

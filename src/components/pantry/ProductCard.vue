@@ -77,7 +77,7 @@ function formatDate(date: Date | null) {
           'font-medium text-amber-800 dark:text-amber-300':
             expirationStatus === 'expiring-soon',
           'text-muted-foreground':
-            expirationStatus === 'fresh' || expirationStatus === 'none',
+            expirationStatus === 'ok' || expirationStatus === 'none',
         }">
           <CalendarDays class="size-4 shrink-0" />
           <span data-testid="product-expiration-date">
