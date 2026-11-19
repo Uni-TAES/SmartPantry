@@ -1,7 +1,4 @@
-<script
-  setup
-  lang="ts"
->
+<script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { Product } from "@/stores/pantry";
 import { usePantryStore } from "@/stores/pantry";
@@ -39,7 +36,7 @@ const isRemoveOpen = ref(false);
 type Form = {
   name: string,
   storage: string,
-  quantity: number,
+  quantity: string,
   measurementUnit: string,
   expirationDate: string | undefined
 }
@@ -47,7 +44,7 @@ type Form = {
 const form = ref<Form>({
   name: "",
   storage: "",
-  quantity: 1,
+  quantity: "1",
   measurementUnit: "",
   expirationDate: "",
 });
@@ -86,7 +83,7 @@ function startEditing() {
   form.value = {
     name: props.product.name,
     storage: props.product.storage,
-    quantity: Number(props.product.quantity),
+    quantity: props.product.quantity,
     measurementUnit: props.product.measurementUnit,
     expirationDate: props.product.expirationDate
       ? new Date(props.product.expirationDate).toISOString().split("T")[0]
@@ -103,7 +100,7 @@ function saveChanges() {
     pantryStore.updateProduct(props.product.id, {
       name: form.value.name,
       storage: form.value.storage,
-      quantity: String(form.value.quantity),
+      quantity: form.value.quantity,
       measurementUnit: form.value.measurementUnit,
       expirationDate: form.value.expirationDate
         ? new Date(form.value.expirationDate)
@@ -225,18 +222,21 @@ watch(
 
           <div class="space-y-2">
             <Label for="product-storage">Storage location</Label>
-            <Input id="product-storage" data-testid="product-storage-input" v-model="form.storage" placeholder="e.g. Fridge, Freezer, Pantry" />
+            <Input id="product-storage" data-testid="product-storage-input" v-model="form.storage"
+              placeholder="e.g. Fridge, Freezer, Pantry" />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-2">
               <Label for="product-quantity">Quantity</Label>
-              <Input id="product-quantity" data-testid="product-quantity-input" v-model.number="form.quantity" type="number" min="1" />
+              <Input id="product-quantity" data-testid="product-quantity-input" v-model="form.quantity" type="text"
+                inputmode="decimal" placeholder="e.g. 0.5" />
             </div>
 
             <div class="space-y-2">
               <Label for="product-unit">Measurement unit</Label>
-              <Input id="product-unit" data-testid="product-unit-input" v-model="form.measurementUnit" placeholder="e.g. kg, units" />
+              <Input id="product-unit" data-testid="product-unit-input" v-model="form.measurementUnit"
+                placeholder="e.g. kg, units" />
             </div>
           </div>
 
