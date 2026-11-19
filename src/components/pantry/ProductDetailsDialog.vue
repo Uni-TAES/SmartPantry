@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import ConfirmRemoveProductDialog from "@/components/pantry/ConfirmRemoveProductDialog.vue";
 
 const props = defineProps<{
   product: Product;
@@ -30,6 +31,8 @@ const emit = defineEmits<{
 }>();
 
 const isEditing = ref(false);
+
+const isRemoveOpen = ref(false);
 
 
 type Form = {
@@ -94,6 +97,11 @@ function cancelEditing() {
 function closeDialog() {
   isEditing.value = false;
   emit("update:open", false);
+}
+
+function requestRemove() {
+  emit("update:open", false);
+  isRemoveOpen.value = true;
 }
 
 watch(
@@ -163,6 +171,10 @@ watch(
             Close
           </Button>
 
+          <Button variant="destructive" data-testid="remove-product" @click="requestRemove">
+            Remove
+          </Button>
+
           <Button @click="startEditing">
             Edit product
           </Button>
@@ -220,4 +232,5 @@ watch(
       </template>
     </DialogContent>
   </Dialog>
+  <ConfirmRemoveProductDialog v-model:open="isRemoveOpen" :product="product" />
 </template>
