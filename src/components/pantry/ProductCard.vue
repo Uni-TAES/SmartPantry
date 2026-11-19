@@ -2,8 +2,8 @@
   setup
   lang="ts"
 >
-import { ref } from "vue";
-import type { Product } from "@/stores/pantry";
+import { computed, ref } from "vue";
+import { usePantryStore, type Product } from "@/stores/pantry";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -12,9 +12,15 @@ import { Separator } from "@/components/ui/separator";
 import { Package, CalendarDays } from "lucide-vue-next";
 import ProductDetailsDialog from "./ProductDetailsDialog.vue";
 
-defineProps<{
+const props = defineProps<{
   product: Product;
 }>();
+
+const pantryStore = usePantryStore();
+const categoryName = computed(() =>
+  pantryStore.categories.find((category) => category.id === props.product.categoryId)?.name
+    ?? props.product.storage,
+);
 
 const isDialogOpen = ref(false);
 
@@ -61,8 +67,8 @@ function isExpired(date: Date | null) {
           </div>
         </div>
 
-        <Badge variant="secondary" class="shrink-0 capitalize">
-          {{ product.storage }}
+        <Badge variant="secondary" class="shrink-0 capitalize" data-testid="product-category">
+          {{ categoryName }}
         </Badge>
       </div>
 

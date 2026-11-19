@@ -65,4 +65,17 @@ describe("US24 storage categories", () => {
     expect(loadPantry().categories.map((category) => category.name))
       .toEqual(["Fridge", "Freezer", "Pantry"]);
   });
+
+  it("preserves a product's category assignment and later changes after reload", async () => {
+    const store = loadPantry();
+    const category = store.addCategory("Cellar");
+    store.addProduct({ name: "Milk", storage: "Cellar", categoryId: category.id, quantity: "2", measurementUnit: "liters", expirationDate: null });
+    await nextTick();
+    const reloaded = loadPantry();
+    const product = reloaded.products[0]!;
+    expect(product.categoryId).toBe(category.id);
+    reloaded.updateProduct(product.id, { ...product, storage: "Freezer", categoryId: "storage-freezer" });
+    await nextTick();
+    expect(loadPantry().products[0]).toMatchObject({ id: product.id, storage: "Freezer", categoryId: "storage-freezer" });
+  });
 });

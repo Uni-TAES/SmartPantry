@@ -85,7 +85,7 @@ describe("Edit product (ProductDetailsDialog)", () => {
     await openEditForm();
 
     expect(byTestId<HTMLInputElement>("product-name-input")!.value).toBe("Milk");
-    expect(byTestId<HTMLInputElement>("product-storage-input")!.value).toBe("Fridge");
+    expect(byTestId<HTMLSelectElement>("product-category-select")!.value).toBe("storage-fridge");
     expect(byTestId<HTMLInputElement>("product-quantity-input")!.value).toBe("2");
     expect(byTestId<HTMLInputElement>("product-unit-input")!.value).toBe("liters");
   });
