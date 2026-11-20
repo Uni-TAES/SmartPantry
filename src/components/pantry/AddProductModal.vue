@@ -1,15 +1,21 @@
+
 <script setup lang="ts">
 import { usePantryStore } from "@/stores/pantry";
-import { productSchema } from "@/schemas/product";
-import type { ProductFormData } from "@/schemas/product";
+import {
+  productSchema,
+  type CreateProductData,
+  type Product,
+} from "@/schemas/product";
 import { ref, computed, watch } from "vue";
-import type { Product } from "@/stores/pantry";
 import { fromDateInput, toDateInput } from "@/lib/expiration";
 
 const props = defineProps<{
-  product?: Product | null; // se existir => modo edição
+  product?: Product | null; // If provided, edit mode
 }>();
-const emit = defineEmits<{ (e: "close"): void }>();
+
+const emit = defineEmits<{
+  (e: "close"): void;
+}>();
 
 const pantryStore = usePantryStore();
 
@@ -27,7 +33,7 @@ const initialForm = () => ({
 
 const form = ref(initialForm());
 
-type FormErrors = Partial<Record<keyof ProductFormData, string>>;
+type FormErrors = Partial<Record<keyof CreateProductData, string>>;
 
 const errors = ref<FormErrors>({});
 
@@ -46,21 +52,24 @@ watch(
   () => props.product,
   (p) => {
     if (!p) return;
+
     errors.value = {};
+
     form.value = {
       name: p.name,
-      storage: p.storage,
-      quantity: p.quantity,
+      storage: String(p.storage),
+      quantity: String(p.quantity),
       measurementUnit: p.measurementUnit,
       expirationDate: toDateInput(p.expirationDate),
     };
+
     isModalOpen.value = true;
   },
   { immediate: true },
 );
 
 // Clear an individual error when the user edits its field
-function clearError(field: keyof ProductFormData) {
+function clearError(field: keyof CreateProductData) {
   delete errors.value[field];
 }
 
@@ -69,6 +78,7 @@ function handleSubmit() {
     name: form.value.name,
     storage: form.value.storage,
     quantity: form.value.quantity,
+    imageUrl: null,
     measurementUnit: form.value.measurementUnit,
     expirationDate: fromDateInput(form.value.expirationDate),
   });
@@ -77,7 +87,7 @@ function handleSubmit() {
     errors.value = {};
 
     for (const issue of result.error.issues) {
-      const field = issue.path[0] as keyof ProductFormData;
+      const field = issue.path[0] as keyof CreateProductData;
 
       if (!errors.value[field]) {
         errors.value[field] = issue.message;
@@ -109,7 +119,13 @@ function handleSubmit() {
       <div class="modal">
         <header class="modal-header">
           <h2>{{ isEdit ? "Edit Product" : "Add Product" }}</h2>
-          <button type="button" class="close-btn" aria-label="Close modal" @click="closeModal">
+
+          <button
+            type="button"
+            class="close-btn"
+            aria-label="Close modal"
+            @click="closeModal"
+          >
             ×
           </button>
         </header>
@@ -117,9 +133,16 @@ function handleSubmit() {
         <form @submit.prevent="handleSubmit" class="modal-body" novalidate>
           <div class="field">
             <label for="product-name">Name *</label>
-            <input id="product-name" v-model="form.name" type="text" placeholder="e.g. Milk"
-              :class="{ 'input-error': errors.name }" :aria-invalid="!!errors.name" aria-describedby="name-error"
-              @input="clearError('name')" />
+            <input
+              id="product-name"
+              v-model="form.name"
+              type="text"
+              placeholder="e.g. Milk"
+              :class="{ 'input-error': errors.name }"
+              :aria-invalid="!!errors.name"
+              aria-describedby="name-error"
+              @input="clearError('name')"
+            />
             <span v-if="errors.name" id="name-error" class="error-message">
               {{ errors.name }}
             </span>
@@ -127,9 +150,16 @@ function handleSubmit() {
 
           <div class="field">
             <label for="product-storage">Storage *</label>
-            <input id="product-storage" v-model="form.storage" type="text" placeholder="e.g. Fridge"
-              :class="{ 'input-error': errors.storage }" :aria-invalid="!!errors.storage"
-              aria-describedby="storage-error" @input="clearError('storage')" />
+            <input
+              id="product-storage"
+              v-model="form.storage"
+              type="text"
+              placeholder="e.g. Fridge"
+              :class="{ 'input-error': errors.storage }"
+              :aria-invalid="!!errors.storage"
+              aria-describedby="storage-error"
+              @input="clearError('storage')"
+            />
             <span v-if="errors.storage" id="storage-error" class="error-message">
               {{ errors.storage }}
             </span>
@@ -138,20 +168,42 @@ function handleSubmit() {
           <div class="field-row">
             <div class="field">
               <label for="product-quantity">Quantity *</label>
-              <input id="product-quantity" v-model="form.quantity" type="text" placeholder="e.g. 2"
-                :class="{ 'input-error': errors.quantity }" :aria-invalid="!!errors.quantity"
-                aria-describedby="quantity-error" @input="clearError('quantity')" />
-              <span v-if="errors.quantity" id="quantity-error" class="error-message">
+              <input
+                id="product-quantity"
+                v-model="form.quantity"
+                type="text"
+                placeholder="e.g. 2"
+                :class="{ 'input-error': errors.quantity }"
+                :aria-invalid="!!errors.quantity"
+                aria-describedby="quantity-error"
+                @input="clearError('quantity')"
+              />
+              <span
+                v-if="errors.quantity"
+                id="quantity-error"
+                class="error-message"
+              >
                 {{ errors.quantity }}
               </span>
             </div>
 
             <div class="field">
               <label for="product-unit">Unit *</label>
-              <input id="product-unit" v-model="form.measurementUnit" type="text" placeholder="e.g. liters"
-                :class="{ 'input-error': errors.measurementUnit }" :aria-invalid="!!errors.measurementUnit"
-                aria-describedby="unit-error" @input="clearError('measurementUnit')" />
-              <span v-if="errors.measurementUnit" id="unit-error" class="error-message">
+              <input
+                id="product-unit"
+                v-model="form.measurementUnit"
+                type="text"
+                placeholder="e.g. liters"
+                :class="{ 'input-error': errors.measurementUnit }"
+                :aria-invalid="!!errors.measurementUnit"
+                aria-describedby="unit-error"
+                @input="clearError('measurementUnit')"
+              />
+              <span
+                v-if="errors.measurementUnit"
+                id="unit-error"
+                class="error-message"
+              >
                 {{ errors.measurementUnit }}
               </span>
             </div>
@@ -159,11 +211,19 @@ function handleSubmit() {
 
           <div class="field">
             <label for="product-expiration">Expiration Date</label>
-            <input id="product-expiration" v-model="form.expirationDate" type="date" />
+            <input
+              id="product-expiration"
+              v-model="form.expirationDate"
+              type="date"
+            />
           </div>
 
           <div class="modal-footer">
-            <button type="button" class="btn-secondary" @click="closeModal">
+            <button
+              type="button"
+              class="btn-secondary"
+              @click="closeModal"
+            >
               Cancel
             </button>
 

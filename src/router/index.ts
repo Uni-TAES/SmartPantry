@@ -13,6 +13,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
     history,
     routes: [
+
       {
         path: "/dashboard",
         component: Dashboard,
