@@ -64,7 +64,6 @@ function submit() {
   emit("success");
   emit("update:open", false);
 }
-
 </script>
 
 <template>
@@ -85,14 +84,14 @@ function submit() {
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-2">
             <Label for="shopping-item-quantity">Quantity (optional)</Label>
-            <Input id="shopping-item-quantity" v-model="quantity" type="number" step="any"
-              data-testid="shopping-item-quantity" />
+            <Input id="shopping-item-quantity" v-model="quantity" type="text" inputmode="decimal"
+              placeholder="e.g. 2" data-testid="shopping-item-quantity" />
           </div>
 
           <div class="space-y-2">
             <Label for="shopping-item-unit">Unit (optional)</Label>
-            <Input id="shopping-item-quantity" v-model="quantity" type="text" inputmode="decimal"
-              placeholder="e.g. 2" data-testid="shopping-item-quantity" />
+            <Input id="shopping-item-unit" v-model="unit" placeholder="e.g. liters"
+              data-testid="shopping-item-unit" />
           </div>
         </div>
 
