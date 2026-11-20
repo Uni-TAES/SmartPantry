@@ -39,7 +39,7 @@ const isRemoveOpen = ref(false);
 type Form = {
   name: string,
   storage: string,
-  quantity: number,
+  quantity: string,
   measurementUnit: string,
   expirationDate: string | undefined,
   categoryId: string
@@ -48,7 +48,7 @@ type Form = {
 const form = ref<Form>({
   name: "",
   storage: "",
-  quantity: 1,
+  quantity: "1",
   measurementUnit: "",
   expirationDate: "",
   categoryId: "",
@@ -117,7 +117,7 @@ function startEditing() {
   form.value = {
     name: props.product.name,
     storage: categoryName.value,
-    quantity: Number(props.product.quantity),
+    quantity: props.product.quantity,
     measurementUnit: props.product.measurementUnit,
     expirationDate: toDateInput(props.product.expirationDate),
     categoryId: pantryStore.categories.find((category) => category.id === props.product.categoryId)?.id
@@ -136,7 +136,7 @@ function saveChanges() {
     pantryStore.updateProduct(props.product.id, {
       name: form.value.name,
       storage: form.value.storage,
-      quantity: String(form.value.quantity),
+      quantity: form.value.quantity,
       measurementUnit: form.value.measurementUnit,
       expirationDate: fromDateInput(form.value.expirationDate ?? ""),
       categoryId: form.value.categoryId || undefined,
@@ -272,12 +272,14 @@ watch(
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-2">
               <Label for="product-quantity">Quantity</Label>
-              <Input id="product-quantity" data-testid="product-quantity-input" v-model.number="form.quantity" type="number" min="1" />
+              <Input id="product-quantity" data-testid="product-quantity-input" v-model="form.quantity" type="text"
+                inputmode="decimal" placeholder="e.g. 0.5" />
             </div>
 
             <div class="space-y-2">
               <Label for="product-unit">Measurement unit</Label>
-              <Input id="product-unit" data-testid="product-unit-input" v-model="form.measurementUnit" placeholder="e.g. kg, units" />
+              <Input id="product-unit" data-testid="product-unit-input" v-model="form.measurementUnit"
+                placeholder="e.g. kg, units" />
             </div>
           </div>
 
