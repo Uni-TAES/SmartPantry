@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { useShoppingListStore } from "@/stores/shoppingList";
+import { parseQuantity } from "@/utils/quantity";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +25,7 @@ const emit = defineEmits<{
 const store = useShoppingListStore();
 
 const name = ref("");
-const quantity = ref<string | number>("");
+const quantity = ref("");
 const unit = ref("");
 const error = ref("");
 
@@ -49,12 +50,10 @@ function cancel() {
 function submit() {
   error.value = "";
 
-  const quantityText = String(quantity.value ?? "").trim();
-
   try {
     store.addItem({
       name: name.value,
-      quantity: quantityText === "" ? null : Number(quantityText),
+      quantity: parseQuantity(quantity.value),
       unit: unit.value,
     });
   } catch (e) {
@@ -65,6 +64,7 @@ function submit() {
   emit("success");
   emit("update:open", false);
 }
+
 </script>
 
 <template>
@@ -91,8 +91,8 @@ function submit() {
 
           <div class="space-y-2">
             <Label for="shopping-item-unit">Unit (optional)</Label>
-            <Input id="shopping-item-unit" v-model="unit" placeholder="e.g. liters"
-              data-testid="shopping-item-unit" />
+            <Input id="shopping-item-quantity" v-model="quantity" type="text" inputmode="decimal"
+              placeholder="e.g. 2" data-testid="shopping-item-quantity" />
           </div>
         </div>
 
