@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import ProductCard from "../ProductCard.vue";
 
 describe("Product expiration indicators", () => {
     beforeEach(() => {
+        setActivePinia(createPinia());
         vi.useFakeTimers();
         vi.setSystemTime(new Date(2027, 6, 15, 12));
     });

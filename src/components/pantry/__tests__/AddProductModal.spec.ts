@@ -179,11 +179,13 @@ describe("AddProductModal", () => {
 describe("US19 - Create category in the product form (useProductForm)", () => {
   let pantryStore: ReturnType<typeof usePantryStore>;
   let productForm: ReturnType<typeof useProductForm>;
+  let initialCategoryCount: number;
 
   beforeEach(() => {
     setActivePinia(createPinia());
     pantryStore = usePantryStore();
     productForm = useProductForm();
+    initialCategoryCount = pantryStore.categories.length;
   });
 
   it("creates a category and selects it without losing the form data", () => {
@@ -192,8 +194,10 @@ describe("US19 - Create category in the product form (useProductForm)", () => {
 
     productForm.createCategory();
 
-    expect(pantryStore.categories).toHaveLength(1);
-    expect(productForm.form.categoryId).toBe(pantryStore.categories[0].id);
+    expect(pantryStore.categories).toHaveLength(initialCategoryCount + 1);
+    expect(productForm.form.categoryId).toBe(
+      pantryStore.categories.find((category) => category.name === "Dairy")!.id,
+    );
     expect(productForm.form.name).toBe("Milk");
     expect(productForm.newCategoryName.value).toBe("");
     expect(productForm.categoryError.value).toBe("");
@@ -205,7 +209,7 @@ describe("US19 - Create category in the product form (useProductForm)", () => {
     productForm.createCategory();
 
     expect(productForm.categoryError.value).toBe("Category name is required");
-    expect(pantryStore.categories).toHaveLength(0);
+    expect(pantryStore.categories).toHaveLength(initialCategoryCount);
     expect(productForm.form.categoryId).toBe("");
   });
 
@@ -216,7 +220,7 @@ describe("US19 - Create category in the product form (useProductForm)", () => {
     productForm.createCategory();
 
     expect(productForm.categoryError.value).toBe("Category already exists");
-    expect(pantryStore.categories).toHaveLength(1);
+    expect(pantryStore.categories).toHaveLength(initialCategoryCount + 1);
   });
 
   it("clears the category state when the form is reset", () => {

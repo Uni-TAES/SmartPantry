@@ -47,11 +47,18 @@ export function useProductForm() {
     try {
       const category = pantryStore.addCategory(newCategoryName.value);
       form.categoryId = category.id;
+      form.storage = category.name;
       newCategoryName.value = "";
     } catch (error) {
       categoryError.value =
         error instanceof Error ? error.message : "Unable to create category.";
     }
+  }
+
+  function selectCategory(id: string) {
+    form.categoryId = id;
+    const category = pantryStore.categories.find((category) => category.id === id);
+    if (category) form.storage = category.name;
   }
 
   function validate(): boolean {
@@ -127,6 +134,7 @@ export function useProductForm() {
     newCategoryName, // US19
     categoryError, // US19
     createCategory, // US19
+    selectCategory,
     validate,
     reset,
     submit,

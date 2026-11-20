@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import type { Product } from "@/stores/pantry";
+import { usePantryStore, type Product } from "@/stores/pantry";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,12 @@ import { expirationNow } from "@/composables/useExpirationClock";
 const props = defineProps<{
   product: Product;
 }>();
+
+const pantryStore = usePantryStore();
+const categoryName = computed(() =>
+  pantryStore.categories.find((category) => category.id === props.product.categoryId)?.name
+    ?? props.product.storage,
+);
 
 const expirationStatus = computed(() =>
   getExpirationStatus(
@@ -64,8 +70,8 @@ function formatDate(date: Date | null) {
           </div>
         </div>
 
-        <Badge variant="secondary" class="shrink-0 capitalize">
-          {{ product.storage }}
+        <Badge variant="secondary" class="shrink-0 capitalize" data-testid="product-category">
+          {{ categoryName }}
         </Badge>
       </div>
 

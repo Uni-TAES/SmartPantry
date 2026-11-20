@@ -128,6 +128,18 @@ describe("Dashboard pantry inventory (TS-87)", () => {
             .toBe(true);
     });
 
+    it("shows the assigned category and retains legacy storage labels", async () => {
+        const store = usePantryStore();
+        const category = store.addCategory("Cellar");
+        addMilk();
+        store.products[0]!.categoryId = category.id;
+        const { wrapper } = await mountDashboard();
+        expect(wrapper.get('[data-testid="product-category"]').text()).toBe("Cellar");
+        store.products[0]!.categoryId = undefined;
+        await nextTick();
+        expect(wrapper.get('[data-testid="product-category"]').text()).toBe("Fridge");
+    });
+
     it("opens creation from the header and handles success", async () => {
         const { wrapper } = await mountDashboard();
 

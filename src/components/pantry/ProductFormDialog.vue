@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { watch } from "vue";
 import { useProductForm } from "@/composables/useProductForm";
-import { usePantryStore } from "@/stores/pantry";
+import ProductCategoryField from "./ProductCategoryField.vue";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,11 +18,8 @@ import {
 import {
   PackagePlus,
   CalendarDays,
-  MapPin,
   Scale,
   Package,
-  Tag,
-  Plus,
 } from "lucide-vue-next";
 
 const props = defineProps<{
@@ -35,18 +32,9 @@ const emit = defineEmits<{
 }>();
 
 const {
-  form,
-  errors,
-  isValid,
-  isSubmitting,
-  newCategoryName,
-  categoryError,
-  createCategory,
-  reset,
-  submit,
+  form, errors, isValid, isSubmitting, reset, submit,
+  newCategoryName, categoryError, createCategory, selectCategory,
 } = useProductForm();
-
-const pantryStore = usePantryStore();
 
 watch(
   () => props.open,
@@ -69,10 +57,14 @@ function handleSubmit() {
 
 <template>
   <Dialog :open="open" @update:open="emit('update:open', $event)">
-    <DialogContent class="w-[calc(100%-2rem)] max-w-lg gap-0 overflow-y-auto p-0 sm:max-w-lg">
+    <DialogContent
+      class="max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg gap-0 overflow-y-auto p-0 sm:max-w-lg"
+    >
       <DialogHeader class="border-b px-6 py-5">
         <div class="flex items-center gap-3">
-          <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <div
+            class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+          >
             <PackagePlus class="size-5" />
           </div>
 
@@ -91,76 +83,26 @@ function handleSubmit() {
         <div class="space-y-2">
           <Label for="product-name">Product name</Label>
 
-          <Input id="product-name" v-model="form.name" placeholder="e.g. Milk" :aria-invalid="!!errors.name" required />
+          <Input
+            id="product-name"
+            v-model="form.name"
+            placeholder="e.g. Milk"
+            :aria-invalid="!!errors.name"
+            required
+          />
 
           <p v-if="errors.name" class="text-xs text-destructive">
             {{ errors.name }}
           </p>
         </div>
 
-        <!-- Storage -->
-        <div class="space-y-2">
-          <Label for="product-storage">Storage location</Label>
-
-          <div class="relative">
-            <MapPin class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-
-            <Input id="product-storage" v-model="form.storage" class="pl-9" placeholder="e.g. Fridge, Freezer, Pantry"
-              :aria-invalid="!!errors.storage" required />
-          </div>
-
-          <p v-if="errors.storage" class="text-xs text-destructive">
-            {{ errors.storage }}
-          </p>
-        </div>
-
-        <!-- Category (US19) -->
-        <div class="space-y-2">
-          <Label for="product-category">
-            Category
-            <span class="font-normal text-muted-foreground">(Optional)</span>
-          </Label>
-
-          <div class="relative">
-            <Tag
-              class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-
-            <select
-              id="product-category"
-              v-model="form.categoryId"
-              class="h-9 w-full rounded-md border border-input bg-transparent pl-9 pr-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            >
-              <option value="">No category</option>
-              <option
-                v-for="category in pantryStore.categories"
-                :key="category.id"
-                :value="category.id"
-              >
-                {{ category.name }}
-              </option>
-            </select>
-          </div>
-
-          <div class="flex gap-2">
-            <Input
-              id="new-category-name"
-              v-model="newCategoryName"
-              placeholder="New category, e.g. Snacks"
-              :aria-invalid="!!categoryError"
-              @keydown.enter.prevent="createCategory"
-            />
-
-            <Button type="button" variant="outline" @click="createCategory">
-              <Plus class="mr-1 size-4" />
-              Create
-            </Button>
-          </div>
-
-          <p v-if="categoryError" class="text-xs text-destructive">
-            {{ categoryError }}
-          </p>
-        </div>
+        <ProductCategoryField
+          :model-value="form.categoryId"
+          v-model:new-category-name="newCategoryName"
+          :error="categoryError"
+          @update:model-value="selectCategory"
+          @create="createCategory"
+        />
 
         <!-- Quantity and unit -->
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -168,7 +110,9 @@ function handleSubmit() {
             <Label for="product-quantity">Quantity</Label>
 
             <div class="relative">
-              <Package class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Package
+                class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
 
               <Input id="product-quantity" v-model="form.quantity" data-testid="add-product-quantity" type="text"
                 inputmode="decimal" class="pl-9" placeholder="e.g. 0.5" :aria-invalid="!!errors.quantity"
@@ -185,10 +129,18 @@ function handleSubmit() {
             <Label for="product-unit">Measurement unit</Label>
 
             <div class="relative">
-              <Scale class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Scale
+                class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
 
-              <Input id="product-unit" v-model="form.measurementUnit" class="pl-9" placeholder="e.g. liters"
-                :aria-invalid="!!errors.measurementUnit" required />
+              <Input
+                id="product-unit"
+                v-model="form.measurementUnit"
+                class="pl-9"
+                placeholder="e.g. liters"
+                :aria-invalid="!!errors.measurementUnit"
+                required
+              />
             </div>
 
             <p v-if="errors.measurementUnit" class="text-xs text-destructive">
@@ -205,14 +157,26 @@ function handleSubmit() {
           </Label>
 
           <div class="relative">
-            <CalendarDays class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <CalendarDays
+              class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
 
-            <Input id="product-expiration" v-model="form.expirationDate" type="date" class="pl-9" />
+            <Input
+              id="product-expiration"
+              v-model="form.expirationDate"
+              type="date"
+              class="pl-9"
+            />
           </div>
         </div>
 
         <DialogFooter class="flex-col-reverse gap-2 sm:flex-row sm:gap-2">
-          <Button type="button" variant="outline" class="w-full sm:w-auto" @click="close">
+          <Button
+            type="button"
+            variant="outline"
+            class="w-full sm:w-auto"
+            @click="close"
+          >
             Cancel
           </Button>
 
