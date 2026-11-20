@@ -112,6 +112,25 @@ describe("Shopping list store", () => {
 
       expect(store.items[0]).toMatchObject({ quantity: 12, unit: "" });
     });
+        it.each(["2", "l1ters", "5kg", "#"])("rejects the unit %j", (unit) => {
+      const store = useShoppingListStore();
+
+      expect(() => store.addItem({ name: "Milk", quantity: 2, unit })).toThrow(
+        "Unit must be text, without numbers",
+      );
+      expect(store.items).toHaveLength(0);
+    });
+
+    it.each(["kg", "fl oz", "g/ml", "units", "Liters"])(
+      "accepts the unit %j",
+      (unit) => {
+        const store = useShoppingListStore();
+
+        store.addItem({ name: "Milk", quantity: 2, unit });
+
+        expect(store.items[0].unit).toBe(unit);
+      },
+    );
   });
 
   describe("persistence (US50)", () => {
