@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from "vue";
 import { usePantryStore } from "@/stores/pantry";
+import { fromDateInput } from "@/lib/expiration";
 
 export interface ProductFormValues {
   name: string;
@@ -86,6 +87,7 @@ export function useProductForm() {
   function reset() {
     Object.assign(form, createInitialForm());
 
+
     newCategoryName.value = ""; // US19
     categoryError.value = ""; // US19
 
@@ -107,9 +109,7 @@ export function useProductForm() {
         storage: form.storage.trim(),
         quantity: form.quantity.trim(),
         measurementUnit: form.measurementUnit.trim(),
-        expirationDate: form.expirationDate
-          ? new Date(`${form.expirationDate}T00:00:00`)
-          : null,
+        expirationDate: fromDateInput(form.expirationDate),
         categoryId: form.categoryId || undefined, // US19
       });
 
