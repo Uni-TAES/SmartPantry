@@ -1,4 +1,4 @@
-<script setup lang="ts">
+np<script setup lang="ts">
 import type { AvatarFallbackProps } from "reka-ui"
 import type { HTMLAttributes } from "vue"
 import { reactiveOmit } from "@vueuse/core"

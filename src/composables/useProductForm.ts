@@ -1,5 +1,7 @@
 import { computed, reactive, ref } from "vue";
 import { usePantryStore } from "@/stores/pantry";
+import { quantitySchema } from "@/schemas/product";
+import { fromDateInput } from "@/lib/expiration";
 
 export interface ProductFormValues {
   name: string;
@@ -7,6 +9,7 @@ export interface ProductFormValues {
   quantity: string;
   measurementUnit: string;
   expirationDate: string;
+  categoryId: string; // US19
 }
 
 const createInitialForm = (): ProductFormValues => ({
@@ -15,6 +18,7 @@ const createInitialForm = (): ProductFormValues => ({
   quantity: "",
   measurementUnit: "",
   expirationDate: "",
+  categoryId: "", // US19
 });
 
 export function useProductForm() {
@@ -24,6 +28,10 @@ export function useProductForm() {
   const errors = reactive<Partial<Record<keyof ProductFormValues, string>>>({});
   const isSubmitting = ref(false);
 
+  // US19
+  const newCategoryName = ref("");
+  const categoryError = ref("");
+
   const isValid = computed(
     () =>
       form.name.trim().length > 0 &&
@@ -31,6 +39,27 @@ export function useProductForm() {
       form.quantity.trim().length > 0 &&
       form.measurementUnit.trim().length > 0,
   );
+
+  // US19: creates the category and selects it, the rest of the form is untouched
+  function createCategory() {
+    categoryError.value = "";
+
+    try {
+      const category = pantryStore.addCategory(newCategoryName.value);
+      form.categoryId = category.id;
+      form.storage = category.name;
+      newCategoryName.value = "";
+    } catch (error) {
+      categoryError.value =
+        error instanceof Error ? error.message : "Unable to create category.";
+    }
+  }
+
+  function selectCategory(id: string) {
+    form.categoryId = id;
+    const category = pantryStore.categories.find((category) => category.id === id);
+    if (category) form.storage = category.name;
+  }
 
   function validate(): boolean {
     Object.keys(errors).forEach((key) => {
@@ -45,8 +74,10 @@ export function useProductForm() {
       errors.storage = "Storage location is required.";
     }
 
-    if (!form.quantity.trim()) {
-      errors.quantity = "Quantity is required.";
+    const quantityResult = quantitySchema.safeParse(form.quantity);
+
+    if (!quantityResult.success) {
+      errors.quantity = quantityResult.error.issues[0]?.message;
     }
 
     if (!form.measurementUnit.trim()) {
@@ -58,6 +89,10 @@ export function useProductForm() {
 
   function reset() {
     Object.assign(form, createInitialForm());
+
+
+    newCategoryName.value = ""; // US19
+    categoryError.value = ""; // US19
 
     Object.keys(errors).forEach((key) => {
       delete errors[key as keyof ProductFormValues];
@@ -77,9 +112,8 @@ export function useProductForm() {
         storage: form.storage.trim(),
         quantity: form.quantity.trim(),
         measurementUnit: form.measurementUnit.trim(),
-        expirationDate: form.expirationDate
-          ? new Date(`${form.expirationDate}T00:00:00`)
-          : null,
+        expirationDate: fromDateInput(form.expirationDate),
+        categoryId: form.categoryId || undefined, // US19
       });
 
       reset();
@@ -97,6 +131,10 @@ export function useProductForm() {
     errors,
     isValid,
     isSubmitting,
+    newCategoryName, // US19
+    categoryError, // US19
+    createCategory, // US19
+    selectCategory,
     validate,
     reset,
     submit,

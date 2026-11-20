@@ -1,5 +1,13 @@
-import { productSchema, type CreateProductData, type Product, createProductSchema } from "@/schemas/product";
+
+import {
+  productSchema,
+  type Product,
+  createProductSchema,
+} from "@/schemas/product";
 import { defineStore } from "pinia";
+import { getExpirationStatus } from "@/lib/expiration";
+import { expirationNow } from "@/composables/useExpirationClock";
+
 export type Category = {
   id: string;
   name: string;
@@ -15,36 +23,48 @@ export const usePantryStore = defineStore("pantry", {
     products: [],
     categories: [],
   }),
+
   actions: {
     // US11 - Add Pantry Items
-    // adds a product, Omit type will ignore the id from being passed to the method as the user will not have to type it manually
     addProduct(product: Omit<Product, "id">) {
       const result = createProductSchema.safeParse(product);
+
       if (!result.success) {
         throw new Error(result.error.issues[0]?.message);
       }
+
       const newProduct: Product = {
         ...result.data,
         id: crypto.randomUUID(),
       };
+
       this.products.push(newProduct);
     },
+
     // US17 - Remove a product from the pantry
     deleteProduct(id: string) {
-      const exists = this.products.some((product: Product) => product.id === id);
+      const exists = this.products.some(
+        (product) => product.id === id,
+      );
 
       if (!exists) throw new Error("Product not found.");
 
-      this.products = this.products.filter((product: Product) => product.id !== id);
+      this.products = this.products.filter(
+        (product) => product.id !== id,
+      );
     },
 
-        // US15 - Edit an existing product
+    // US15 - Edit an existing product
     updateProduct(id: string, data: Omit<Product, "id">) {
       const index = this.products.findIndex((p) => p.id === id);
+
       if (index === -1) throw new Error("Product not found.");
 
       const result = productSchema.safeParse(data);
-      if (!result.success) throw new Error(result.error.issues[0]?.message);
+
+      if (!result.success) {
+        throw new Error(result.error.issues[0]?.message);
+      }
 
       const existing = this.products[index]!;
 
@@ -54,13 +74,37 @@ export const usePantryStore = defineStore("pantry", {
         id,
       };
     },
-  }, 
+
+    // US19 - Create a category
+    addCategory(name: string): Category {
+      const trimmed = name.trim();
+
+      if (!trimmed) throw new Error("Category name is required");
+
+      const exists = this.categories.some(
+        (c) => c.name.trim().toLowerCase() === trimmed.toLowerCase(),
+      );
+
+      if (exists) throw new Error("Category already exists");
+
+      const category: Category = {
+        id: crypto.randomUUID(),
+        name: trimmed,
+      };
+
+      this.categories.push(category);
+
+      return category;
+    },
+  },
 
   getters: {
     expiringSoon: (state): Product[] => {
-      const limit = Date.now() + 48 * 60 * 60 * 1000;
+      const now = expirationNow.value ?? new Date();
+
       return state.products.filter(
-        (p) => p.expirationDate !== null && p.expirationDate.getTime() <= limit,
+        (product) =>
+          getExpirationStatus(product.expirationDate, now) === "expiring-soon",
       );
     },
   },

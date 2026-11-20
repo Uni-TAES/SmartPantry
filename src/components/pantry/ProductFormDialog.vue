@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { watch } from "vue";
 import { useProductForm } from "@/composables/useProductForm";
+import ProductCategoryField from "./ProductCategoryField.vue";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,6 @@ import {
 import {
   PackagePlus,
   CalendarDays,
-  MapPin,
   Scale,
   Package,
 } from "lucide-vue-next";
@@ -31,7 +31,10 @@ const emit = defineEmits<{
   success: [];
 }>();
 
-const { form, errors, isValid, isSubmitting, reset, submit } = useProductForm();
+const {
+  form, errors, isValid, isSubmitting, reset, submit,
+  newCategoryName, categoryError, createCategory, selectCategory,
+} = useProductForm();
 
 watch(
   () => props.open,
@@ -55,7 +58,7 @@ function handleSubmit() {
 <template>
   <Dialog :open="open" @update:open="emit('update:open', $event)">
     <DialogContent
-      class="w-[calc(100%-2rem)] max-w-lg gap-0 overflow-y-auto p-0 sm:max-w-lg"
+      class="max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg gap-0 overflow-y-auto p-0 sm:max-w-lg"
     >
       <DialogHeader class="border-b px-6 py-5">
         <div class="flex items-center gap-3">
@@ -93,29 +96,13 @@ function handleSubmit() {
           </p>
         </div>
 
-        <!-- Storage -->
-        <div class="space-y-2">
-          <Label for="product-storage">Storage location</Label>
-
-          <div class="relative">
-            <MapPin
-              class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-
-            <Input
-              id="product-storage"
-              v-model="form.storage"
-              class="pl-9"
-              placeholder="e.g. Fridge, Freezer, Pantry"
-              :aria-invalid="!!errors.storage"
-              required
-            />
-          </div>
-
-          <p v-if="errors.storage" class="text-xs text-destructive">
-            {{ errors.storage }}
-          </p>
-        </div>
+        <ProductCategoryField
+          :model-value="form.categoryId"
+          v-model:new-category-name="newCategoryName"
+          :error="categoryError"
+          @update:model-value="selectCategory"
+          @create="createCategory"
+        />
 
         <!-- Quantity and unit -->
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -127,17 +114,13 @@ function handleSubmit() {
                 class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               />
 
-              <Input
-                id="product-quantity"
-                v-model="form.quantity"
-                class="pl-9"
-                placeholder="e.g. 2"
-                :aria-invalid="!!errors.quantity"
-                required
-              />
+              <Input id="product-quantity" v-model="form.quantity" data-testid="add-product-quantity" type="text"
+                inputmode="decimal" class="pl-9" placeholder="e.g. 0.5" :aria-invalid="!!errors.quantity"
+                :aria-describedby="errors.quantity ? 'product-quantity-error' : undefined" required />
             </div>
 
-            <p v-if="errors.quantity" class="text-xs text-destructive">
+            <p v-if="errors.quantity" id="product-quantity-error" data-testid="add-product-quantity-error" role="alert"
+              class="text-xs text-destructive">
               {{ errors.quantity }}
             </p>
           </div>
@@ -197,11 +180,8 @@ function handleSubmit() {
             Cancel
           </Button>
 
-          <Button
-            type="submit"
-            class="w-full sm:w-auto"
-            :disabled="!isValid || isSubmitting"
-          >
+          <Button type="submit" class="w-full sm:w-auto" data-testid="add-product-save"
+            :disabled="!isValid || isSubmitting">
             <PackagePlus class="mr-2 size-4" />
             Add Product
           </Button>

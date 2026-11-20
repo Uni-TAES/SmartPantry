@@ -16,7 +16,11 @@ describe("Pantry Store", () => {
   describe("Initial State", () => {
     it("should initialize with the default pantry values", () => {
       expect(pantryStore.products).toStrictEqual([]);
-      expect(pantryStore.categories).toStrictEqual([]);
+      expect(pantryStore.categories).toStrictEqual([
+        { id: "storage-fridge", name: "Fridge" },
+        { id: "storage-freezer", name: "Freezer" },
+        { id: "storage-pantry", name: "Pantry" },
+      ]);
     });
   });
 
@@ -116,6 +120,96 @@ describe("Pantry Store", () => {
       });
 
       expect(store.products[0].name).toBe("Milk");
+    });
+
+    it.each(["2", "0.5", "1.5", " 2 "])(
+      "accepts a positive numeric quantity: %j",
+      (quantity) => {
+        pantryStore.addProduct({
+          name: "Milk",
+          storage: "Fridge",
+          quantity,
+          measurementUnit: "liters",
+          expirationDate: null,
+        });
+
+        expect(pantryStore.products).toHaveLength(1);
+        expect(pantryStore.products[0]!.quantity).toBe(quantity.trim());
+      },
+    );
+
+    it.each([
+      "",
+      "   ",
+      "abc",
+      "2abc",
+      "0",
+      "-2",
+      "NaN",
+      "Infinity",
+      "1e309",
+      "0x10",
+    ])("rejects an invalid quantity without adding a product: %j", (quantity) => {
+      expect(() =>
+        pantryStore.addProduct({
+          name: "Milk",
+          storage: "Fridge",
+          quantity,
+          measurementUnit: "liters",
+          expirationDate: null,
+        }),
+      ).toThrow();
+
+      expect(pantryStore.products).toHaveLength(0);
+    });
+  });
+
+  describe("US19 - Add category", () => {
+    it("should create a category and add it to the store", () => {
+      const initialCount = pantryStore.categories.length;
+      const category = pantryStore.addCategory("  Dairy  ");
+
+      expect(category).toEqual({ id: expect.any(String), name: "Dairy" });
+      expect(pantryStore.categories).toHaveLength(initialCount + 1);
+      expect(pantryStore.categories).toContainEqual(category);
+    });
+
+    it.each(["", "   "])("should reject an empty name: %j", (name) => {
+      expect(() => pantryStore.addCategory(name)).toThrow(
+        "Category name is required",
+      );
+    });
+
+    it.each(["Dairy", "dairy", "  DAIRY  "])(
+      "should reject a duplicate name: %j",
+      (duplicate) => {
+        pantryStore.addCategory("Dairy");
+        const initialCount = pantryStore.categories.length;
+
+        expect(() => pantryStore.addCategory(duplicate)).toThrow(
+          "Category already exists",
+        );
+        expect(pantryStore.categories).toHaveLength(initialCount);
+      },
+    );
+
+    it("should make the category available for future products", () => {
+      const category = pantryStore.addCategory("Dairy");
+      const base = {
+        storage: "Fridge",
+        quantity: "1",
+        measurementUnit: "units",
+        expirationDate: null,
+        categoryId: category.id,
+      };
+
+      pantryStore.addProduct({ ...base, name: "Milk" });
+      pantryStore.addProduct({ ...base, name: "Yogurt" });
+
+      expect(pantryStore.products.map((p) => p.categoryId)).toEqual([
+        category.id,
+        category.id,
+      ]);
     });
   });
 });
