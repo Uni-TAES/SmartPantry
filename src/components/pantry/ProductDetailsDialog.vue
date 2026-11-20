@@ -3,7 +3,8 @@
   lang="ts"
 >
 import { computed, ref, watch } from "vue";
-import type { Product } from "@/stores/pantry";
+import type { Product } from "@/schemas/product.ts";
+
 import { usePantryStore } from "@/stores/pantry";
 import { fromDateInput, toDateInput, getExpirationStatus, } from "@/lib/expiration";
 import { expirationNow } from "@/composables/useExpirationClock";

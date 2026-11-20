@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { usePantryStore } from "../../../stores/pantry";
+import { usePantryStore } from "@/stores/pantry";
 import ProductFormDialog from "../ProductFormDialog.vue";
 import ProductDetailsDialog from "../ProductDetailsDialog.vue";
 

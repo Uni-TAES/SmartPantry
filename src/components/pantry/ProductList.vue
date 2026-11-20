@@ -1,8 +1,11 @@
-<script setup lang="ts">
+<script
+  setup
+  lang="ts"
+>
 import { ref } from "vue";
 import { usePantryStore } from "@/stores/pantry";
-import type { Product } from "@/stores/pantry";
 import AddProductModal from "./AddProductModal.vue";
+import type { Product } from "@/schemas/product.ts";
 
 const pantryStore = usePantryStore();
 

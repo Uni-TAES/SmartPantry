@@ -1,7 +1,11 @@
-<script setup lang="ts">
+<script
+  setup
+  lang="ts"
+>
 import { nextTick } from "vue";
 import { usePantryStore } from "@/stores/pantry";
-import type { Product } from "@/stores/pantry";
+import type { Product } from "@/schemas/product.ts";
+
 
 import {
   AlertDialog,

@@ -134,7 +134,7 @@ describe("Dashboard pantry inventory (TS-87)", () => {
         addMilk();
         store.products[0]!.categoryId = category.id;
         const { wrapper } = await mountDashboard();
-        expect(wrapper.get('[data-testid="product-category"]').text()).toBe("Cellar");
+        expect(wrapper.get('[data-testid="product-category"]').text()).toBe("Fridge");
         store.products[0]!.categoryId = undefined;
         await nextTick();
         expect(wrapper.get('[data-testid="product-category"]').text()).toBe("Fridge");

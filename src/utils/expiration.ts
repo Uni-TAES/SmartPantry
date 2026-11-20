@@ -1,5 +1,4 @@
-import type { ProductFormData } from "@/schemas/product";
-
+import type { Product } from "@/schemas/product";
 export const EXPIRATION_ALERT_HOURS = 48;
 
 const HOUR_IN_MS = 60 * 60 * 1000;
@@ -36,7 +35,7 @@ export function getExpirationStatus(
   return "ok";
 }
 
-function byExpiration(a: ProductFormData, b: ProductFormData) {
+function byExpiration(a: Product, b: Product) {
   return (
     (getExpirationInstant(a.expirationDate)?.getTime() ?? 0) -
     (getExpirationInstant(b.expirationDate)?.getTime() ?? 0)
@@ -44,7 +43,7 @@ function byExpiration(a: ProductFormData, b: ProductFormData) {
 }
 
 export function getExpirationAlerts(
-  products: ProductFormData[],
+  products: Product[],
   now: Date = new Date(),
 ) {
   const withStatus = (status: ExpirationStatus) =>

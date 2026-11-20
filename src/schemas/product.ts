@@ -18,16 +18,19 @@ export const quantitySchema = z
   );
 
 export const productSchema = z.object({
-  id: z.string(),
-  categoryId: z.string().optional(),
   name: z.string().trim().min(1, "Name is required"),
   storage: z.string().trim().min(1, "Storage location is required"),
   quantity: quantitySchema,
   measurementUnit: z.string().trim().min(1, "Measurement unit is required"),
   expirationDate: z.date().nullable(),
-  imageUrl: z.string().nullable(),
+  imageUrl: z.string().nullable().default(null),
+  categoryId: z.string().optional(),
 });
 
-export type ProductFormData = z.infer<typeof productSchema>;
-export type Product = ProductFormData
-export type CreateProductData = ProductFormData
+export type CreateProductData = z.input<typeof productSchema>;
+
+export type Product = z.output<typeof productSchema> & {
+  id: string;
+};
+
+export type ProductFormData = CreateProductData;
