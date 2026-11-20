@@ -107,11 +107,13 @@ function handleSubmit() {
             <div class="relative">
               <Package class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 
-              <Input id="product-quantity" v-model="form.quantity" class="pl-9" placeholder="e.g. 2"
-                :aria-invalid="!!errors.quantity" required />
+              <Input id="product-quantity" v-model="form.quantity" data-testid="add-product-quantity" type="text"
+                inputmode="decimal" class="pl-9" placeholder="e.g. 0.5" :aria-invalid="!!errors.quantity"
+                :aria-describedby="errors.quantity ? 'product-quantity-error' : undefined" required />
             </div>
 
-            <p v-if="errors.quantity" class="text-xs text-destructive">
+            <p v-if="errors.quantity" id="product-quantity-error" data-testid="add-product-quantity-error" role="alert"
+              class="text-xs text-destructive">
               {{ errors.quantity }}
             </p>
           </div>
@@ -151,7 +153,8 @@ function handleSubmit() {
             Cancel
           </Button>
 
-          <Button type="submit" class="w-full sm:w-auto" :disabled="!isValid || isSubmitting">
+          <Button type="submit" class="w-full sm:w-auto" data-testid="add-product-save"
+            :disabled="!isValid || isSubmitting">
             <PackagePlus class="mr-2 size-4" />
             Add Product
           </Button>
