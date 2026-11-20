@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const UNIT_PATTERN = /^\p{L}[\p{L}\s.'’/-]*$/u;
+
 export const shoppingItemSchema = z
   .object({
     name: z.string().trim().min(1, "Name is required"),
@@ -7,7 +9,12 @@ export const shoppingItemSchema = z
       .number({ error: "Quantity must be a number" })
       .positive("Quantity must be greater than zero")
       .nullable(),
-    unit: z.string().trim(),
+    unit: z
+      .string()
+      .trim()
+      .refine((unit) => unit === "" || UNIT_PATTERN.test(unit), {
+        message: "Unit must be text, without numbers",
+      }),
   })
   .refine((item) => item.unit === "" || item.quantity !== null, {
     message: "Enter a quantity for the unit",
