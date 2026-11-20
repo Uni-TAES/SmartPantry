@@ -86,6 +86,32 @@ describe("Shopping list store", () => {
         "Quantity must be greater than zero",
       );
     });
+
+    it("rejects a quantity that is not a number", () => {
+      const store = useShoppingListStore();
+
+      expect(() => store.addItem({ name: "Milk", quantity: Number.NaN })).toThrow(
+        "Quantity must be a number",
+      );
+      expect(store.items).toHaveLength(0);
+    });
+
+    it("rejects a unit without a quantity", () => {
+      const store = useShoppingListStore();
+
+      expect(() => store.addItem({ name: "Orange Juice", unit: "liters" })).toThrow(
+        "Enter a quantity for the unit",
+      );
+      expect(store.items).toHaveLength(0);
+    });
+
+    it("accepts a quantity without a unit", () => {
+      const store = useShoppingListStore();
+
+      store.addItem({ name: "Eggs", quantity: 12 });
+
+      expect(store.items[0]).toMatchObject({ quantity: 12, unit: "" });
+    });
   });
 
   describe("persistence (US50)", () => {
