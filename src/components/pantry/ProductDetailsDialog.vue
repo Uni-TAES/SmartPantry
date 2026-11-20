@@ -1,4 +1,7 @@
-<script setup lang="ts">
+<script
+  setup
+  lang="ts"
+>
 import { computed, ref, watch } from "vue";
 import type { Product } from "@/stores/pantry";
 import { usePantryStore } from "@/stores/pantry";
@@ -43,6 +46,7 @@ type Form = {
   measurementUnit: string,
   expirationDate: string | undefined,
   categoryId: string
+  imageUrl: string | null
 }
 
 const form = ref<Form>({
@@ -52,6 +56,7 @@ const form = ref<Form>({
   measurementUnit: "",
   expirationDate: "",
   categoryId: "",
+  imageUrl: ""
 });
 
 const expirationDate = computed(() => {
@@ -80,7 +85,7 @@ function formatDate(date: Date | null) {
 const pantryStore = usePantryStore();
 const categoryName = computed(() =>
   pantryStore.categories.find((category) => category.id === props.product.categoryId)?.name
-    ?? props.product.storage,
+  ?? props.product.storage,
 );
 const errorMessage = ref("");
 
@@ -124,6 +129,7 @@ function startEditing() {
       ?? pantryStore.categories.find((category) =>
         category.name.trim().toLowerCase() === props.product.storage.trim().toLowerCase(),
       )?.id ?? "",
+    imageUrl: props.product.imageUrl
   };
 
   isEditing.value = true;
@@ -140,6 +146,7 @@ function saveChanges() {
       measurementUnit: form.value.measurementUnit,
       expirationDate: fromDateInput(form.value.expirationDate ?? ""),
       categoryId: form.value.categoryId || undefined,
+      imageUrl: form.value.imageUrl || null,
     });
 
     isEditing.value = false;
@@ -174,7 +181,8 @@ watch(
 
 <template>
   <Dialog :open="open" @update:open="emit('update:open', $event)">
-    <DialogContent data-testid="product-details-dialog" class="max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto">
+    <DialogContent data-testid="product-details-dialog"
+      class="max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto">
       <template v-if="!isEditing">
         <DialogHeader>
           <div class="flex items-center justify-between gap-3">
@@ -260,14 +268,9 @@ watch(
             <Input id="product-name" data-testid="product-name-input" v-model="form.name" placeholder="Product name" />
           </div>
 
-          <ProductCategoryField
-            :model-value="form.categoryId"
-            v-model:new-category-name="newCategoryName"
-            :error="categoryError"
-            :legacy-storage="!form.categoryId ? form.storage : undefined"
-            @update:model-value="selectCategory"
-            @create="createCategory"
-          />
+          <ProductCategoryField :model-value="form.categoryId" v-model:new-category-name="newCategoryName"
+            :error="categoryError" :legacy-storage="!form.categoryId ? form.storage : undefined"
+            @update:model-value="selectCategory" @create="createCategory" />
 
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-2">

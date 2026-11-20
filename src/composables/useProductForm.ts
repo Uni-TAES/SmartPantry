@@ -10,6 +10,7 @@ export interface ProductFormValues {
   measurementUnit: string;
   expirationDate: string;
   categoryId: string; // US19
+  imageUrl: string | null
 }
 
 const createInitialForm = (): ProductFormValues => ({
@@ -19,6 +20,7 @@ const createInitialForm = (): ProductFormValues => ({
   measurementUnit: "",
   expirationDate: "",
   categoryId: "", // US19
+  imageUrl: ""
 });
 
 export function useProductForm() {
@@ -114,6 +116,7 @@ export function useProductForm() {
         measurementUnit: form.measurementUnit.trim(),
         expirationDate: fromDateInput(form.expirationDate),
         categoryId: form.categoryId || undefined, // US19
+        imageUrl: form.imageUrl || null,
       });
 
       reset();

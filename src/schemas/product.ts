@@ -25,6 +25,9 @@ export const productSchema = z.object({
   quantity: quantitySchema,
   measurementUnit: z.string().trim().min(1, "Measurement unit is required"),
   expirationDate: z.date().nullable(),
+  imageUrl: z.string().nullable(),
 });
 
 export type ProductFormData = z.infer<typeof productSchema>;
+export type Product = ProductFormData
+export type CreateProductData = ProductFormData
