@@ -1,8 +1,7 @@
 
 import {
   productSchema,
-  type Product,
-  createProductSchema,
+  type ProductFormData,
 } from "@/schemas/product";
 import { defineStore } from "pinia";
 import { getExpirationStatus } from "@/lib/expiration";
@@ -14,7 +13,7 @@ export type Category = {
 };
 
 interface PantryState {
-  products: Product[];
+  products: ProductFormData[];
   categories: Category[];
 }
 
@@ -26,14 +25,14 @@ export const usePantryStore = defineStore("pantry", {
 
   actions: {
     // US11 - Add Pantry Items
-    addProduct(product: Omit<Product, "id">) {
-      const result = createProductSchema.safeParse(product);
+    addProduct(product: Omit<ProductFormData, "id">) {
+      const result = productSchema.safeParse(product);
 
       if (!result.success) {
         throw new Error(result.error.issues[0]?.message);
       }
 
-      const newProduct: Product = {
+      const newProduct: ProductFormData = {
         ...result.data,
         id: crypto.randomUUID(),
       };
@@ -55,7 +54,7 @@ export const usePantryStore = defineStore("pantry", {
     },
 
     // US15 - Edit an existing product
-    updateProduct(id: string, data: Omit<Product, "id">) {
+    updateProduct(id: string, data: Omit<ProductFormData, "id">) {
       const index = this.products.findIndex((p) => p.id === id);
 
       if (index === -1) throw new Error("Product not found.");
@@ -99,7 +98,7 @@ export const usePantryStore = defineStore("pantry", {
   },
 
   getters: {
-    expiringSoon: (state): Product[] => {
+    expiringSoon: (state): ProductFormData[] => {
       const now = expirationNow.value ?? new Date();
 
       return state.products.filter(
@@ -111,7 +110,7 @@ export const usePantryStore = defineStore("pantry", {
 
   persist: {
     afterHydrate({ store }) {
-      store.products = store.products.map((product: Product) => ({
+      store.products = store.products.map((product: ProductFormData) => ({
         ...product,
         expirationDate: product.expirationDate
           ? new Date(product.expirationDate)
