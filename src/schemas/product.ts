@@ -18,6 +18,7 @@ export const quantitySchema = z
   );
 
 export const productSchema = z.object({
+  categoryId: z.string().optional(),
   name: z.string().trim().min(1, "Name is required"),
   storage: z.string().trim().min(1, "Storage location is required"),
   quantity: quantitySchema,

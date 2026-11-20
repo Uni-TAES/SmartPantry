@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 
 import AddProductModal from "../AddProductModal.vue";
 import { usePantryStore } from "@/stores/pantry";
+import { useProductForm } from "@/composables/useProductForm";
 
 describe("AddProductModal", () => {
   let pantryStore: ReturnType<typeof usePantryStore>;
@@ -172,5 +173,61 @@ describe("AddProductModal", () => {
     await wrapper.find("form").trigger("submit");
 
     expect(addProductSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("US19 - Create category in the product form (useProductForm)", () => {
+  let pantryStore: ReturnType<typeof usePantryStore>;
+  let productForm: ReturnType<typeof useProductForm>;
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    pantryStore = usePantryStore();
+    productForm = useProductForm();
+  });
+
+  it("creates a category and selects it without losing the form data", () => {
+    productForm.form.name = "Milk";
+    productForm.newCategoryName.value = "Dairy";
+
+    productForm.createCategory();
+
+    expect(pantryStore.categories).toHaveLength(1);
+    expect(productForm.form.categoryId).toBe(pantryStore.categories[0].id);
+    expect(productForm.form.name).toBe("Milk");
+    expect(productForm.newCategoryName.value).toBe("");
+    expect(productForm.categoryError.value).toBe("");
+  });
+
+  it("rejects an empty category name", () => {
+    productForm.newCategoryName.value = "   ";
+
+    productForm.createCategory();
+
+    expect(productForm.categoryError.value).toBe("Category name is required");
+    expect(pantryStore.categories).toHaveLength(0);
+    expect(productForm.form.categoryId).toBe("");
+  });
+
+  it("rejects a duplicate category name", () => {
+    pantryStore.addCategory("Dairy");
+    productForm.newCategoryName.value = "  dAiRy  ";
+
+    productForm.createCategory();
+
+    expect(productForm.categoryError.value).toBe("Category already exists");
+    expect(pantryStore.categories).toHaveLength(1);
+  });
+
+  it("clears the category state when the form is reset", () => {
+    productForm.newCategoryName.value = "   ";
+    productForm.createCategory();
+    productForm.form.categoryId = "some-id";
+
+    productForm.reset();
+
+    expect(productForm.form.categoryId).toBe("");
+    expect(productForm.newCategoryName.value).toBe("");
+    expect(productForm.categoryError.value).toBe("");
   });
 });

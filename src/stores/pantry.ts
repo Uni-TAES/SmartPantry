@@ -65,6 +65,24 @@ export const usePantryStore = defineStore("pantry", {
         id,
       };
     },
+
+    // US19 - Create a category
+    addCategory(name: string): Category {
+      const trimmed = name.trim();
+
+      if (!trimmed) throw new Error("Category name is required");
+
+      const exists = this.categories.some(
+        (c) => c.name.trim().toLowerCase() === trimmed.toLowerCase(),
+      );
+
+      if (exists) throw new Error("Category already exists");
+
+      const category: Category = { id: crypto.randomUUID(), name: trimmed };
+      this.categories.push(category);
+
+      return category;
+    },
   },
 
   getters: {
