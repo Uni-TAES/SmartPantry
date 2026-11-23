@@ -454,4 +454,94 @@ describe("Profile Store", () => {
       expect(localStorage.getItem("profiles")).toBe(previousStorage);
     });
   });
+
+  describe("Set active profile", () => {
+    it("should set an existing profile as active", () => {
+      const profileStore = useProfileStore();
+
+      profileStore.profiles = [
+        {
+          id: "profile-123",
+          ...createProfileData(),
+          createdAt: "2026-01-01T10:00:00.000Z",
+          updatedAt: "2026-01-01T10:00:00.000Z",
+        },
+        {
+          id: "profile-456",
+          ...createProfileData({ name: "Second Household" }),
+          createdAt: "2026-01-01T10:00:00.000Z",
+          updatedAt: "2026-01-01T10:00:00.000Z",
+        },
+      ];
+
+      profileStore.setActiveProfile("profile-456");
+
+      expect(profileStore.activeProfileId).toBe("profile-456");
+    });
+
+    it("should throw when selecting a nonexistent profile", () => {
+      const profileStore = useProfileStore();
+
+      expect(() =>
+        profileStore.setActiveProfile("nonexistent"),
+      ).toThrow("Household profile not found.");
+    });
+
+    it("should preserve the current active profile when selecting a nonexistent profile", () => {
+      const profileStore = useProfileStore();
+
+      profileStore.activeProfileId = "profile-123";
+
+      expect(() =>
+        profileStore.setActiveProfile("nonexistent"),
+      ).toThrow();
+
+      expect(profileStore.activeProfileId).toBe("profile-123");
+    });
+  });
+
+  describe("Profile creation validation", () => {
+    it("should reject an empty profile name", () => {
+      const profileStore = useProfileStore();
+
+      expect(() =>
+        profileStore.createProfile(
+          createProfileData({ name: "" }),
+        ),
+      ).toThrow("Profile name is required.");
+    });
+
+    it("should reject a whitespace-only profile name", () => {
+      const profileStore = useProfileStore();
+
+      expect(() =>
+        profileStore.createProfile(
+          createProfileData({ name: "   " }),
+        ),
+      ).toThrow("Profile name is required.");
+    });
+
+    it("should not add a profile when validation fails", () => {
+      const profileStore = useProfileStore();
+
+      expect(() =>
+        profileStore.createProfile(
+          createProfileData({ name: "" }),
+        ),
+      ).toThrow();
+
+      expect(profileStore.profiles).toHaveLength(0);
+      expect(profileStore.activeProfileId).toBeNull();
+    });
+
+    it("should trim whitespace from the profile name", () => {
+      const profileStore = useProfileStore();
+
+      const profile = profileStore.createProfile(
+        createProfileData({ name: "  My Household  " }),
+      );
+
+      expect(profile.name).toBe("My Household");
+    });
+  });
 });
