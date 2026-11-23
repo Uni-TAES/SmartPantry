@@ -64,6 +64,15 @@ describe("Edit product (ProductDetailsDialog)", () => {
     await flushPromises();
   }
 
+  async function setQuantity(value: string) {
+    const input = byTestId<HTMLInputElement>("product-quantity-input")!;
+
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+
+    await flushPromises();
+  }
+
   async function submit() {
     byTestId<HTMLFormElement>("edit-product-form")!.dispatchEvent(
       new Event("submit", { bubbles: true, cancelable: true }),
@@ -85,7 +94,7 @@ describe("Edit product (ProductDetailsDialog)", () => {
     await openEditForm();
 
     expect(byTestId<HTMLInputElement>("product-name-input")!.value).toBe("Milk");
-    expect(byTestId<HTMLInputElement>("product-storage-input")!.value).toBe("Fridge");
+    expect(byTestId<HTMLSelectElement>("product-category-select")!.value).toBe("storage-fridge");
     expect(byTestId<HTMLInputElement>("product-quantity-input")!.value).toBe("2");
     expect(byTestId<HTMLInputElement>("product-unit-input")!.value).toBe("liters");
   });
@@ -124,4 +133,40 @@ describe("Edit product (ProductDetailsDialog)", () => {
     expect(store.products[0]!.name).toBe("Milk");
     expect(byTestId("edit-product-form")).toBeNull();
   });
+
+  it.each(["0.5", "1.5", "2"])(
+    "saves a valid quantity: %s",
+    async (quantity) => {
+      const { store } = await openEditForm();
+
+      await setQuantity(quantity);
+      await submit();
+
+      expect(store.products[0]!.quantity).toBe(quantity);
+      expect(byTestId("product-form-error")).toBeNull();
+      expect(byTestId("edit-product-form")).toBeNull();
+    },
+  );
+
+  it.each(["", "   ", "abc", "0", "-2", "1e2", "Infinity"])(
+    "rejects an invalid quantity without changing the product: %j",
+    async (quantity) => {
+      const { store } = await openEditForm();
+      const originalProduct = { ...store.products[0]! };
+
+      await setQuantity(quantity);
+      await submit();
+
+      expect(store.products[0]).toEqual(originalProduct);
+      expect(byTestId("product-form-error")?.textContent).toContain(
+        quantity.trim()
+          ? "Quantity must be a positive number"
+          : "Quantity is required",
+      );
+      expect(byTestId("edit-product-form")).not.toBeNull();
+      expect(
+        byTestId<HTMLInputElement>("product-quantity-input")!.value,
+      ).toBe(quantity);
+    },
+  );
 });

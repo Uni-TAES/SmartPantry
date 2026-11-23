@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import ConfirmRemoveProductDialog from "@/components/pantry/ConfirmRemoveProductDialog.vue";
+import ProductCategoryField from "./ProductCategoryField.vue";
 
 const props = defineProps<{
   product: Product;
@@ -38,19 +39,19 @@ const isRemoveOpen = ref(false);
 type Form = {
   name: string,
   storage: string,
-  quantity: number,
+  quantity: string,
   measurementUnit: string,
   expirationDate: string | undefined,
-  categoryId: string | undefined // US19
+  categoryId: string
 }
 
 const form = ref<Form>({
   name: "",
   storage: "",
-  quantity: 1,
+  quantity: "1",
   measurementUnit: "",
   expirationDate: "",
-  categoryId: undefined, // US19
+  categoryId: "",
 });
 
 const expirationDate = computed(() => {
@@ -77,6 +78,10 @@ function formatDate(date: Date | null) {
 }
 
 const pantryStore = usePantryStore();
+const categoryName = computed(() =>
+  pantryStore.categories.find((category) => category.id === props.product.categoryId)?.name
+    ?? props.product.storage,
+);
 const errorMessage = ref("");
 
 // US19
@@ -90,11 +95,18 @@ function createCategory() {
   try {
     const category = pantryStore.addCategory(newCategoryName.value);
     form.value.categoryId = category.id;
+    form.value.storage = category.name;
     newCategoryName.value = "";
   } catch (error) {
     categoryError.value =
       error instanceof Error ? error.message : "Unable to create category.";
   }
+}
+
+function selectCategory(id: string) {
+  form.value.categoryId = id;
+  const category = pantryStore.categories.find((category) => category.id === id);
+  if (category) form.value.storage = category.name;
 }
 
 function startEditing() {
@@ -104,11 +116,14 @@ function startEditing() {
 
   form.value = {
     name: props.product.name,
-    storage: props.product.storage,
-    quantity: Number(props.product.quantity),
+    storage: categoryName.value,
+    quantity: props.product.quantity,
     measurementUnit: props.product.measurementUnit,
     expirationDate: toDateInput(props.product.expirationDate),
-    categoryId: props.product.categoryId, // US19
+    categoryId: pantryStore.categories.find((category) => category.id === props.product.categoryId)?.id
+      ?? pantryStore.categories.find((category) =>
+        category.name.trim().toLowerCase() === props.product.storage.trim().toLowerCase(),
+      )?.id ?? "",
   };
 
   isEditing.value = true;
@@ -121,10 +136,10 @@ function saveChanges() {
     pantryStore.updateProduct(props.product.id, {
       name: form.value.name,
       storage: form.value.storage,
-      quantity: String(form.value.quantity),
+      quantity: form.value.quantity,
       measurementUnit: form.value.measurementUnit,
       expirationDate: fromDateInput(form.value.expirationDate ?? ""),
-      categoryId: form.value.categoryId, // US19
+      categoryId: form.value.categoryId || undefined,
     });
 
     isEditing.value = false;
@@ -159,7 +174,7 @@ watch(
 
 <template>
   <Dialog :open="open" @update:open="emit('update:open', $event)">
-    <DialogContent data-testid="product-details-dialog" class="w-[calc(100%-2rem)] max-w-md">
+    <DialogContent data-testid="product-details-dialog" class="max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto">
       <template v-if="!isEditing">
         <DialogHeader>
           <div class="flex items-center justify-between gap-3">
@@ -168,7 +183,7 @@ watch(
             </DialogTitle>
 
             <Badge variant="secondary" class="capitalize">
-              {{ product.storage }}
+              {{ categoryName }}
             </Badge>
           </div>
 
@@ -188,9 +203,9 @@ watch(
           <Separator />
 
           <div>
-            <p class="text-sm text-muted-foreground">Storage location</p>
+            <p class="text-sm text-muted-foreground">Storage category</p>
             <p class="mt-1 font-medium capitalize">
-              {{ product.storage }}
+              {{ categoryName }}
             </p>
           </div>
 
@@ -245,67 +260,27 @@ watch(
             <Input id="product-name" data-testid="product-name-input" v-model="form.name" placeholder="Product name" />
           </div>
 
-          <div class="space-y-2">
-            <Label for="product-storage">Storage location</Label>
-            <Input id="product-storage" data-testid="product-storage-input" v-model="form.storage" placeholder="e.g. Fridge, Freezer, Pantry" />
-          </div>
+          <ProductCategoryField
+            :model-value="form.categoryId"
+            v-model:new-category-name="newCategoryName"
+            :error="categoryError"
+            :legacy-storage="!form.categoryId ? form.storage : undefined"
+            @update:model-value="selectCategory"
+            @create="createCategory"
+          />
 
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-2">
               <Label for="product-quantity">Quantity</Label>
-              <Input id="product-quantity" data-testid="product-quantity-input" v-model.number="form.quantity" type="number" min="1" />
+              <Input id="product-quantity" data-testid="product-quantity-input" v-model="form.quantity" type="text"
+                inputmode="decimal" placeholder="e.g. 0.5" />
             </div>
 
             <div class="space-y-2">
               <Label for="product-unit">Measurement unit</Label>
-              <Input id="product-unit" data-testid="product-unit-input" v-model="form.measurementUnit" placeholder="e.g. kg, units" />
+              <Input id="product-unit" data-testid="product-unit-input" v-model="form.measurementUnit"
+                placeholder="e.g. kg, units" />
             </div>
-          </div>
-
-          <!-- US19 -->
-          <div class="space-y-2">
-            <Label for="product-category">Category</Label>
-            <select
-              id="product-category"
-              data-testid="product-category-select"
-              v-model="form.categoryId"
-              class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
-            >
-              <option :value="undefined">No category</option>
-              <option
-                v-for="category in pantryStore.categories"
-                :key="category.id"
-                :value="category.id"
-              >
-                {{ category.name }}
-              </option>
-            </select>
-
-            <div class="flex gap-2">
-              <Input
-                data-testid="new-category-input"
-                v-model="newCategoryName"
-                placeholder="New category"
-                @keydown.enter.prevent="createCategory"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                data-testid="add-category-button"
-                @click="createCategory"
-              >
-                Add
-              </Button>
-            </div>
-
-            <p
-              v-if="categoryError"
-              role="alert"
-              data-testid="category-error"
-              class="text-xs text-destructive"
-            >
-              {{ categoryError }}
-            </p>
           </div>
 
           <div class="space-y-2">

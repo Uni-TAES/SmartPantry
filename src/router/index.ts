@@ -7,12 +7,14 @@ import EditProfile from "../pages/EditProfile.vue";
 import Pantry from "@/pages/Pantry.vue";
 import CreateProfile from "../pages/CreateProfile.vue";
 import Profiles from "../pages/Profiles.vue";
-import { House, Package, User } from "lucide-vue-next";
+import { House, Package, User, ShoppingCart } from "lucide-vue-next";
+import ShoppingList from "@/pages/ShoppingList.vue";
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
     history,
     routes: [
+
       {
         path: "/dashboard",
         component: Dashboard,
@@ -83,6 +85,20 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
             label: "Pantry",
             icon: Package,
             order: 2,
+          },
+        },
+      },
+      {
+        path: "/shopping-list",
+        name: "shopping-list",
+        component: ShoppingList,
+        meta: {
+          requiresProfile: true,
+          hideAppBar: true,
+          navigation: {
+            label: "Shopping list",
+            icon: ShoppingCart,
+            order: 4,
           },
         },
       },
