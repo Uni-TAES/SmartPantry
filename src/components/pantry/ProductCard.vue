@@ -1,7 +1,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { usePantryStore, type Product } from "@/stores/pantry";
+import { usePantryStore } from "@/stores/pantry";
+import type { Product } from "@/schemas/product";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";

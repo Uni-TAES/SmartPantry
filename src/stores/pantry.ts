@@ -7,8 +7,6 @@ import { defineStore } from "pinia";
 import { getExpirationStatus } from "@/lib/expiration";
 import { expirationNow } from "@/composables/useExpirationClock";
 
-export type { Product };
-
 export type Category = {
   id: string;
   name: string;

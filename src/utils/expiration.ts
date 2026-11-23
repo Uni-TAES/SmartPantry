@@ -1,4 +1,4 @@
-import type { Product } from "@/stores/pantry";
+import type { Product } from "@/schemas/product";
 
 export const EXPIRATION_ALERT_HOURS = 48;
 
