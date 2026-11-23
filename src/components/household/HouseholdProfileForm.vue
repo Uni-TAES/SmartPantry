@@ -24,6 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 
 import TagInput from "./TagInput.vue";
 import type { AcceptableValue } from "reka-ui";
@@ -37,6 +38,8 @@ withDefaults(
     submitLabel?: string;
     showCancel?: boolean;
     submitting?: boolean;
+    allowAutoActive?: boolean;
+    isActive?: boolean;
   }>(),
   {
     testId: "",
@@ -45,6 +48,8 @@ withDefaults(
     submitLabel: "Save changes",
     showCancel: true,
     submitting: false,
+    allowAutoActive: false,
+    isActive: false
   },
 );
 
@@ -55,6 +60,7 @@ const form = defineModel<HouseholdProfileFormValues>({
 const emit = defineEmits<{
   submit: [];
   cancel: [];
+  setActive: [value: boolean]
 }>();
 
 function setNoAllergies(value: boolean) {
@@ -162,11 +168,27 @@ function updateServingCount(value: AcceptableValue) {
         </p>
 
         <Separator />
+        <div v-if="allowAutoActive" class="flex items-center justify-between rounded-lg border p-4">
+          <div class="space-y-0.5">
+            <Label for="set-active-profile" class="text-sm font-medium">
+              Set as active profile
+            </Label>
 
+            <p class="text-sm text-muted-foreground">
+              Automatically switch to this profile after creation.
+            </p>
+          </div>
+
+          <Switch id="set-active-profile" :model-value="isActive" :disabled="submitting"
+            @update:model-value="emit('setActive', $event)" />
+        </div>
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button v-if="showCancel" type="button" variant="outline" :disabled="submitting" @click="emit('cancel')">
             Cancel
           </Button>
+
+
+
 
           <Button type="submit" :disabled="submitting">
             {{ submitting ? "Saving..." : submitLabel }}
