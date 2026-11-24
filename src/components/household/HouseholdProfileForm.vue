@@ -179,8 +179,8 @@ function updateServingCount(value: AcceptableValue) {
             </p>
           </div>
 
-          <Switch id="set-active-profile" :model-value="isActive" :disabled="submitting"
-            @update:model-value="emit('setActive', $event)" />
+          <Switch id="set-active-profile" data-testid="set-active-profile" :model-value="isActive"
+            :disabled="submitting" @update:model-value="emit('setActive', $event)" />
         </div>
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button v-if="showCancel" type="button" variant="outline" :disabled="submitting" @click="emit('cancel')">
