@@ -44,6 +44,17 @@ export const useShoppingListStore = defineStore("shoppingList", {
 
       return item;
     },
+    
+    //US57
+    toggleChecked(id: string) {
+      const item = this.items.find((item) => item.id === id);
+
+      if (!item) throw new Error("Item not found");
+
+      item.checked = !item.checked;
+
+      return item;
+    },
   },
   persist: true,
 });
