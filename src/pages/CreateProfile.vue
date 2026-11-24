@@ -10,7 +10,7 @@ import type { HouseholdProfileFormValues } from "@/types/household";
 
 import HouseholdProfileForm from "@/components/household/HouseholdProfileForm.vue";
 
-import { ArrowLeft, Users } from "lucide-vue-next";
+import { ArrowLeft } from "lucide-vue-next";
 import Button from "@/components/ui/button/Button.vue";
 import { useAppBar } from "@/composables/useAppBar";
 
@@ -18,6 +18,7 @@ const router = useRouter();
 const profileStore = useProfileStore();
 const { setAppBar, resetAppBar } = useAppBar();
 const errorMessage = ref("");
+const setAsActive = ref(false);
 
 const form = reactive<HouseholdProfileFormValues>({
   name: "",
@@ -28,6 +29,11 @@ const form = reactive<HouseholdProfileFormValues>({
   excludedIngredients: [],
   noExcludedIngredients: false,
 });
+
+
+function handleSetActive() {
+  setAsActive.value = !setAsActive.value;
+}
 
 function handleSubmit() {
   errorMessage.value = "";
@@ -41,7 +47,7 @@ function handleSubmit() {
       noAllergies: form.noAllergies,
       excludedIngredients: [...form.excludedIngredients],
       noExcludedIngredients: form.noExcludedIngredients,
-      isDefault: false,
+      isDefault: setAsActive.value,
     });
 
     router.push("/profiles");
@@ -82,6 +88,7 @@ onUnmounted(() => {
 
     <HouseholdProfileForm v-model="form" title="Household details"
       description="Set up your household information and food preferences." submit-label="Create profile"
-      :error-message="errorMessage" @submit="handleSubmit" @cancel="handleCancel" />
+      :error-message="errorMessage" :allow-auto-active="true" :is-active="setAsActive" @submit="handleSubmit"
+      @cancel="handleCancel" @set-active="handleSetActive" />
   </main>
 </template>
