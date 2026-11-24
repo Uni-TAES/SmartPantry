@@ -1,4 +1,3 @@
-
 import {
   productSchema,
   type Product,
@@ -13,6 +12,14 @@ export type Category = {
   name: string;
 };
 
+function defaultCategories(): Category[] {
+  return [
+    { id: "storage-fridge", name: "Fridge" },
+    { id: "storage-freezer", name: "Freezer" },
+    { id: "storage-pantry", name: "Pantry" },
+  ];
+}
+
 interface PantryState {
   products: Product[];
   categories: Category[];
@@ -21,7 +28,7 @@ interface PantryState {
 export const usePantryStore = defineStore("pantry", {
   state: (): PantryState => ({
     products: [],
-    categories: [],
+    categories: defaultCategories(),
   }),
 
   actions: {
@@ -43,15 +50,11 @@ export const usePantryStore = defineStore("pantry", {
 
     // US17 - Remove a product from the pantry
     deleteProduct(id: string) {
-      const exists = this.products.some(
-        (product) => product.id === id,
-      );
+      const exists = this.products.some((product) => product.id === id);
 
       if (!exists) throw new Error("Product not found.");
 
-      this.products = this.products.filter(
-        (product) => product.id !== id,
-      );
+      this.products = this.products.filter((product) => product.id !== id);
     },
 
     // US15 - Edit an existing product
@@ -111,6 +114,19 @@ export const usePantryStore = defineStore("pantry", {
 
   persist: {
     afterHydrate({ store }) {
+      // US24: older saved pantries have no predefined categories. Preserve
+      // custom category IDs and avoid duplicating an existing name.
+      const categories: Category[] = store.categories;
+      const missingDefaults = defaultCategories().filter(
+        (predefined) =>
+          !categories.some(
+            (category) =>
+              category.name.trim().toLowerCase() ===
+              predefined.name.toLowerCase(),
+          ),
+      );
+      store.categories = [...categories, ...missingDefaults];
+
       store.products = store.products.map((product: Product) => ({
         ...product,
         expirationDate: product.expirationDate

@@ -19,6 +19,7 @@ export const quantitySchema = z
 
 export const productSchema = z.object({
   categoryId: z.string().optional(),
+  imageUrl: z.string().url().nullable().optional(),
   name: z.string().trim().min(1, "Name is required"),
   storage: z.string().trim().min(1, "Storage location is required"),
   quantity: quantitySchema,
@@ -26,4 +27,8 @@ export const productSchema = z.object({
   expirationDate: z.date().nullable(),
 });
 
+export const createProductSchema = productSchema;
+
 export type ProductFormData = z.infer<typeof productSchema>;
+export type CreateProductData = z.infer<typeof createProductSchema>;
+export type Product = ProductFormData & { id: string };

@@ -1,7 +1,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import type { Product } from "@/stores/pantry";
+import { usePantryStore } from "@/stores/pantry";
+import type { Product } from "@/schemas/product";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +23,14 @@ import { expirationNow } from "@/composables/useExpirationClock";
 const props = defineProps<{
   product: Product;
 }>();
+
+const pantryStore = usePantryStore();
+const categoryName = computed(
+  () =>
+    pantryStore.categories.find(
+      (category) => category.id === props.product.categoryId,
+    )?.name ?? props.product.storage,
+);
 
 const expirationStatus = computed(() =>
   getExpirationStatus(
@@ -105,8 +114,12 @@ function openDialog() {
       <div class="mt-4 flex items-center gap-2">
         <MapPin class="size-3.5 text-muted-foreground" />
 
-        <Badge variant="secondary" class="font-normal capitalize">
-          {{ product.storage }}
+        <Badge
+          variant="secondary"
+          class="font-normal capitalize"
+          data-testid="product-category"
+        >
+          {{ categoryName }}
         </Badge>
       </div>
 
