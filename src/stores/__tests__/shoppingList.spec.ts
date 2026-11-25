@@ -112,7 +112,7 @@ describe("Shopping list store", () => {
 
       expect(store.items[0]).toMatchObject({ quantity: 12, unit: "" });
     });
-        it.each(["2", "l1ters", "5kg", "#"])("rejects the unit %j", (unit) => {
+    it.each(["2", "l1ters", "5kg", "#"])("rejects the unit %j", (unit) => {
       const store = useShoppingListStore();
 
       expect(() => store.addItem({ name: "Milk", quantity: 2, unit })).toThrow(
@@ -131,6 +131,113 @@ describe("Shopping list store", () => {
         expect(store.items[0].unit).toBe(unit);
       },
     );
+  });
+
+  describe("updateItem (US52)", () => {
+    it.each([false, true])(
+      "updates the existing item and preserves checked=%s",
+      (checked) => {
+        const store = useShoppingListStore();
+        const item = store.addItem({
+          name: "Milk",
+          quantity: 2,
+          unit: "liters",
+        });
+        const other = store.addItem({ name: "Bread" });
+
+        store.items[0].checked = checked;
+
+        store.updateItem(item.id, {
+          name: "  Oat milk  ",
+          quantity: 3,
+          unit: "liters",
+        });
+
+        expect(store.items).toHaveLength(2);
+        expect(store.items[0]).toEqual({
+          id: item.id,
+          name: "Oat milk",
+          quantity: 3,
+          unit: "liters",
+          checked,
+        });
+        expect(store.items[1]).toEqual(other);
+      },
+    );
+
+    it("allows clearing the optional quantity and unit", () => {
+      const store = useShoppingListStore();
+      const item = store.addItem({
+        name: "Milk",
+        quantity: 2,
+        unit: "liters",
+      });
+
+      store.updateItem(item.id, { name: "Milk" });
+
+      expect(store.items[0]).toMatchObject({
+        quantity: null,
+        unit: "",
+      });
+    });
+
+    it.each([
+      { name: "   ", quantity: 2, unit: "liters" },
+      { name: "Milk", quantity: 0, unit: "liters" },
+      { name: "Milk", quantity: -1, unit: "liters" },
+      { name: "Milk", quantity: Number.NaN, unit: "liters" },
+      { name: "Milk", quantity: 2, unit: "5kg" },
+      { name: "Milk", quantity: null, unit: "liters" },
+    ])("rejects invalid changes without modifying the item: %j", (input) => {
+      const store = useShoppingListStore();
+      const item = store.addItem({
+        name: "Milk",
+        quantity: 2,
+        unit: "liters",
+      });
+      const before = { ...store.items[0] };
+
+      expect(() => store.updateItem(item.id, input)).toThrow();
+
+      expect(store.items).toEqual([before]);
+    });
+
+    it("rejects an unknown item without changing the list", () => {
+      const store = useShoppingListStore();
+      store.addItem({ name: "Bread" });
+      const before = store.items.map((item) => ({ ...item }));
+
+      expect(() =>
+        store.updateItem("missing-id", { name: "Milk" }),
+      ).toThrow("Shopping list item not found.");
+
+      expect(store.items).toEqual(before);
+    });
+
+    it("restores edited details and checked status after a restart", async () => {
+      const store = useShoppingListStore();
+      const item = store.addItem({ name: "Milk" });
+      store.items[0].checked = true;
+
+      store.updateItem(item.id, {
+        name: "Oat milk",
+        quantity: 3,
+        unit: "liters",
+      });
+      await nextTick();
+
+      freshPinia();
+
+      expect(useShoppingListStore().items).toEqual([
+        {
+          id: item.id,
+          name: "Oat milk",
+          quantity: 3,
+          unit: "liters",
+          checked: true,
+        },
+      ]);
+    });
   });
 
   describe("persistence (US50)", () => {
