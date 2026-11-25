@@ -1,9 +1,27 @@
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ProductCard from "../ProductCard.vue";
 
 describe("Product expiration indicators", () => {
+    const mountProductCard = (expirationDate: Date | null) =>
+        mount(ProductCard, {
+            props: {
+                product: {
+                    id: "milk",
+                    name: "Milk",
+                    storage: "Fridge",
+                    quantity: "2",
+                    measurementUnit: "liters",
+                    expirationDate,
+                },
+            },
+            global: {
+                stubs: { ProductDetailsDialog: true },
+            },
+        });
+
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.useFakeTimers();
@@ -26,21 +44,7 @@ describe("Product expiration indicators", () => {
             unexpected: "product-expired",
         },
     ])("shows the correct indicator for $date", ({ date, expected, unexpected }) => {
-        const wrapper = mount(ProductCard, {
-            props: {
-                product: {
-                    id: "milk",
-                    name: "Milk",
-                    storage: "Fridge",
-                    quantity: "2",
-                    measurementUnit: "liters",
-                    expirationDate: date,
-                },
-            },
-            global: {
-                stubs: { ProductDetailsDialog: true },
-            },
-        });
+        const wrapper = mountProductCard(date);
 
         expect(wrapper.find(`[data-testid="${expected}"]`).exists()).toBe(true);
         expect(wrapper.find(`[data-testid="${unexpected}"]`).exists()).toBe(false);
@@ -51,33 +55,24 @@ describe("Product expiration indicators", () => {
     it.each([null, new Date(2027, 6, 20)])(
         "shows no warning for expiration %s",
         (expirationDate) => {
-            const wrapper = mount(ProductCard, {
-                props: {
-                    product: {
-                        id: "milk",
-                        name: "Milk",
-                        storage: "Fridge",
-                        quantity: "2",
-                        measurementUnit: "liters",
-                        expirationDate,
-                    },
-                },
-                global: {
-                    stubs: { ProductDetailsDialog: true },
-                },
-            });
+            const wrapper = mountProductCard(expirationDate);
 
             expect(wrapper.find('[data-testid="product-expired"]').exists())
                 .toBe(false);
             expect(wrapper.find('[data-testid="product-expiring-soon"]').exists())
                 .toBe(false);
 
-            if (expirationDate === null) {
-                expect(wrapper.get('[data-testid="product-expiration-date"]').text())
-                    .toBe("No expiration date");
-            }
-
             wrapper.unmount();
         },
     );
+
+    it("displays a message when there is no expiration date", () => {
+        const wrapper = mountProductCard(null);
+
+        expect(
+            wrapper.get('[data-testid="product-expiration-date"]').text(),
+        ).toBe("No expiration date");
+
+        wrapper.unmount();
+    });
 });

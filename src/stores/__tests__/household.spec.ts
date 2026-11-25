@@ -4,10 +4,13 @@ import { useHouseholdStore } from "../household";
 import { useProfileStore } from "../profile";
 
 vi.mock("../profile", () => ({
-  useProfileStore: vi.fn(),
+  useProfileStore: vi.fn<typeof useProfileStore>(),
 }));
 
-const createProfile = vi.fn();
+const createProfile = vi.fn<
+  ReturnType<typeof useProfileStore>["createProfile"]
+>();
+
 
 describe("Household Store", () => {
   let householdStore: ReturnType<typeof useHouseholdStore>;
@@ -180,7 +183,7 @@ describe("Household Store", () => {
 
       const consoleError = vi
         .spyOn(console, "error")
-        .mockImplementation(() => {});
+        .mockImplementation(() => { });
 
       const result = householdStore.completeSetup();
 

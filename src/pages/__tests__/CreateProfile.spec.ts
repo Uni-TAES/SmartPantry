@@ -11,11 +11,11 @@ const {
   setAppBar,
   resetAppBar,
 } = vi.hoisted(() => ({
-  createProfile: vi.fn(),
-  routerPush: vi.fn(),
-  routerBack: vi.fn(),
-  setAppBar: vi.fn(),
-  resetAppBar: vi.fn(),
+  createProfile: vi.fn<() => void>(),
+  routerPush: vi.fn<() => void>(),
+  routerBack: vi.fn<() => void>(),
+  setAppBar: vi.fn<() => void>(),
+  resetAppBar: vi.fn<() => void>(),
 }));
 
 vi.mock("vue-router", () => ({

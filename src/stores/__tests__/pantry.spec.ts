@@ -158,7 +158,7 @@ describe("Pantry Store", () => {
           measurementUnit: "liters",
           expirationDate: null,
         }),
-      ).toThrow();
+      ).toThrow(/quantity/i);
 
       expect(pantryStore.products).toHaveLength(0);
     });

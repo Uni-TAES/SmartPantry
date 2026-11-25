@@ -17,7 +17,7 @@ describe("Profile Store", () => {
     activatePersistedPinia();
 
     vi.stubGlobal("crypto", {
-      randomUUID: vi.fn(() => "profile-123"),
+      randomUUID: vi.fn<() => string>(() => "profile-123"),
     });
   });
 
@@ -404,11 +404,23 @@ describe("Profile Store", () => {
     });
 
     it.each([
-      { servingCount: 0 },
-      { dietaryLifestyle: "" },
-      { allergies: ["   "] },
-      { excludedIngredients: [""] },
-    ])("should reject invalid changes: %j", (invalidChanges) => {
+      {
+        invalidChanges: { servingCount: 0 },
+        expectedError: "Invalid serving count.",
+      },
+      {
+        invalidChanges: { dietaryLifestyle: "" },
+        expectedError: "Invalid dietary lifestyle.",
+      },
+      {
+        invalidChanges: { allergies: ["   "] },
+        expectedError: "Invalid allergies or excluded ingredients.",
+      },
+      {
+        invalidChanges: { excludedIngredients: [""] },
+        expectedError: "Invalid allergies or excluded ingredients.",
+      },
+    ])("should reject invalid changes: %j", ({ invalidChanges, expectedError }) => {
       const profileStore = useProfileStore();
       const previousState = JSON.stringify(profileStore.$state);
       const previousStorage = localStorage.getItem("profiles");
@@ -418,7 +430,7 @@ describe("Profile Store", () => {
           ...changes,
           ...invalidChanges,
         }),
-      ).toThrow();
+      ).toThrow(expectedError);
 
       expect(JSON.stringify(profileStore.$state)).toBe(previousState);
       expect(localStorage.getItem("profiles")).toBe(previousStorage);
@@ -494,7 +506,7 @@ describe("Profile Store", () => {
 
       expect(() =>
         profileStore.setActiveProfile("nonexistent"),
-      ).toThrow();
+      ).toThrow("Household profile not found.");
 
       expect(profileStore.activeProfileId).toBe("profile-123");
     });
@@ -528,7 +540,7 @@ describe("Profile Store", () => {
         profileStore.createProfile(
           createProfileData({ name: "" }),
         ),
-      ).toThrow();
+      ).toThrow("Profile name is required.");
 
       expect(profileStore.profiles).toHaveLength(0);
       expect(profileStore.activeProfileId).toBeNull();
