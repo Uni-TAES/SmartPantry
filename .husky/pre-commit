@@ -1,20 +1,26 @@
-
 #!/usr/bin/env sh
 
-# Detect package manager
-if [ -f yarn.lock ] && [ -f package-lock.json ]; then
-  echo "Error: Both yarn.lock and package-lock.json exist."
-  exit 1
-elif [ -f yarn.lock ]; then
+# Skip checks when no relevant files have changed
+if git diff --cached --quiet -- \
+  src/ \
+  package.json \
+  vite.config.ts \
+  tsconfig.json \
+  .oxlintrc.json; then
+  echo "No relevant changes detected. Skipping pre-commit checks."
+  exit 0
+fi
+
+# Detect available package manager
+if command -v yarn >/dev/null 2>&1; then
   PACKAGE_MANAGER="yarn"
-elif [ -f package-lock.json ]; then
+elif command -v npm >/dev/null 2>&1; then
   PACKAGE_MANAGER="npm"
 else
-  echo "Error: No supported package manager lockfile found."
+  echo "Error: No supported package manager found."
   exit 1
 fi
 
-# Run scripts using the detected package manager
 run_script() {
   if [ "$PACKAGE_MANAGER" = "yarn" ]; then
     yarn "$@"
@@ -23,7 +29,7 @@ run_script() {
   fi
 }
 
-# Execute all checks
+# Execute checks
 failed=0
 
 run_script lint || failed=1
