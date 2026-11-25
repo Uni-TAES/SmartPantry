@@ -43,7 +43,30 @@ export const useShoppingListStore = defineStore("shoppingList", {
       this.items.push(item);
 
       return item;
-    },
+    }, // fim do addItem
+
+    // US52
+    updateItem(id: string, input: NewShoppingItem) {
+      const item = this.items.find((item) => item.id === id);
+
+      if (!item) {
+        throw new Error("Shopping list item not found.");
+      }
+
+      const result = shoppingItemSchema.safeParse({
+        name: input.name,
+        quantity: input.quantity ?? null,
+        unit: input.unit ?? "",
+      });
+
+      if (!result.success) {
+        throw new Error(result.error.issues[0]?.message);
+      }
+
+      Object.assign(item, result.data);
+
+      return item;
+    }, // fim do updateItem
   },
   persist: true,
 });
