@@ -1,0 +1,71 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "eslint",
+    "typescript",
+    "unicorn",
+    "oxc",
+    "vue",
+    "vitest"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "warn",
+    "vue/no-export-in-script-setup": "error",
+    "vue/no-expose-after-await": "error",
+    "vue/no-watch-after-await": "error",
+    "vue/no-side-effects-in-computed-properties": "error",
+    "vue/valid-define-props": "error",
+    "vue/valid-define-emits": "error",
+    "vue/valid-define-options": "error",
+    "vue/prefer-import-from-vue": "error",
+    "vitest/no-focused-tests": "error",
+    "vitest/no-disabled-tests": "error"
+  },
+  "env": {
+    "builtin": true,
+    "browser": true
+  },
+  "ignorePatterns": [
+    "node_modules/",
+    "dist/",
+    "coverage/",
+    ".vite/"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "**/*.test.ts",
+        "**/*.spec.ts",
+        "**/__tests__/**/*.ts"
+      ],
+      "env": {
+        "vitest": true
+      }
+    },
+    {
+      "files": [
+        "src/sw.ts",
+        "src/sw.js",
+        "src/service-worker.ts",
+        "src/service-worker.js",
+        "public/sw.js"
+      ],
+      "env": {
+        "browser": false,
+        "serviceworker": true
+      }
+    },
+    {
+      "files": [
+        "vite.config.ts",
+        "vitest.config.ts"
+      ],
+      "env": {
+        "node": true
+      }
+    }
+  ]
+}
