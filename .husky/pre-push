@@ -24,7 +24,7 @@ run_script() {
 }
 
 # Execute typecheck
-if ! run_script typecheck; then
+if ! run_script type-check; then
   echo ""
   printf "\033[1;31m"
   echo "=========================================="
