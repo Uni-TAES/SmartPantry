@@ -1,4 +1,7 @@
-<script setup lang="ts">
+<script
+  setup
+  lang="ts"
+>
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { useProfileStore } from "../stores/profile";
@@ -106,7 +109,7 @@ function deleteActiveProfile() {
               </div>
 
               <div class="min-w-0">
-                <CardTitle class="truncate text-xl">
+                <CardTitle class="truncate text-xl" data-testid="profile-heading">
                   {{ activeProfile.name }}
                 </CardTitle>
                 <CardDescription> Active household profile </CardDescription>
@@ -118,7 +121,7 @@ function deleteActiveProfile() {
         </CardHeader>
 
         <CardContent class="flex flex-col gap-2 sm:flex-row">
-          <Button class="w-full sm:w-auto" as-child>
+          <Button class="w-full sm:w-auto" as-child data-testid="profile-update-button">
             <RouterLink :to="{
               name: 'edit-profile',
               params: { id: activeProfile.id },
@@ -251,13 +254,14 @@ function deleteActiveProfile() {
 
           <AlertDialog>
             <AlertDialogTrigger as-child>
-              <Button variant="destructive" class="w-full sm:w-auto" :disabled="profileStore.profiles.length <= 1">
+              <Button variant="destructive" data-testid="delete-profile-button" class="w-full sm:w-auto"
+                :disabled="profileStore.profiles.length <= 1">
                 <Trash2 class="mr-2 size-4" />
                 Delete Profile
               </Button>
             </AlertDialogTrigger>
 
-            <AlertDialogContent>
+            <AlertDialogContent data-testid="delete-profile-dialog">
               <AlertDialogHeader>
                 <AlertDialogTitle> Delete household profile? </AlertDialogTitle>
 
@@ -268,10 +272,10 @@ function deleteActiveProfile() {
               </AlertDialogHeader>
 
               <AlertDialogFooter>
-                <AlertDialogCancel> Cancel </AlertDialogCancel>
+                <AlertDialogCancel data-testid="cancel-deletion-button"> Cancel </AlertDialogCancel>
 
                 <AlertDialogAction class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  @click="deleteActiveProfile">
+                  data-testid="confirm-deletion-button" @click="deleteActiveProfile">
                   Delete Profile
                 </AlertDialogAction>
               </AlertDialogFooter>

@@ -1,3 +1,4 @@
+
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
@@ -9,9 +10,17 @@ import { createAppRouter } from "../../router";
 import { useProfileStore } from "../../stores/profile";
 
 describe.each([
-    { name: "Desktop", component: DesktopNavigation },
-    { name: "Mobile", component: MobileNavigation },
-])("$name navigation", ({ component }) => {
+    {
+        name: "Desktop",
+        component: DesktopNavigation,
+        profileTestId: "desktop-navigation-profile",
+    },
+    {
+        name: "Mobile",
+        component: MobileNavigation,
+        profileTestId: "mobile-navigation-profile",
+    },
+])("$name navigation", ({ component, profileTestId }) => {
     let wrapper: VueWrapper;
     let router: ReturnType<typeof createAppRouter>;
 
@@ -52,10 +61,10 @@ describe.each([
         }
 
         expect(wrapper.get('a[href="/pantry"]').text())
-            .toBe("Pantry");
+            .toContain("Pantry");
 
-        expect(wrapper.get('a[href="/profile"]').text())
-            .toBe("Profile");
+        expect(wrapper.get(`[data-testid="${profileTestId}"]`).exists())
+            .toBe(true);
 
         const dashboardLink = wrapper
             .findAll('a[href="/dashboard"]')
@@ -63,6 +72,9 @@ describe.each([
 
         expect(dashboardLink).toBeDefined();
         expect(dashboardLink!.attributes("aria-current")).toBe("page");
+
+        expect(wrapper.get(`[data-testid="${profileTestId}"]`)
+            .attributes("aria-current")).toBeUndefined();
     });
 
     it("opens Pantry and marks it as the current page", async () => {
@@ -74,8 +86,8 @@ describe.each([
         expect(wrapper.get('a[href="/pantry"]').attributes("aria-current"))
             .toBe("page");
 
-        expect(wrapper.get('a[href="/profile"]').attributes("aria-current"))
-            .toBeUndefined();
+        expect(wrapper.get(`[data-testid="${profileTestId}"]`)
+            .attributes("aria-current")).toBeUndefined();
     });
 
     it.each([
@@ -88,11 +100,11 @@ describe.each([
 
         expect(router.currentRoute.value.path).toBe(path);
 
-        expect(wrapper.get('a[href="/profile"]').attributes("aria-current"))
-            .toBe("page");
+        expect(wrapper.get(`[data-testid="${profileTestId}"]`)
+            .attributes("aria-current")).toBe("page");
 
-        expect(wrapper.get('a[href="/pantry"]').attributes("aria-current"))
-            .toBeUndefined();
+        expect(wrapper.get('a[href="/pantry"]')
+            .attributes("aria-current")).toBeUndefined();
     });
 
     it("hides navigation during onboarding", async () => {
