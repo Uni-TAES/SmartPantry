@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { nextTick } from "vue";
 
@@ -30,8 +30,9 @@ async function click(selector: string) {
 describe("TransferPurchasedDialog (US59)", () => {
   let wrapper: ReturnType<typeof mount> | undefined;
 
-  function mountDialog() {
+  async function mountDialog() {
     wrapper = mount(TransferPurchasedDialog, { props: { open: true }, attachTo: document.body });
+    await flushPromises();
     return wrapper;
   }
 
@@ -51,8 +52,8 @@ describe("TransferPurchasedDialog (US59)", () => {
     document.body.innerHTML = "";
   });
 
-  it("lists the checked items with their quantity and unit prefilled", () => {
-    mountDialog();
+  it("lists the checked items with their quantity and unit prefilled", async () => {
+    await mountDialog();
 
     expect(queryAll('[data-testid="transfer-row"]')).toHaveLength(1);
     expect(query('[data-testid="transfer-item-name"]')?.textContent).toContain("Milk");
@@ -60,9 +61,9 @@ describe("TransferPurchasedDialog (US59)", () => {
     expect(query<HTMLInputElement>('[data-testid="transfer-item-unit"]')?.value).toBe("liters");
   });
 
-  it("offers the predefined and the custom pantry categories", () => {
+  it("offers the predefined and the custom pantry categories", async () => {
     const custom = usePantryStore().addCategory("Cellar");
-    mountDialog();
+    await mountDialog();
 
     const values = Array.from(
       query<HTMLSelectElement>('[data-testid="transfer-item-category"]')!.options,
@@ -74,7 +75,7 @@ describe("TransferPurchasedDialog (US59)", () => {
   });
 
   it("shows the affected item and stays open when a value is missing", async () => {
-    const view = mountDialog();
+    const view = await mountDialog();
 
     await click('[data-testid="transfer-confirm"]');
 
@@ -86,7 +87,7 @@ describe("TransferPurchasedDialog (US59)", () => {
   });
 
   it("transfers the items and closes when confirmed", async () => {
-    const view = mountDialog();
+    const view = await mountDialog();
 
     await setField('[data-testid="transfer-item-category"]', "storage-fridge");
     await setField('[data-testid="transfer-item-expiration"]', "2027-01-10");
@@ -99,7 +100,7 @@ describe("TransferPurchasedDialog (US59)", () => {
   });
 
   it("leaves the list and the pantry unchanged when cancelled", async () => {
-    const view = mountDialog();
+    const view = await mountDialog();
 
     await setField('[data-testid="transfer-item-category"]', "storage-fridge");
     await click('[data-testid="transfer-cancel"]');
