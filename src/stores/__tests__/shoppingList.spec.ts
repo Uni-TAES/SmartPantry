@@ -227,7 +227,7 @@ describe("Shopping list store", () => {
     });
   });
 
-    describe("transferChecked (US59)", () => {
+  describe("transferChecked (US59)", () => {
     function setup() {
       const store = useShoppingListStore();
       const pantry = usePantryStore();
@@ -402,6 +402,26 @@ describe("Shopping list store", () => {
 
       expect(useShoppingListStore().items.map((item) => item.name)).toEqual(["Rice"]);
       expect(usePantryStore().products.map((product) => product.name)).toEqual(["Milk", "Bread"]);
+    });
+
+    it.each(["2", "l1ters", "5kg", "#"])("rejects the unit %j", (unit) => {
+      const { store, pantry, milk } = setup();
+
+      const result = store.transferChecked([draft(milk.id, { unit })]);
+
+      expect(result).toMatchObject({
+        ok: false,
+        errors: { [milk.id]: { unit: "Unit must be text, without numbers" } },
+      });
+      expect(pantry.products).toHaveLength(0);
+      expect(store.items).toHaveLength(3);
+    });
+
+    it.each(["kg", "fl oz", "g/ml", "Liters"])("accepts the unit %j", (unit) => {
+      const { store, pantry, milk } = setup();
+
+      expect(store.transferChecked([draft(milk.id, { unit })]).ok).toBe(true);
+      expect(pantry.products[0]?.measurementUnit).toBe(unit);
     });
   });
 
