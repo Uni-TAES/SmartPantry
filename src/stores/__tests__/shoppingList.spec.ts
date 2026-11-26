@@ -6,6 +6,7 @@ import { nextTick, createApp } from "vue";
 
 import { useShoppingListStore } from "../shoppingList";
 import { useProfileStore } from "../profile";
+import { usePantryStore } from "../pantry";
 
 function freshPinia() {
   const pinia = createPinia();
@@ -143,7 +144,6 @@ describe("Shopping list store", () => {
       const saved = JSON.parse(localStorage.getItem("shoppingList") ?? "{}");
       expect(saved.items).toHaveLength(1);
 
-      // Simulates restarting the application
       freshPinia();
 
       const restored = useShoppingListStore();
@@ -164,6 +164,67 @@ describe("Shopping list store", () => {
       profileStore.$patch({ activeProfileId: "profile-2" });
 
       expect(store.items).toEqual(before);
+    });
+  });
+
+  describe("toggleChecked (US57)", () => {
+    it("marks an item to buy as purchased", () => {
+      const store = useShoppingListStore();
+      const item = store.addItem({ name: "Milk" });
+
+      store.toggleChecked(item.id);
+
+      expect(store.items[0].checked).toBe(true);
+    });
+
+    it("unmarks a purchased item", () => {
+      const store = useShoppingListStore();
+      const item = store.addItem({ name: "Milk" });
+
+      store.toggleChecked(item.id);
+      store.toggleChecked(item.id);
+
+      expect(store.items[0].checked).toBe(false);
+    });
+
+    it("only changes the selected item", () => {
+      const store = useShoppingListStore();
+      const milk = store.addItem({ name: "Milk" });
+      store.addItem({ name: "Eggs" });
+
+      store.toggleChecked(milk.id);
+
+      expect(store.items.map((i) => i.checked)).toEqual([true, false]);
+    });
+
+    it("rejects an unknown item", () => {
+      const store = useShoppingListStore();
+
+      expect(() => store.toggleChecked("missing")).toThrow("Item not found");
+    });
+
+    it("does not transfer the item to the pantry", () => {
+      const store = useShoppingListStore();
+      const pantryBefore = JSON.stringify(usePantryStore().$state);
+      const item = store.addItem({ name: "Milk" });
+
+      store.toggleChecked(item.id);
+
+      expect(store.items).toHaveLength(1);
+      expect(JSON.stringify(usePantryStore().$state)).toBe(pantryBefore);
+    });
+
+    it("keeps the purchase status after restarting the application", async () => {
+      const store = useShoppingListStore();
+      const item = store.addItem({ name: "Milk" });
+
+      store.toggleChecked(item.id);
+      await nextTick();
+
+      // Simula restart
+      freshPinia();
+
+      expect(useShoppingListStore().items[0].checked).toBe(true);
     });
   });
 });
