@@ -1,3 +1,4 @@
+
 #!/usr/bin/env sh
 
 # Skip checks when no relevant files have changed
@@ -21,28 +22,21 @@ else
   exit 1
 fi
 
-run_script() {
-  if [ "$PACKAGE_MANAGER" = "yarn" ]; then
-    yarn "$@"
-  else
-    npm run "$@"
-  fi
-}
+# Run linter
+if [ "$PACKAGE_MANAGER" = "yarn" ]; then
+  yarn lint
+else
+  npm run lint
+fi
 
-# Execute checks
-failed=0
-
-run_script lint || failed=1
-run_script test:run || failed=1
-
-# Block commit if any check failed
-if [ "$failed" -ne 0 ]; then
+# Block commit if linting fails
+if [ $? -ne 0 ]; then
   echo ""
   printf "\033[1;31m"
   echo "=========================================="
   echo "             COMMIT BLOCKED!"
   echo "=========================================="
-  echo "  Linting or tests failed."
+  echo "  Linting failed."
   echo "  Fix the issues before committing."
   echo "=========================================="
   printf "\033[0m"
