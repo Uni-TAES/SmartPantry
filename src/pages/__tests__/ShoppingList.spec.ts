@@ -5,6 +5,7 @@ import { nextTick } from "vue";
 import { usePantryStore } from "@/stores/pantry";
 import ShoppingList from "../ShoppingList.vue";
 import { useShoppingListStore } from "@/stores/shoppingList";
+import ShoppingItemFormDialog from "@/components/shopping-list/ShoppingItemFormDialog.vue";
 
 describe("ShoppingList page", () => {
   beforeEach(() => {
@@ -57,6 +58,70 @@ describe("ShoppingList page", () => {
 
     expect(wrapper.find('[data-testid="shopping-list-add"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="shopping-list-add-first"]').exists()).toBe(false);
+  });
+
+  it("opens the edit form with the selected item", async () => {
+    const store = useShoppingListStore();
+    store.$patch({
+      items: [
+        { id: "1", name: "Milk", quantity: 2, unit: "liters", checked: false },
+        { id: "2", name: "Eggs", quantity: 6, unit: "units", checked: true },
+      ],
+    });
+
+    const wrapper = mount(ShoppingList, {
+      global: {
+        stubs: {
+          ShoppingItemFormDialog: true,
+        },
+      },
+    });
+
+    try {
+      await wrapper
+        .findAll('[data-testid="shopping-list-item-edit"]')[1]
+        .trigger("click");
+
+      const dialog = wrapper.getComponent(ShoppingItemFormDialog);
+
+      expect(dialog.props("open")).toBe(true);
+      expect(dialog.props("item")).toEqual(store.items[1]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("opens an empty add form after closing the edit form", async () => {
+    const store = useShoppingListStore();
+    store.addItem({ name: "Milk", quantity: 2, unit: "liters" });
+
+    const wrapper = mount(ShoppingList, {
+      global: {
+        stubs: {
+          ShoppingItemFormDialog: true,
+        },
+      },
+    });
+
+    try {
+      await wrapper
+        .get('[data-testid="shopping-list-item-edit"]')
+        .trigger("click");
+
+      const dialog = wrapper.getComponent(ShoppingItemFormDialog);
+
+      dialog.vm.$emit("update:open", false);
+      await wrapper.vm.$nextTick();
+
+      expect(dialog.props("open")).toBe(false);
+
+      await wrapper.get('[data-testid="shopping-list-add"]').trigger("click");
+
+      expect(dialog.props("open")).toBe(true);
+      expect(dialog.props("item")).toBeNull();
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   describe("purchase control (US57)", () => {

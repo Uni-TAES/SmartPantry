@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
-import { CheckCircle2, Plus, ShoppingCart } from "lucide-vue-next";
+import { CheckCircle2, Pencil, Plus, ShoppingCart } from "lucide-vue-next";
 
 const store = useShoppingListStore();
 
@@ -18,10 +18,27 @@ const showSuccess = ref(false);
 const isTransferOpen = ref(false);
 const transferredCount = ref(0);
 
+const selectedItem = ref<ShoppingItem | null>(null);
+const successMessage = ref("");
+
+function openAddDialog() {
+  selectedItem.value = null;
+  isDialogOpen.value = true;
+}
+
+function openEditDialog(item: ShoppingItem) {
+  selectedItem.value = item;
+  isDialogOpen.value = true;
+}
+
 let successTimeout: ReturnType<typeof setTimeout> | undefined;
 let transferTimeout: ReturnType<typeof setTimeout> | undefined;
 
 function handleSuccess() {
+  successMessage.value = selectedItem.value
+    ? "Shopping list item updated."
+    : "Item added to your shopping list.";
+
   showSuccess.value = true;
 
   if (successTimeout !== undefined) clearTimeout(successTimeout);
@@ -75,7 +92,7 @@ function quantityLabel(item: ShoppingItem) {
           Transfer to pantry
         </Button>
 
-        <Button class="w-full sm:w-auto" data-testid="shopping-list-add" @click="isDialogOpen = true">
+        <Button class="w-full sm:w-auto" data-testid="shopping-list-add" @click="openAddDialog">
           <Plus class="mr-2 size-4" />
           Add item
         </Button>
@@ -84,7 +101,7 @@ function quantityLabel(item: ShoppingItem) {
 
     <Alert v-if="showSuccess" class="mb-6 border-green-500/50 text-green-700" data-testid="shopping-list-success">
       <CheckCircle2 class="size-4" />
-      <AlertDescription>Item added to your shopping list.</AlertDescription>
+      <AlertDescription>{{ successMessage }}</AlertDescription>
     </Alert>
     <Alert v-if="transferredCount" class="mb-6 border-green-500/50 text-green-700" data-testid="shopping-list-transfer-success">
       <CheckCircle2 class="size-4" />
@@ -111,9 +128,16 @@ function quantityLabel(item: ShoppingItem) {
           </div>
         </div>
 
-        <Badge :variant="item.checked ? 'secondary' : 'outline'" data-testid="shopping-list-item-status">
-          {{ item.checked ? "Purchased" : "To buy" }}
-        </Badge>
+        <div class="flex shrink-0 items-center gap-2">
+          <Badge :variant="item.checked ? 'secondary' : 'outline'" data-testid="shopping-list-item-status">
+            {{ item.checked ? "Purchased" : "To buy" }}
+          </Badge>
+
+          <Button type="button" variant="outline" size="icon" :aria-label="`Edit ${item.name}`"
+            data-testid="shopping-list-item-edit" @click="openEditDialog(item)">
+            <Pencil class="size-4" aria-hidden="true" />
+          </Button>
+        </div>
       </li>
     </ul>
 
@@ -129,14 +153,14 @@ function quantityLabel(item: ShoppingItem) {
           Add the groceries you need to buy and they will show up here.
         </p>
 
-        <Button class="mt-5" data-testid="shopping-list-add-first" @click="isDialogOpen = true">
+        <Button class="mt-5" data-testid="shopping-list-add-first" @click="openAddDialog">
           <Plus class="mr-2 size-4" />
           Add your first item
         </Button>
       </CardContent>
     </Card>
 
-    <ShoppingItemFormDialog v-model:open="isDialogOpen" @success="handleSuccess" />
+    <ShoppingItemFormDialog v-model:open="isDialogOpen" :item="selectedItem" @success="handleSuccess" />
     <TransferPurchasedDialog v-model:open="isTransferOpen" @success="handleTransferred" />
   </main>
 </template>
