@@ -110,4 +110,20 @@ describe("TransferPurchasedDialog (US59)", () => {
     expect(usePantryStore().products).toHaveLength(0);
     expect(useShoppingListStore().items).toHaveLength(2);
   });
+
+    it("highlights the fields that are missing or invalid", async () => {
+    await mountDialog();
+
+    await setField('[data-testid="transfer-item-quantity"]', "0");
+    await click('[data-testid="transfer-confirm"]');
+
+    const invalid = (testId: string) =>
+      query(`[data-testid="${testId}"]`)?.getAttribute("aria-invalid");
+
+    expect(invalid("transfer-item-category")).toBe("true");
+    expect(invalid("transfer-item-quantity")).toBe("true");
+    expect(invalid("transfer-item-unit")).not.toBe("true");
+    expect(invalid("transfer-item-expiration")).not.toBe("true");
+  });
+  
 });
