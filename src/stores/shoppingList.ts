@@ -44,6 +44,15 @@ export const useShoppingListStore = defineStore("shoppingList", {
 
       return item;
     },
+
+    //US54 - Remove a shopping list item
+    removeItem(id: string) {
+      const exists = this.items.some((item) => item.id === id);
+
+      if (!exists) throw new Error("Item not found.");
+
+      this.items = this.items.filter((item) => item.id !== id);
+    },
   },
   persist: true,
 });

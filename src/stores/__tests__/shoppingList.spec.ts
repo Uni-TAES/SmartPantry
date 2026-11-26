@@ -112,7 +112,7 @@ describe("Shopping list store", () => {
 
       expect(store.items[0]).toMatchObject({ quantity: 12, unit: "" });
     });
-        it.each(["2", "l1ters", "5kg", "#"])("rejects the unit %j", (unit) => {
+    it.each(["2", "l1ters", "5kg", "#"])("rejects the unit %j", (unit) => {
       const store = useShoppingListStore();
 
       expect(() => store.addItem({ name: "Milk", quantity: 2, unit })).toThrow(
@@ -131,6 +131,75 @@ describe("Shopping list store", () => {
         expect(store.items[0].unit).toBe(unit);
       },
     );
+  });
+
+  describe("removeItem (US54)", () => {
+    it("removes an unchecked item", () => {
+      const store = useShoppingListStore();
+      const item = store.addItem({ name: "Milk" });
+
+      store.removeItem(item.id);
+
+      expect(store.items).toHaveLength(0);
+    });
+
+    it("removes a checked item", () => {
+      const store = useShoppingListStore();
+      const item = store.addItem({ name: "Bread" });
+      store.items[0].checked = true;
+
+      store.removeItem(item.id);
+
+      expect(store.items).toHaveLength(0);
+    });
+
+    it("only removes the selected item", () => {
+      const store = useShoppingListStore();
+      const milk = store.addItem({ name: "Milk" });
+      store.addItem({ name: "Bread" });
+
+      store.removeItem(milk.id);
+
+      expect(store.items).toHaveLength(1);
+      expect(store.items[0].name).toBe("Bread");
+    });
+
+    it("throws when the item does not exist", () => {
+      const store = useShoppingListStore();
+      store.addItem({ name: "Milk" });
+
+      expect(() => store.removeItem("unknown-id")).toThrow("Item not found.");
+      expect(store.items).toHaveLength(1);
+    });
+
+    it("persists the removal after a restart", async () => {
+      const store = useShoppingListStore();
+      const milk = store.addItem({ name: "Milk" });
+      store.addItem({ name: "Bread" });
+      await nextTick();
+
+      store.removeItem(milk.id);
+      await nextTick();
+
+      // Simulates restarting the application
+      freshPinia();
+
+      const restored = useShoppingListStore();
+      expect(restored.items).toHaveLength(1);
+      expect(restored.items[0].name).toBe("Bread");
+    });
+
+    // Ajusta o import e o nome da store da despensa
+    // it("does not modify pantry stock", () => {
+    //   const pantry = usePantryStore();
+    //   const store = useShoppingListStore();
+    //   const item = store.addItem({ name: "Milk" });
+    //   const before = JSON.parse(JSON.stringify(pantry.$state));
+    //
+    //   store.removeItem(item.id);
+    //
+    //   expect(pantry.$state).toEqual(before);
+    // });
   });
 
   describe("persistence (US50)", () => {
