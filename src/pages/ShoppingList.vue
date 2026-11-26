@@ -2,7 +2,7 @@
 import { onUnmounted, ref } from "vue";
 import { useShoppingListStore } from "@/stores/shoppingList";
 import type { ShoppingItem } from "@/stores/shoppingList";
-
+import TransferPurchasedDialog from "@/components/shopping-list/TransferPurchasedDialog.vue";
 import ShoppingItemFormDialog from "@/components/shopping-list/ShoppingItemFormDialog.vue";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -15,8 +15,11 @@ const store = useShoppingListStore();
 
 const isDialogOpen = ref(false);
 const showSuccess = ref(false);
+const isTransferOpen = ref(false);
+const transferredCount = ref(0);
 
 let successTimeout: ReturnType<typeof setTimeout> | undefined;
+let transferTimeout: ReturnType<typeof setTimeout> | undefined;
 
 function handleSuccess() {
   showSuccess.value = true;
@@ -28,8 +31,19 @@ function handleSuccess() {
   }, 3000);
 }
 
+function handleTransferred(count: number) {
+  transferredCount.value = count;
+
+  if (transferTimeout !== undefined) clearTimeout(transferTimeout);
+
+  transferTimeout = setTimeout(() => {
+    transferredCount.value = 0;
+  }, 3000);
+}
+
 onUnmounted(() => {
   if (successTimeout !== undefined) clearTimeout(successTimeout);
+  if (transferTimeout !== undefined) clearTimeout(transferTimeout);
 });
 
 function quantityLabel(item: ShoppingItem) {
@@ -50,15 +64,33 @@ function quantityLabel(item: ShoppingItem) {
         </p>
       </div>
 
-      <Button v-if="store.items.length" class="w-full sm:w-auto" data-testid="shopping-list-add" @click="isDialogOpen = true">
-        <Plus class="mr-2 size-4" />
-        Add item
-      </Button>
+      <div v-if="store.items.length" class="flex flex-col gap-2 sm:flex-row">
+        <Button
+          v-if="store.checkedItems.length"
+          variant="outline"
+          class="w-full sm:w-auto"
+          data-testid="shopping-list-transfer"
+          @click="isTransferOpen = true"
+        >
+          Transfer to pantry
+        </Button>
+
+        <Button class="w-full sm:w-auto" data-testid="shopping-list-add" @click="isDialogOpen = true">
+          <Plus class="mr-2 size-4" />
+          Add item
+        </Button>
+      </div>
     </div>
 
     <Alert v-if="showSuccess" class="mb-6 border-green-500/50 text-green-700" data-testid="shopping-list-success">
       <CheckCircle2 class="size-4" />
       <AlertDescription>Item added to your shopping list.</AlertDescription>
+    </Alert>
+    <Alert v-if="transferredCount" class="mb-6 border-green-500/50 text-green-700" data-testid="shopping-list-transfer-success">
+      <CheckCircle2 class="size-4" />
+      <AlertDescription>
+        {{ transferredCount }} {{ transferredCount === 1 ? "item" : "items" }} moved to your pantry.
+      </AlertDescription>
     </Alert>
 
     <ul v-if="store.items.length" class="space-y-3" data-testid="shopping-list-items">
@@ -105,5 +137,6 @@ function quantityLabel(item: ShoppingItem) {
     </Card>
 
     <ShoppingItemFormDialog v-model:open="isDialogOpen" @success="handleSuccess" />
+    <TransferPurchasedDialog v-model:open="isTransferOpen" @success="handleTransferred" />
   </main>
 </template>

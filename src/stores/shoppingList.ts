@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { shoppingItemSchema } from "@/schemas/shoppingItem";
+import { shoppingItemSchema, unitSchema } from "@/schemas/shoppingItem";
 import { productSchema, type Product } from "@/schemas/product";
 import { usePantryStore } from "@/stores/pantry";
 import { fromDateInput } from "@/lib/expiration";
@@ -91,6 +91,7 @@ export const useShoppingListStore = defineStore("shoppingList", {
       const pantry = usePantryStore();
       const errors: TransferErrors = {};
       const products: Omit<Product, "id">[] = [];
+      const itemErrors: TransferItemErrors = {};
 
       if (drafts.length === 0) {
         return { ok: false, errors, message: "Select at least one purchased item." };
@@ -121,8 +122,6 @@ export const useShoppingListStore = defineStore("shoppingList", {
         });
 
         if (!result.success) {
-          const itemErrors: TransferItemErrors = {};
-
           for (const issue of result.error.issues) {
             const field = TRANSFER_FIELD[String(issue.path[0])] ?? "item";
 
@@ -130,7 +129,15 @@ export const useShoppingListStore = defineStore("shoppingList", {
               itemErrors[field] = field === "categoryId" ? "Select a category" : issue.message;
             }
           }
+        }
 
+        const unit = unitSchema.safeParse(draft.unit);
+
+        if (!unit.success && !itemErrors.unit) {
+          itemErrors.unit = unit.error.issues[0]?.message ?? "Invalid unit";
+        }
+
+        if (!result.success || Object.keys(itemErrors).length > 0) {
           errors[draft.itemId] = itemErrors;
           continue;
         }
