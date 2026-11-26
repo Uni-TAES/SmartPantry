@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, afterEach } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-
+import { nextTick } from "vue";
+import { usePantryStore } from "@/stores/pantry";
 import ShoppingList from "../ShoppingList.vue";
 import { useShoppingListStore } from "@/stores/shoppingList";
 
@@ -114,4 +115,93 @@ describe("ShoppingList page", () => {
       expect(names[1].classes()).toContain("line-through");
     });
   });
+
+  describe("transfer to pantry (US59)", () => {
+    let wrapper: ReturnType<typeof mount> | undefined;
+
+    const query = <T extends Element>(selector: string) => document.body.querySelector<T>(selector);
+
+    function seed(milkChecked = true) {
+      useShoppingListStore().$patch({
+        items: [
+          { id: "1", name: "Milk", quantity: 2, unit: "liters", checked: milkChecked },
+          { id: "2", name: "Bread", quantity: null, unit: "", checked: false },
+        ],
+      });
+    }
+
+    function mountPage() {
+      wrapper = mount(ShoppingList, { attachTo: document.body });
+      return wrapper;
+    }
+
+    async function openDialog() {
+      query<HTMLButtonElement>('[data-testid="shopping-list-transfer"]')!.click();
+      await flushPromises();
+    }
+
+    afterEach(() => {
+      wrapper?.unmount();
+      wrapper = undefined;
+      document.body.innerHTML = "";
+    });
+
+    it("hides the transfer action while no item is checked", () => {
+      seed(false);
+
+      expect(mountPage().find('[data-testid="shopping-list-transfer"]').exists()).toBe(false);
+    });
+
+    it("shows the transfer action when at least one item is checked", () => {
+      seed();
+
+      expect(mountPage().find('[data-testid="shopping-list-transfer"]').exists()).toBe(true);
+    });
+
+    it("opens the review dialog with the checked items only", async () => {
+      seed();
+      mountPage();
+
+      await openDialog();
+
+      expect(document.body.querySelectorAll('[data-testid="transfer-row"]')).toHaveLength(1);
+      expect(query('[data-testid="transfer-item-name"]')?.textContent).toContain("Milk");
+    });
+
+    it("moves the checked items to the pantry on confirm and keeps the others", async () => {
+      seed();
+      const view = mountPage();
+
+      await openDialog();
+
+      const category = query<HTMLSelectElement>('[data-testid="transfer-item-category"]')!;
+      category.value = "storage-fridge";
+      category.dispatchEvent(new Event("change", { bubbles: true }));
+      await nextTick();
+
+      query<HTMLButtonElement>('[data-testid="transfer-confirm"]')!.click();
+      await flushPromises();
+
+      const names = view
+        .findAll('[data-testid="shopping-list-item-name"]')
+        .map((name) => name.text());
+
+      expect(names).toEqual(["Bread"]);
+      expect(usePantryStore().products.map((product) => product.name)).toEqual(["Milk"]);
+      expect(query('[data-testid="transfer-dialog"]')).toBeNull();
+    });
+
+    it("leaves the list and the pantry unchanged when cancelled", async () => {
+      seed();
+      const view = mountPage();
+
+      await openDialog();
+      query<HTMLButtonElement>('[data-testid="transfer-cancel"]')!.click();
+      await flushPromises();
+
+      expect(view.findAll('[data-testid="shopping-list-item"]')).toHaveLength(2);
+      expect(usePantryStore().products).toHaveLength(0);
+    });
+  });
+
 });
