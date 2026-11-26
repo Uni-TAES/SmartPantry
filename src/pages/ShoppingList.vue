@@ -79,13 +79,21 @@ function quantityLabel(item: ShoppingItem) {
     </Alert>
 
     <ul v-if="store.items.length" class="space-y-3" data-testid="shopping-list-items">
-      <li v-for="item in store.items" :key="item.id"
-        class="flex items-center justify-between gap-3 rounded-lg border p-4" data-testid="shopping-list-item">
-        <div class="min-w-0">
-          <p class="truncate font-medium" data-testid="shopping-list-item-name">{{ item.name }}</p>
+            <li v-for="item in store.items" :key="item.id"
+        class="flex items-center justify-between gap-3 rounded-lg border p-4" data-testid="shopping-list-item"
+        :data-purchased="String(item.checked)">
+        <div class="flex min-w-0 items-center gap-3">
+          <input type="checkbox" class="size-4 shrink-0 cursor-pointer accent-primary" :checked="item.checked"
+            :aria-label="`Mark ${item.name} as purchased`" data-testid="shopping-list-item-checkbox"
+            @change="store.toggleChecked(item.id)" />
 
-          <p v-if="quantityLabel(item)" class="mt-1 text-sm text-muted-foreground"
-            data-testid="shopping-list-item-quantity">{{ quantityLabel(item) }}</p>
+          <div class="min-w-0">
+            <p class="truncate font-medium" :class="{ 'text-muted-foreground line-through': item.checked }"
+              data-testid="shopping-list-item-name">{{ item.name }}</p>
+
+            <p v-if="quantityLabel(item)" class="mt-1 text-sm text-muted-foreground"
+              data-testid="shopping-list-item-quantity">{{ quantityLabel(item) }}</p>
+          </div>
         </div>
 
         <div class="flex shrink-0 items-center gap-2">

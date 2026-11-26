@@ -43,7 +43,7 @@ export const useShoppingListStore = defineStore("shoppingList", {
       this.items.push(item);
 
       return item;
-    }, // fim do addItem
+    },
 
     // US52
     updateItem(id: string, input: NewShoppingItem) {
@@ -66,7 +66,18 @@ export const useShoppingListStore = defineStore("shoppingList", {
       Object.assign(item, result.data);
 
       return item;
-    }, // fim do updateItem
+    },
+
+    // US57
+    toggleChecked(id: string) {
+      const item = this.items.find((item) => item.id === id);
+
+      if (!item) throw new Error("Item not found");
+
+      item.checked = !item.checked;
+
+      return item;
+    },
   },
   persist: true,
 });
