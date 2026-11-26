@@ -103,7 +103,8 @@ function confirm() {
                 <select
                   :id="`transfer-category-${draft.itemId}`"
                   v-model="draft.categoryId"
-                  class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  :aria-invalid="!!errors[draft.itemId]?.categoryId"
+                  class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20"
                   data-testid="transfer-item-category"
                 >
                   <option value="">Select a category</option>
@@ -122,6 +123,7 @@ function confirm() {
                 <Input
                   :id="`transfer-quantity-${draft.itemId}`"
                   v-model="draft.quantity"
+                  :aria-invalid="!!errors[draft.itemId]?.quantity"
                   inputmode="decimal"
                   placeholder="e.g. 2"
                   data-testid="transfer-item-quantity"
@@ -133,6 +135,7 @@ function confirm() {
                 <Input
                   :id="`transfer-unit-${draft.itemId}`"
                   v-model="draft.unit"
+                  :aria-invalid="!!errors[draft.itemId]?.unit"
                   placeholder="e.g. liters"
                   data-testid="transfer-item-unit"
                 />
