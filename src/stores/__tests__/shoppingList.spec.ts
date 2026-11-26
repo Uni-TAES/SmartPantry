@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
 import { nextTick, createApp } from "vue";
 
 
-import { useShoppingListStore } from "../shoppingList";
+import { useShoppingListStore, TransferDraft } from "../shoppingList";
 import { useProfileStore } from "../profile";
 import { usePantryStore } from "../pantry";
 
@@ -221,10 +221,188 @@ describe("Shopping list store", () => {
       store.toggleChecked(item.id);
       await nextTick();
 
-      // Simula restart
       freshPinia();
 
       expect(useShoppingListStore().items[0].checked).toBe(true);
     });
   });
+
+    describe("transferChecked (US59)", () => {
+    function setup() {
+      const store = useShoppingListStore();
+      const pantry = usePantryStore();
+      const milk = store.addItem({ name: "Milk", quantity: 2, unit: "liters" });
+      const bread = store.addItem({ name: "Bread" });
+      const rice = store.addItem({ name: "Rice" });
+
+      store.toggleChecked(milk.id);
+      store.toggleChecked(bread.id);
+
+      return { store, pantry, milk, bread, rice };
+    }
+
+    const draft = (itemId: string, overrides: Partial<TransferDraft> = {}): TransferDraft => ({
+      itemId,
+      categoryId: "storage-fridge",
+      quantity: "2",
+      unit: "liters",
+      expirationDate: "",
+      ...overrides,
+    });
+
+    it("lists only the checked items", () => {
+      const { store } = setup();
+
+      expect(store.checkedItems.map((item) => item.name)).toEqual(["Milk", "Bread"]);
+    });
+
+    it("creates a pantry entry per item with the chosen values", () => {
+      const { store, pantry, milk, bread } = setup();
+
+      const result = store.transferChecked([
+        draft(milk.id, { expirationDate: "2027-01-10" }),
+        draft(bread.id, { categoryId: "storage-pantry", quantity: "1", unit: "loaf" }),
+      ]);
+
+      expect(result).toEqual({ ok: true, transferred: 2 });
+      expect(pantry.products).toHaveLength(2);
+      expect(pantry.products[0]).toMatchObject({
+        name: "Milk",
+        categoryId: "storage-fridge",
+        storage: "Fridge",
+        quantity: "2",
+        measurementUnit: "liters",
+      });
+      expect(pantry.products[0]?.expirationDate).toBeInstanceOf(Date);
+      expect(pantry.products[1]).toMatchObject({ name: "Bread", storage: "Pantry" });
+      expect(pantry.products[1]?.expirationDate).toBeNull();
+    });
+
+    it("removes the transferred items and leaves the unchecked ones unchanged", () => {
+      const { store, milk, bread, rice } = setup();
+
+      store.transferChecked([
+        draft(milk.id),
+        draft(bread.id, { quantity: "1", unit: "loaf" }),
+      ]);
+
+      expect(store.items).toEqual([rice]);
+    });
+
+    it("accepts predefined and custom categories", () => {
+      const { store, pantry, milk } = setup();
+      const cellar = pantry.addCategory("Cellar");
+
+      const result = store.transferChecked([draft(milk.id, { categoryId: cellar.id })]);
+
+      expect(result.ok).toBe(true);
+      expect(pantry.products[0]).toMatchObject({ categoryId: cellar.id, storage: "Cellar" });
+    });
+
+    it("rejects invalid values, identifies the items and changes nothing", () => {
+      const { store, pantry, milk, bread } = setup();
+
+      const result = store.transferChecked([
+        draft(milk.id, { quantity: "0", unit: "" }),
+        draft(bread.id, { categoryId: "", quantity: "1", unit: "loaf" }),
+      ]);
+
+      expect(result).toMatchObject({
+        ok: false,
+        errors: {
+          [milk.id]: {
+            quantity: "Quantity must be a positive number",
+            unit: "Measurement unit is required",
+          },
+          [bread.id]: { categoryId: "Select a category" },
+        },
+      });
+      expect(pantry.products).toHaveLength(0);
+      expect(store.items).toHaveLength(3);
+      expect(store.checkedItems).toHaveLength(2);
+    });
+
+    it("requires a quantity and a unit even when the shopping item has none", () => {
+      const { store, bread } = setup();
+
+      const result = store.transferChecked([draft(bread.id, { quantity: "", unit: "" })]);
+
+      expect(result).toMatchObject({
+        ok: false,
+        errors: {
+          [bread.id]: {
+            quantity: "Quantity is required",
+            unit: "Measurement unit is required",
+          },
+        },
+      });
+    });
+
+    it("does not transfer an item that is not checked", () => {
+      const { store, pantry, rice } = setup();
+
+      const result = store.transferChecked([draft(rice.id)]);
+
+      expect(result.ok).toBe(false);
+      expect(pantry.products).toHaveLength(0);
+      expect(store.items).toHaveLength(3);
+    });
+
+    it("rejects an empty transfer and the same item twice", () => {
+      const { store, pantry, milk } = setup();
+
+      expect(store.transferChecked([]).ok).toBe(false);
+      expect(store.transferChecked([draft(milk.id), draft(milk.id)]).ok).toBe(false);
+      expect(pantry.products).toHaveLength(0);
+    });
+
+    it("loses nothing when the transfer fails and creates no duplicates on retry", () => {
+      const { store, pantry, milk, bread } = setup();
+      const drafts = [draft(milk.id), draft(bread.id, { quantity: "1", unit: "loaf" })];
+      const original = pantry.addProduct;
+      const spy = vi
+        .spyOn(pantry, "addProduct")
+        .mockImplementationOnce(original)
+        .mockImplementationOnce(() => {
+          throw new Error("Storage is full");
+        });
+
+      const failed = store.transferChecked(drafts);
+
+      expect(failed).toMatchObject({ ok: false, message: "Storage is full" });
+      expect(pantry.products).toHaveLength(0);
+      expect(store.items).toHaveLength(3);
+
+      spy.mockRestore();
+      const retry = store.transferChecked(drafts);
+
+      expect(retry.ok).toBe(true);
+      expect(pantry.products).toHaveLength(2);
+      expect(store.items.map((item) => item.name)).toEqual(["Rice"]);
+    });
+
+    it("does not duplicate pantry entries when confirmed twice", () => {
+      const { store, pantry, milk } = setup();
+
+      expect(store.transferChecked([draft(milk.id)]).ok).toBe(true);
+      expect(store.transferChecked([draft(milk.id)]).ok).toBe(false);
+      expect(pantry.products).toHaveLength(1);
+    });
+
+    it("keeps the transfer after restarting the application", async () => {
+      const { store, milk, bread } = setup();
+
+      store.transferChecked([
+        draft(milk.id),
+        draft(bread.id, { quantity: "1", unit: "loaf" }),
+      ]);
+      await nextTick();
+
+      freshPinia();
+
+      expect(useShoppingListStore().items.map((item) => item.name)).toEqual(["Rice"]);
+      expect(usePantryStore().products.map((product) => product.name)).toEqual(["Milk", "Bread"]);
+    });
+  });
+
 });
