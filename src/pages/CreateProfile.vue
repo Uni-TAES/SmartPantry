@@ -89,6 +89,6 @@ onUnmounted(() => {
     <HouseholdProfileForm v-model="form" title="Household details"
       description="Set up your household information and food preferences." submit-label="Create profile"
       :error-message="errorMessage" :allow-auto-active="true" :is-active="setAsActive" @submit="handleSubmit"
-      @cancel="handleCancel" @set-active="handleSetActive" />
+      @cancel="handleCancel" @set-active="handleSetActive" test-id="create-profile-form" />
   </main>
 </template>

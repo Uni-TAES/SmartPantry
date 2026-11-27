@@ -39,7 +39,7 @@ function handleSave() {
         <RouterLink to="/profile">Back to profiles</RouterLink>
       </Button>
 
-      <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
+      <h1 data-testid="profile-editor-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
         Update profile
       </h1>
 
@@ -53,7 +53,7 @@ function handleSave() {
       :error-message="errorMessage" @submit="handleSave" @cancel="router.push('/profile')" />
 
     <div v-else class="space-y-4">
-      <p role="alert" class="text-sm text-muted-foreground">
+      <p data-testid="profile-error" role="alert" class="text-sm text-muted-foreground">
         Profile not found.
       </p>
 

@@ -17,17 +17,34 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-import { CheckCircle2, Plus, ShoppingCart, Trash2 } from "lucide-vue-next";
+import { CheckCircle2, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-vue-next";
 
 const store = useShoppingListStore();
 
 const isDialogOpen = ref(false);
 const showSuccess = ref(false);
+
+const selectedItem = ref<ShoppingItem | null>(null);
+const successMessage = ref("");
 const itemToRemove = ref<ShoppingItem | null>(null);
+
+function openAddDialog() {
+  selectedItem.value = null;
+  isDialogOpen.value = true;
+}
+
+function openEditDialog(item: ShoppingItem) {
+  selectedItem.value = item;
+  isDialogOpen.value = true;
+}
 
 let successTimeout: ReturnType<typeof setTimeout> | undefined;
 
 function handleSuccess() {
+  successMessage.value = selectedItem.value
+    ? "Shopping list item updated."
+    : "Item added to your shopping list.";
+
   showSuccess.value = true;
 
   if (successTimeout !== undefined) clearTimeout(successTimeout);
@@ -66,7 +83,7 @@ function confirmRemove() {
         </p>
       </div>
 
-      <Button v-if="store.items.length" class="w-full sm:w-auto" data-testid="shopping-list-add" @click="isDialogOpen = true">
+      <Button v-if="store.items.length" class="w-full sm:w-auto" data-testid="shopping-list-add" @click="openAddDialog">
         <Plus class="mr-2 size-4" />
         Add item
       </Button>
@@ -74,33 +91,40 @@ function confirmRemove() {
 
     <Alert v-if="showSuccess" class="mb-6 border-green-500/50 text-green-700" data-testid="shopping-list-success">
       <CheckCircle2 class="size-4" />
-      <AlertDescription>Item added to your shopping list.</AlertDescription>
+      <AlertDescription>{{ successMessage }}</AlertDescription>
     </Alert>
 
     <ul v-if="store.items.length" class="space-y-3" data-testid="shopping-list-items">
       <li v-for="item in store.items" :key="item.id"
-        class="flex items-center justify-between gap-3 rounded-lg border p-4" data-testid="shopping-list-item">
-        <div class="min-w-0">
-          <p class="truncate font-medium" data-testid="shopping-list-item-name">{{ item.name }}</p>
+        class="flex items-center justify-between gap-3 rounded-lg border p-4" data-testid="shopping-list-item"
+        :data-purchased="String(item.checked)">
+        <div class="flex min-w-0 items-center gap-3">
+          <input type="checkbox" class="size-4 shrink-0 cursor-pointer accent-primary" :checked="item.checked"
+            :aria-label="`Mark ${item.name} as purchased`" data-testid="shopping-list-item-checkbox"
+            @change="store.toggleChecked(item.id)" />
 
-          <p v-if="quantityLabel(item)" class="mt-1 text-sm text-muted-foreground"
-            data-testid="shopping-list-item-quantity">{{ quantityLabel(item) }}</p>
+          <div class="min-w-0">
+            <p class="truncate font-medium" :class="{ 'text-muted-foreground line-through': item.checked }"
+              data-testid="shopping-list-item-name">{{ item.name }}</p>
+
+            <p v-if="quantityLabel(item)" class="mt-1 text-sm text-muted-foreground"
+              data-testid="shopping-list-item-quantity">{{ quantityLabel(item) }}</p>
+          </div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex shrink-0 items-center gap-2">
           <Badge :variant="item.checked ? 'secondary' : 'outline'" data-testid="shopping-list-item-status">
             {{ item.checked ? "Purchased" : "To buy" }}
           </Badge>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            :aria-label="`Remove ${item.name}`"
-            data-testid="shopping-list-item-remove"
-            @click="itemToRemove = item"
-          >
-            <Trash2 class="size-4" />
+          <Button type="button" variant="outline" size="icon" :aria-label="`Edit ${item.name}`"
+            data-testid="shopping-list-item-edit" @click="openEditDialog(item)">
+            <Pencil class="size-4" aria-hidden="true" />
+          </Button>
+
+          <Button type="button" variant="ghost" size="icon" :aria-label="`Remove ${item.name}`"
+            data-testid="shopping-list-item-remove" @click="itemToRemove = item">
+            <Trash2 class="size-4" aria-hidden="true" />
           </Button>
         </div>
       </li>
@@ -118,14 +142,14 @@ function confirmRemove() {
           Add the groceries you need to buy and they will show up here.
         </p>
 
-        <Button class="mt-5" data-testid="shopping-list-add-first" @click="isDialogOpen = true">
+        <Button class="mt-5" data-testid="shopping-list-add-first" @click="openAddDialog">
           <Plus class="mr-2 size-4" />
           Add your first item
         </Button>
       </CardContent>
     </Card>
 
-    <ShoppingItemFormDialog v-model:open="isDialogOpen" @success="handleSuccess" />
+    <ShoppingItemFormDialog v-model:open="isDialogOpen" :item="selectedItem" @success="handleSuccess" />
 
     <Dialog :open="!!itemToRemove" @update:open="(open) => { if (!open) itemToRemove = null }">
       <DialogContent class="w-[calc(100%-2rem)] max-w-md" data-testid="shopping-list-remove-dialog">

@@ -49,13 +49,14 @@ onMounted(() => {
           variant: "ghost",
           size: "icon",
           onClick: () => router.back(),
+
         },
         () => h(ArrowLeft, { class: "size-5" })
       ),
     right: () =>
       h(
         Button,
-        { variant: "outline", size: "sm", asChild: true },
+        { variant: "outline", size: "sm", asChild: true, 'data-testid': "new-profile-button" },
         () =>
           h(RouterLink, { to: "/profiles/new" }, () => [
             h(Plus, { class: "mr-2 size-4" }),
@@ -115,7 +116,7 @@ onUnmounted(() => {
     <!-- Profiles list -->
     <div class="mb-4 flex items-center justify-between gap-3">
       <div>
-        <h2 class="text-lg font-semibold">Your households</h2>
+        <h2 class="text-lg font-semibold" data-testid="profiles-heading">Your households</h2>
         <p class="text-sm text-muted-foreground">
           Select a household to make it active.
         </p>
@@ -126,7 +127,7 @@ onUnmounted(() => {
       <Card v-for="profile in profiles" :key="profile.id" class="flex flex-col transition-colors" :class="profile.id === profileStore.activeProfileId
         ? 'border-primary/50 bg-primary/[0.02]'
         : ''
-        ">
+        " :data-testid="`profile-card-${profile.id}`">
         <CardHeader class="pb-3">
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
@@ -135,7 +136,7 @@ onUnmounted(() => {
               </div>
 
               <div class="min-w-0">
-                <CardTitle class="truncate text-lg">
+                <CardTitle :data-testid="`profile-name-${profile.id}`" class="truncate text-lg">
                   {{ profile.name }}
                 </CardTitle>
                 <CardDescription>
