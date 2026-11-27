@@ -2,6 +2,8 @@
   setup
   lang="ts"
 >
+import { computed } from 'vue'
+
 import type { OpenFoodFactsProduct } from '@/services/open-food-facts.service'
 
 import { Badge } from '@/components/ui/badge'
@@ -41,7 +43,9 @@ function getNutriment(key: string): number | undefined {
     key as keyof typeof props.product.nutriments
   ]
 
-  return typeof value === 'number' ? value : undefined
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : undefined
 }
 
 function formatNutriment(value: number): string {
@@ -49,13 +53,39 @@ function formatNutriment(value: number): string {
     ? value.toString()
     : value.toFixed(1)
 }
+
+const availableNutritionItems = computed(() =>
+  nutritionItems
+    .map((item) => ({
+      ...item,
+      value: getNutriment(item.key),
+    }))
+    .filter((item) => item.value !== undefined),
+)
+
+const allergens = computed(() =>
+  (props.product.allergens ?? '')
+    .split(',')
+    .map((allergen) => allergen.trim())
+    .filter(Boolean),
+)
+
+const categories = computed(() =>
+  (props.product.categories ?? '')
+    .split(',')
+    .map((category) => category.trim())
+    .filter(Boolean)
+    .slice(0, 3),
+)
 </script>
 
 <template>
   <Dialog v-model:open="open">
     <DialogContent class="max-h-[90dvh] overflow-y-auto sm:max-w-2xl" data-testid="product-confirmation">
       <DialogHeader>
-        <DialogTitle>Is this the correct product?</DialogTitle>
+        <DialogTitle>
+          Is this the correct product?
+        </DialogTitle>
 
         <DialogDescription>
           We found a product matching your barcode. Check the information
@@ -90,8 +120,8 @@ function formatNutriment(value: number): string {
               {{ product.quantity || 'Unknown quantity' }}
             </Badge>
 
-            <Badge v-if="product.categories" variant="outline">
-              {{ product.categories }}
+            <Badge v-for="category in categories" :key="category" variant="outline">
+              {{ category }}
             </Badge>
           </div>
 
@@ -102,13 +132,14 @@ function formatNutriment(value: number): string {
       </div>
 
       <!-- Allergens -->
-      <section v-if="product.allergens" class="space-y-2">
-        <h4 class="text-sm font-semibold">Allergens</h4>
+      <section v-if="allergens.length" class="space-y-2">
+        <h4 class="text-sm font-semibold">
+          Allergens
+        </h4>
 
         <div class="flex flex-wrap gap-2">
-          <Badge v-for="allergen in product.allergens.split(',')" :key="allergen" variant="destructive"
-            data-testid="product-allergen">
-            {{ allergen.trim() }}
+          <Badge v-for="allergen in allergens" :key="allergen" variant="destructive" data-testid="product-allergen">
+            {{ allergen }}
           </Badge>
         </div>
       </section>
@@ -125,32 +156,32 @@ function formatNutriment(value: number): string {
           </p>
         </div>
 
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div v-for="item in nutritionItems" :key="item.key" class="rounded-lg bg-muted p-3">
+        <div v-if="availableNutritionItems.length" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div v-for="item in availableNutritionItems" :key="item.key" class="rounded-lg bg-muted p-3">
             <p class="text-xs text-muted-foreground">
               {{ item.label }}
             </p>
 
             <p class="mt-1 font-semibold">
-              <template v-if="getNutriment(item.key) !== undefined">
-                {{ formatNutriment(getNutriment(item.key)!) }}
+              {{ formatNutriment(item.value!) }}
 
-                <span class="text-xs font-normal text-muted-foreground">
-                  {{ item.unit }}
-                </span>
-              </template>
-
-              <span v-else class="text-muted-foreground">
-                N/A
+              <span class="text-xs font-normal text-muted-foreground">
+                {{ item.unit }}
               </span>
             </p>
           </div>
         </div>
+
+        <p v-else class="text-sm text-muted-foreground">
+          Nutritional information is unavailable.
+        </p>
       </section>
 
       <!-- Ingredients -->
       <section v-if="product.ingredients_text" class="space-y-2">
-        <h4 class="text-sm font-semibold">Ingredients</h4>
+        <h4 class="text-sm font-semibold">
+          Ingredients
+        </h4>
 
         <p class="text-sm leading-relaxed text-muted-foreground" data-testid="product-ingredients">
           {{ product.ingredients_text }}
@@ -160,19 +191,24 @@ function formatNutriment(value: number): string {
       <!-- Confirmation -->
       <div class="space-y-3 border-t pt-5">
         <p class="text-sm font-medium text-center">
-          Does this information match the product you're scanning?
+          Is this the product you want to add?
         </p>
 
         <div class="flex flex-col gap-2 sm:flex-row">
           <Button class="flex-1" data-testid="confirm-product" @click="emit('confirm')">
-            Yes, this is the product
+            Confirm product
           </Button>
 
           <Button class="flex-1" variant="outline" data-testid="reject-product" @click="emit('reject')">
-            No, it's a different product
+            Scan another barcode
           </Button>
         </div>
       </div>
+
+      <!-- Data attribution -->
+      <p class="text-center text-xs text-muted-foreground">
+        Product information provided by Open Food Facts.
+      </p>
     </DialogContent>
   </Dialog>
 </template>

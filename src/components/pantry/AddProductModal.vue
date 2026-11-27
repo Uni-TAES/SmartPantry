@@ -1,79 +1,241 @@
+<script
+  setup
+  lang="ts"
+>
 
-<script setup lang="ts">
-import { usePantryStore } from "@/stores/pantry";
+import {
+  computed,
+  getCurrentInstance,
+  nextTick,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
+
+import { usePantryStore } from '@/stores/pantry'
 import {
   productSchema,
   type CreateProductData,
   type Product,
-} from "@/schemas/product";
-import { ref, computed, watch } from "vue";
-import { fromDateInput, toDateInput } from "@/lib/expiration";
+} from '@/schemas/product'
+import { fromDateInput, toDateInput } from '@/lib/expiration'
 
-const props = defineProps<{
-  product?: Product | null; // If provided, edit mode
-}>();
+export interface ProductFormInitialValues {
+  name: string
+  storage: string
+  quantity: string
+  measurementUnit: string
+  expirationDate: string
+}
+
+const props = withDefaults(defineProps<{
+  product?: Product | null
+  initialValues?: Partial<ProductFormInitialValues>
+  showTrigger?: boolean
+}>(), {
+  product: null,
+  initialValues: () => ({}),
+  showTrigger: true,
+})
 
 const emit = defineEmits<{
-  (e: "close"): void;
-}>();
+  success: []
+  close: []
+}>()
 
-const pantryStore = usePantryStore();
+const open = defineModel<boolean>('open', { default: false })
 
-const isEdit = computed(() => !!props.product);
+const instanceId = getCurrentInstance()?.uid ?? 'unknown'
+const logPrefix = `[ProductFormDialog #${instanceId}]`
 
-const isModalOpen = ref(false);
+const rootElement = ref<HTMLElement | null>(null)
 
-const initialForm = () => ({
-  name: "",
-  storage: "",
-  quantity: "",
-  measurementUnit: "",
-  expirationDate: "",
-});
+const pantryStore = usePantryStore()
 
-const form = ref(initialForm());
+const isEdit = computed(() => !!props.product)
 
-type FormErrors = Partial<Record<keyof CreateProductData, string>>;
+const initialForm = (): ProductFormInitialValues => ({
+  name: '',
+  storage: '',
+  quantity: '',
+  measurementUnit: '',
+  expirationDate: '',
+})
 
-const errors = ref<FormErrors>({});
+const form = ref<ProductFormInitialValues>(initialForm())
+
+type FormErrors = Partial<Record<keyof CreateProductData, string>>
+
+const errors = ref<FormErrors>({})
+
+function snapshot<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value))
+}
+
+function logState(label: string) {
+  console.group(`${logPrefix} ${label}`)
+  console.log('Open:', open.value)
+  console.log('Product prop:', snapshot(props.product))
+  console.log('Initial values prop:', snapshot(props.initialValues))
+  console.log('Form state:', snapshot(form.value))
+  console.log('Is edit:', isEdit.value)
+  console.groupEnd()
+}
+
+function logDomValues() {
+  const inputs = rootElement.value?.querySelectorAll<HTMLInputElement>(
+    'input[data-testid]',
+  )
+
+  if (!inputs) {
+    console.warn(`${logPrefix} No inputs found in DOM`)
+    return
+  }
+
+  const values = Array.from(inputs).map((input) => ({
+    testId: input.dataset.testid,
+    value: input.value,
+    modelValue: input.getAttribute('value'),
+  }))
+
+  console.log(`${logPrefix} Actual DOM input values:`, values)
+}
+
+onMounted(() => {
+  console.group(`${logPrefix} MOUNTED`)
+  console.log('Initial open:', open.value)
+  console.log('Initial product:', snapshot(props.product))
+  console.log('Initial values:', snapshot(props.initialValues))
+  console.log('Initial form:', snapshot(form.value))
+  console.groupEnd()
+
+  nextTick(() => {
+    logDomValues()
+  })
+})
+
+// Track incoming initial values
+watch(
+  () => props.initialValues,
+  (newValues, oldValues) => {
+    console.group(`${logPrefix} INITIAL VALUES PROP CHANGED`)
+    console.log('Previous:', snapshot(oldValues))
+    console.log('New:', snapshot(newValues))
+    console.log('Current form:', snapshot(form.value))
+    console.groupEnd()
+  },
+  { deep: true, immediate: true },
+)
+
+// Track product prop
+watch(
+  () => props.product,
+  (newProduct, oldProduct) => {
+    console.group(`${logPrefix} PRODUCT PROP CHANGED`)
+    console.log('Previous:', snapshot(oldProduct))
+    console.log('New:', snapshot(newProduct))
+    console.log('Current open:', open.value)
+    console.groupEnd()
+
+    if (newProduct) {
+      open.value = true
+    }
+  },
+  { immediate: true },
+)
+
+// Track dialog visibility and populate the form
+watch(
+  open,
+  async (isOpen, wasOpen) => {
+    console.group(`${logPrefix} OPEN WATCHER`)
+    console.log('Previous:', wasOpen)
+    console.log('Current:', isOpen)
+
+    if (isOpen) {
+      populateForm()
+    } else {
+      resetForm()
+    }
+
+    console.log('Form immediately after watcher:', snapshot(form.value))
+    console.groupEnd()
+
+    await nextTick()
+
+    logState('AFTER NEXT TICK')
+    logDomValues()
+  },
+  { immediate: true },
+)
+
+// Track every reactive form update
+watch(
+  form,
+  (newForm, oldForm) => {
+    console.log(`${logPrefix} FORM STATE CHANGED`, {
+      previous: snapshot(oldForm),
+      current: snapshot(newForm),
+    })
+  },
+  { deep: true, flush: 'sync' },
+)
+
+function populateForm() {
+  console.group(`${logPrefix} POPULATE FORM`)
+
+  console.log('Product:', snapshot(props.product))
+  console.log('Initial values:', snapshot(props.initialValues))
+
+  if (props.product) {
+    form.value = {
+      name: props.product.name,
+      storage: props.product.storage,
+      quantity: String(props.product.quantity),
+      measurementUnit: props.product.measurementUnit,
+      expirationDate: toDateInput(props.product.expirationDate),
+    }
+  } else {
+    form.value = {
+      ...initialForm(),
+      ...props.initialValues,
+    }
+  }
+
+  errors.value = {}
+
+  console.log('Resulting form:', snapshot(form.value))
+  console.groupEnd()
+}
+
+function resetForm() {
+  console.log(`${logPrefix} RESET FORM`)
+
+  form.value = initialForm()
+  errors.value = {}
+}
 
 function openModal() {
-  isModalOpen.value = true;
+  console.log(`${logPrefix} OPEN MODAL CLICKED`)
+  populateForm()
+  open.value = true
 }
 
 function closeModal() {
-  isModalOpen.value = false;
-  form.value = initialForm();
-  errors.value = {};
-  emit("close");
+  console.log(`${logPrefix} CLOSE MODAL`)
+
+  open.value = false
+  resetForm()
+  emit('close')
 }
 
-watch(
-  () => props.product,
-  (p) => {
-    if (!p) return;
-
-    errors.value = {};
-
-    form.value = {
-      name: p.name,
-      storage: String(p.storage),
-      quantity: String(p.quantity),
-      measurementUnit: p.measurementUnit,
-      expirationDate: toDateInput(p.expirationDate),
-    };
-
-    isModalOpen.value = true;
-  },
-  { immediate: true },
-);
-
-// Clear an individual error when the user edits its field
 function clearError(field: keyof CreateProductData) {
-  delete errors.value[field];
+  delete errors.value[field]
 }
 
 function handleSubmit() {
+  logState('SUBMITTING')
+
   const result = productSchema.safeParse({
     name: form.value.name,
     storage: form.value.storage,
@@ -81,86 +243,77 @@ function handleSubmit() {
     imageUrl: null,
     measurementUnit: form.value.measurementUnit,
     expirationDate: fromDateInput(form.value.expirationDate),
-  });
+  })
 
   if (!result.success) {
-    errors.value = {};
+    console.error(`${logPrefix} VALIDATION FAILED`, result.error.issues)
+
+    errors.value = {}
 
     for (const issue of result.error.issues) {
-      const field = issue.path[0] as keyof CreateProductData;
+      const field = issue.path[0] as keyof CreateProductData
 
       if (!errors.value[field]) {
-        errors.value[field] = issue.message;
+        errors.value[field] = issue.message
       }
     }
 
-    return;
+    return
   }
 
   if (props.product) {
-    pantryStore.updateProduct(props.product.id, result.data);
+    pantryStore.updateProduct(props.product.id, result.data)
   } else {
-    pantryStore.addProduct(result.data);
+    pantryStore.addProduct(result.data)
   }
 
-  closeModal();
+  console.log(`${logPrefix} PRODUCT SAVED`, result.data)
+
+  emit('success')
+  open.value = false
+  resetForm()
 }
+
+
 </script>
 
 <template>
   <div>
-    <!-- Trigger -->
-    <button v-if="!isEdit" class="btn-primary" @click="openModal">
-      <slot name="trigger">+ Add Product</slot>
+    <button v-if="showTrigger && !isEdit" type="button" class="btn-primary" @click="openModal">
+      <slot name="trigger">
+        + Add Product
+      </slot>
     </button>
 
-    <!-- Modal -->
-    <div v-if="isModalOpen" class="modal-overlay" @click.self="closeModal">
+    <div v-if="open" class="modal-overlay" data-testid="product-form-dialog" @click.self="closeModal">
       <div class="modal">
         <header class="modal-header">
-          <h2>{{ isEdit ? "Edit Product" : "Add Product" }}</h2>
+          <h2>
+            {{ isEdit ? 'Edit Product' : 'Add Product' }}
+          </h2>
 
-          <button
-            type="button"
-            class="close-btn"
-            aria-label="Close modal"
-            @click="closeModal"
-          >
+          <button type="button" class="close-btn" aria-label="Close modal" @click="closeModal">
             ×
           </button>
         </header>
 
-        <form @submit.prevent="handleSubmit" class="modal-body" novalidate>
+        <form class="modal-body" novalidate @submit.prevent="handleSubmit">
           <div class="field">
             <label for="product-name">Name *</label>
-            <input
-              id="product-name"
-              v-model="form.name"
-              type="text"
-              placeholder="e.g. Milk"
-              :class="{ 'input-error': errors.name }"
-              :aria-invalid="!!errors.name"
-              aria-describedby="name-error"
-              @input="clearError('name')"
-            />
-            <span v-if="errors.name" id="name-error" class="error-message">
+            <input id="product-name" v-model="form.name" type="text" placeholder="e.g. Milk"
+              :class="{ 'input-error': errors.name }" :aria-invalid="!!errors.name" data-testid="product-name"
+              @input="clearError('name')" />
+            <span v-if="errors.name" class="error-message">
               {{ errors.name }}
             </span>
           </div>
 
           <div class="field">
             <label for="product-storage">Storage *</label>
-            <input
-              id="product-storage"
-              v-model="form.storage"
-              type="text"
-              placeholder="e.g. Fridge"
-              :class="{ 'input-error': errors.storage }"
-              :aria-invalid="!!errors.storage"
-              aria-describedby="storage-error"
-              @input="clearError('storage')"
-            />
-            <span v-if="errors.storage" id="storage-error" class="error-message">
+            <input id="product-storage" v-model="form.storage" type="text" placeholder="e.g. Fridge"
+              :class="{ 'input-error': errors.storage }" :aria-invalid="!!errors.storage" data-testid="product-storage"
+              @input="clearError('storage')" />
+            <span v-if="errors.storage" class="error-message">
               {{ errors.storage }}
             </span>
           </div>
@@ -168,42 +321,20 @@ function handleSubmit() {
           <div class="field-row">
             <div class="field">
               <label for="product-quantity">Quantity *</label>
-              <input
-                id="product-quantity"
-                v-model="form.quantity"
-                type="text"
-                placeholder="e.g. 2"
-                :class="{ 'input-error': errors.quantity }"
-                :aria-invalid="!!errors.quantity"
-                aria-describedby="quantity-error"
-                @input="clearError('quantity')"
-              />
-              <span
-                v-if="errors.quantity"
-                id="quantity-error"
-                class="error-message"
-              >
+              <input id="product-quantity" v-model="form.quantity" type="text" placeholder="e.g. 2"
+                :class="{ 'input-error': errors.quantity }" :aria-invalid="!!errors.quantity"
+                data-testid="product-quantity" @input="clearError('quantity')" />
+              <span v-if="errors.quantity" class="error-message">
                 {{ errors.quantity }}
               </span>
             </div>
 
             <div class="field">
               <label for="product-unit">Unit *</label>
-              <input
-                id="product-unit"
-                v-model="form.measurementUnit"
-                type="text"
-                placeholder="e.g. liters"
-                :class="{ 'input-error': errors.measurementUnit }"
-                :aria-invalid="!!errors.measurementUnit"
-                aria-describedby="unit-error"
-                @input="clearError('measurementUnit')"
-              />
-              <span
-                v-if="errors.measurementUnit"
-                id="unit-error"
-                class="error-message"
-              >
+              <input id="product-unit" v-model="form.measurementUnit" type="text" placeholder="e.g. liters"
+                :class="{ 'input-error': errors.measurementUnit }" :aria-invalid="!!errors.measurementUnit"
+                data-testid="product-unit" @input="clearError('measurementUnit')" />
+              <span v-if="errors.measurementUnit" class="error-message">
                 {{ errors.measurementUnit }}
               </span>
             </div>
@@ -211,24 +342,16 @@ function handleSubmit() {
 
           <div class="field">
             <label for="product-expiration">Expiration Date</label>
-            <input
-              id="product-expiration"
-              v-model="form.expirationDate"
-              type="date"
-            />
+            <input id="product-expiration" v-model="form.expirationDate" type="date" data-testid="product-expiration" />
           </div>
 
           <div class="modal-footer">
-            <button
-              type="button"
-              class="btn-secondary"
-              @click="closeModal"
-            >
+            <button type="button" class="btn-secondary" @click="closeModal">
               Cancel
             </button>
 
-            <button type="submit" class="btn-primary">
-              {{ isEdit ? "Save Changes" : "Add Product" }}
+            <button type="submit" class="btn-primary" data-testid="product-form-submit">
+              {{ isEdit ? 'Save Changes' : 'Add Product' }}
             </button>
           </div>
         </form>
@@ -242,7 +365,6 @@ function handleSubmit() {
   box-sizing: border-box;
 }
 
-/* Buttons */
 .btn-primary,
 .btn-secondary {
   border: none;
@@ -272,7 +394,6 @@ function handleSubmit() {
   background: #d1d5db;
 }
 
-/* Modal overlay */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -285,7 +406,6 @@ function handleSubmit() {
   overflow-y: auto;
 }
 
-/* Modal container */
 .modal {
   background: white;
   border-radius: 12px;
@@ -298,7 +418,6 @@ function handleSubmit() {
   overflow: hidden;
 }
 
-/* Header */
 .modal-header {
   display: flex;
   justify-content: space-between;
@@ -324,7 +443,6 @@ function handleSubmit() {
   padding: 0.25rem;
 }
 
-/* Form */
 .modal-body {
   padding: 1.5rem;
   display: flex;
@@ -363,14 +481,12 @@ function handleSubmit() {
   border-color: #2563eb;
 }
 
-/* Quantity and unit */
 .field-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 
-/* Footer */
 .modal-footer {
   display: flex;
   justify-content: flex-end;
@@ -379,11 +495,24 @@ function handleSubmit() {
   margin-top: 0.5rem;
 }
 
-/* Mobile */
+.input-error {
+  border-color: #dc2626 !important;
+}
+
+.input-error:focus {
+  outline-color: #dc2626 !important;
+  border-color: #dc2626 !important;
+}
+
+.error-message {
+  color: #dc2626;
+  font-size: 0.8rem;
+  margin-top: 0.1rem;
+}
+
 @media (max-width: 480px) {
   .modal-overlay {
     padding: 0.5rem;
-    align-items: center;
   }
 
   .modal {
@@ -414,7 +543,6 @@ function handleSubmit() {
   }
 }
 
-/* Very small screens */
 @media (max-width: 320px) {
   .modal-header h2 {
     font-size: 1.1rem;
@@ -423,20 +551,5 @@ function handleSubmit() {
   .modal-body {
     padding: 0.85rem;
   }
-}
-
-.input-error {
-  border-color: #dc2626 !important;
-}
-
-.input-error:focus {
-  outline-color: #dc2626 !important;
-  border-color: #dc2626 !important;
-}
-
-.error-message {
-  color: #dc2626;
-  font-size: 0.8rem;
-  margin-top: 0.1rem;
 }
 </style>
