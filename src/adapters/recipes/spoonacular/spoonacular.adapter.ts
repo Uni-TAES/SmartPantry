@@ -1,0 +1,56 @@
+
+import { recipeSearchFiltersSchema } from '@/schemas/recipe';
+import type { Recipe, RecipeSearchFilters } from '@/types/recipe';
+
+import type { RecipeProvider } from '../recipe-provider';
+import { createSpoonacularClient } from './spoonacular.client';
+import { mapSpoonacularRecipe } from './spoonacular.mapper';
+import { spoonacularSearchResponseSchema } from './spoonacular.schema';
+
+export function createSpoonacularAdapter(
+  apiKey: string,
+): RecipeProvider {
+  const client = createSpoonacularClient(apiKey);
+
+  return {
+    async search(filters: RecipeSearchFilters): Promise<Recipe[]> {
+      const validatedFilters = recipeSearchFiltersSchema.parse(filters);
+
+      const params: Record<string, string> = {
+        number: String(validatedFilters.number),
+        fillIngredients: 'true',
+        addRecipeInformation: 'true',
+        sort: 'max-used-ingredients',
+      };
+
+      if (validatedFilters.ingredients.length) {
+        params.includeIngredients =
+          validatedFilters.ingredients.join(',');
+      }
+
+      if (validatedFilters.diets?.length) {
+        params.diet = validatedFilters.diets.join(',');
+      }
+
+      if (validatedFilters.intolerances?.length) {
+        params.intolerances =
+          validatedFilters.intolerances.join(',');
+      }
+
+      if (validatedFilters.excludeIngredients?.length) {
+        params.excludeIngredients =
+          validatedFilters.excludeIngredients.join(',');
+      }
+
+      const response = await client.get<unknown>(
+        '/recipes/complexSearch',
+        params,
+      );
+
+      const parsedResponse =
+        spoonacularSearchResponseSchema.parse(response);
+
+      return parsedResponse.results.map(mapSpoonacularRecipe);
+    },
+  };
+}

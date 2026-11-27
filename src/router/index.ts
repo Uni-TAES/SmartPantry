@@ -9,6 +9,7 @@ import CreateProfile from "../pages/CreateProfile.vue";
 import Profiles from "../pages/Profiles.vue";
 import { House, Package, User, ShoppingCart } from "lucide-vue-next";
 import ShoppingList from "@/pages/ShoppingList.vue";
+import Recipe from "@/pages/Recipe.vue";
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
@@ -102,6 +103,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           },
         },
       },
+      {
+        path: '/recipes',
+        name: 'recipes',
+        component: Recipe
+      }
     ],
   });
 
