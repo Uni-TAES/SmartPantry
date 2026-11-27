@@ -60,7 +60,6 @@ const availableNutritionItems = computed(() =>
       ...item,
       value: getNutriment(item.key),
     }))
-    .filter((item) => item.value !== undefined),
 )
 
 const allergens = computed(() =>
@@ -163,11 +162,17 @@ const categories = computed(() =>
             </p>
 
             <p class="mt-1 font-semibold">
-              {{ formatNutriment(item.value!) }}
+              <template v-if="item.value !== undefined">
+                {{ formatNutriment(item.value) }}
 
-              <span class="text-xs font-normal text-muted-foreground">
-                {{ item.unit }}
-              </span>
+                <span class="text-xs font-normal text-muted-foreground">
+                  {{ item.unit }}
+                </span>
+              </template>
+
+              <template v-else>
+                N/A
+              </template>
             </p>
           </div>
         </div>

@@ -114,13 +114,14 @@ onBeforeUnmount(() => {
         </DialogDescription>
       </DialogHeader>
 
-      <!-- Compact camera preview -->
+      <!-- Camera preview -->
       <div class="relative h-40 w-full overflow-hidden rounded-xl bg-black" data-testid="barcode-scanner-viewport">
         <video ref="video" autoplay muted playsinline class="h-full w-full object-cover"
           data-testid="barcode-scanner-video" />
 
         <div v-if="!error" class="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div class="h-20 w-[75%] rounded-lg border-2 border-white shadow-[0_0_0_999px_rgba(0,0,0,0.4)]" />
+          <div class="h-20 w-[75%] rounded-lg border-2 border-white shadow-[0_0_0_999px_rgba(0,0,0,0.4)]"
+            data-testid="barcode-scanner-target" />
         </div>
 
         <div v-if="isStarting" class="absolute inset-0 flex items-center justify-center bg-black/50 text-sm text-white"
@@ -134,19 +135,20 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Camera error and retry -->
+      <!-- Camera error -->
       <div v-if="error" class="space-y-2">
         <Alert variant="destructive" data-testid="barcode-scanner-error">
           <AlertDescription>
             {{ error }}
           </AlertDescription>
         </Alert>
-
-        <Button class="w-full" variant="outline" :disabled="isStarting" data-testid="barcode-scanner-retry"
-          @click="startCamera">
-          Try camera again
-        </Button>
       </div>
+
+      <!-- Retry -->
+      <Button v-if="!isScanning && !isStarting" class="w-full" variant="outline" data-testid="barcode-scanner-retry"
+        @click="startCamera">
+        Try again
+      </Button>
 
       <!-- Manual barcode input supplied by the parent -->
       <slot name="manual-entry" />
