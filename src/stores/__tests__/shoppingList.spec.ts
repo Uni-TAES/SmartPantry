@@ -3,8 +3,8 @@ import { createPinia, setActivePinia } from "pinia";
 import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
 import { nextTick, createApp } from "vue";
 
+import { useShoppingListStore, type TransferDraft } from "../shoppingList";
 
-import { useShoppingListStore, TransferDraft } from "../shoppingList";
 import { useProfileStore } from "../profile";
 import { usePantryStore } from "../pantry";
 
@@ -113,6 +113,7 @@ describe("Shopping list store", () => {
 
       expect(store.items[0]).toMatchObject({ quantity: 12, unit: "" });
     });
+
     it.each(["2", "l1ters", "5kg", "#"])("rejects the unit %j", (unit) => {
       const store = useShoppingListStore();
 
@@ -241,36 +242,71 @@ describe("Shopping list store", () => {
     });
   });
 
-  describe("persistence (US50)", () => {
-    it("saves the items locally and restores them after a restart", async () => {
+  describe("removeItem (US54)", () => {
+    it("removes an unchecked item", () => {
       const store = useShoppingListStore();
+      const item = store.addItem({ name: "Milk" });
 
-      store.addItem({ name: "Milk", quantity: 2, unit: "liters" });
+      store.removeItem(item.id);
+
+      expect(store.items).toHaveLength(0);
+    });
+
+    it("removes a checked item", () => {
+      const store = useShoppingListStore();
+      const item = store.addItem({ name: "Bread" });
+      store.items[0].checked = true;
+
+      store.removeItem(item.id);
+
+      expect(store.items).toHaveLength(0);
+    });
+
+    it("only removes the selected item", () => {
+      const store = useShoppingListStore();
+      const milk = store.addItem({ name: "Milk" });
+      store.addItem({ name: "Bread" });
+
+      store.removeItem(milk.id);
+
+      expect(store.items).toHaveLength(1);
+      expect(store.items[0].name).toBe("Bread");
+    });
+
+    it("throws when the item does not exist", () => {
+      const store = useShoppingListStore();
+      store.addItem({ name: "Milk" });
+
+      expect(() => store.removeItem("unknown-id")).toThrow("Item not found.");
+      expect(store.items).toHaveLength(1);
+    });
+
+    it("persists the removal after a restart", async () => {
+      const store = useShoppingListStore();
+      const milk = store.addItem({ name: "Milk" });
+      store.addItem({ name: "Bread" });
       await nextTick();
 
-      const saved = JSON.parse(localStorage.getItem("shoppingList") ?? "{}");
-      expect(saved.items).toHaveLength(1);
+      store.removeItem(milk.id);
+      await nextTick();
 
+      // Simulates restarting the application
       freshPinia();
 
       const restored = useShoppingListStore();
       expect(restored.items).toHaveLength(1);
-      expect(restored.items[0]).toMatchObject({ name: "Milk", quantity: 2, unit: "liters" });
+      expect(restored.items[0].name).toBe("Bread");
     });
-  });
 
-  describe("household profiles (US50)", () => {
-    it("is shared across profiles: switching the active profile keeps the items", () => {
-      const profileStore = useProfileStore();
+    it("does not modify pantry stock", () => {
+      const pantry = usePantryStore();
       const store = useShoppingListStore();
+      const item = store.addItem({ name: "Milk" });
+      const before = JSON.parse(JSON.stringify(pantry.$state));
 
-      store.addItem({ name: "Milk" });
-      const before = JSON.parse(JSON.stringify(store.items));
+      store.removeItem(item.id);
 
-      profileStore.$patch({ activeProfileId: "profile-1" });
-      profileStore.$patch({ activeProfileId: "profile-2" });
-
-      expect(store.items).toEqual(before);
+      expect(pantry.$state).toEqual(before);
     });
   });
 
@@ -328,6 +364,7 @@ describe("Shopping list store", () => {
       store.toggleChecked(item.id);
       await nextTick();
 
+      // Simulates restarting the application
       freshPinia();
 
       expect(useShoppingListStore().items[0].checked).toBe(true);
@@ -532,4 +569,117 @@ describe("Shopping list store", () => {
     });
   });
 
+  describe("addMissingIngredients (US55)", () => {
+    it("adds the ingredients as unchecked items, keeping name, quantity and unit", () => {
+      const store = useShoppingListStore();
+
+      const result = store.addMissingIngredients([
+        { name: "Flour", quantity: 500, unit: "g" },
+        { name: "Eggs", quantity: 3 },
+      ]);
+
+      expect(result).toEqual({ added: 2, merged: 0 });
+      expect(store.items).toHaveLength(2);
+      expect(store.items[0]).toMatchObject({
+        name: "Flour",
+        quantity: 500,
+        unit: "g",
+        checked: false,
+      });
+      expect(store.items[1]).toMatchObject({
+        name: "Eggs",
+        quantity: 3,
+        unit: "",
+        checked: false,
+      });
+    });
+
+    it("does nothing when there are no missing ingredients", () => {
+      const store = useShoppingListStore();
+
+      expect(store.addMissingIngredients([])).toEqual({ added: 0, merged: 0 });
+      expect(store.items).toHaveLength(0);
+    });
+
+    it("sums the quantity when the item is already on the list", () => {
+      const store = useShoppingListStore();
+      store.addItem({ name: "Milk", quantity: 1, unit: "liters" });
+
+      const result = store.addMissingIngredients([
+        { name: "milk", quantity: 2, unit: "Liters" },
+      ]);
+
+      expect(result).toEqual({ added: 0, merged: 1 });
+      expect(store.items).toHaveLength(1);
+      expect(store.items[0].quantity).toBe(3);
+    });
+
+    it("adds a new line when the existing item was already checked", () => {
+      const store = useShoppingListStore();
+      const item = store.addItem({ name: "Milk", quantity: 1, unit: "liters" });
+      store.toggleChecked(item.id);
+
+      store.addMissingIngredients([{ name: "Milk", quantity: 2, unit: "liters" }]);
+
+      expect(store.items).toHaveLength(2);
+      expect(store.items[1]).toMatchObject({ quantity: 2, checked: false });
+    });
+
+    it("follows the same rule on repeated additions", () => {
+      const store = useShoppingListStore();
+      const missing = [{ name: "Flour", quantity: 500, unit: "g" }];
+
+      store.addMissingIngredients(missing);
+      store.addMissingIngredients(missing);
+
+      expect(store.items).toHaveLength(1);
+      expect(store.items[0].quantity).toBe(1000);
+    });
+
+    it("adds nothing if one ingredient is invalid", () => {
+      const store = useShoppingListStore();
+
+      expect(() =>
+        store.addMissingIngredients([
+          { name: "Flour", quantity: 500, unit: "g" },
+          { name: "", quantity: 1 },
+        ]),
+      ).toThrow("Name is required");
+      expect(store.items).toHaveLength(0);
+    });
+  });
+
+  describe("persistence (US50)", () => {
+    it("saves the items locally and restores them after a restart", async () => {
+      const store = useShoppingListStore();
+
+      store.addItem({ name: "Milk", quantity: 2, unit: "liters" });
+      await nextTick();
+
+      const saved = JSON.parse(localStorage.getItem("shoppingList") ?? "{}");
+      expect(saved.items).toHaveLength(1);
+
+      // Simulates restarting the application
+      freshPinia();
+
+      const restored = useShoppingListStore();
+      expect(restored.items).toHaveLength(1);
+      expect(restored.items[0]).toMatchObject({ name: "Milk", quantity: 2, unit: "liters" });
+    });
+  });
+
+  describe("household profiles (US50)", () => {
+    it("is shared across profiles: switching the active profile keeps the items", () => {
+      const profileStore = useProfileStore();
+      const store = useShoppingListStore();
+
+      store.addItem({ name: "Milk" });
+      const before = JSON.parse(JSON.stringify(store.items));
+
+      profileStore.$patch({ activeProfileId: "profile-1" });
+      profileStore.$patch({ activeProfileId: "profile-2" });
+
+      expect(store.items).toEqual(before);
+    });
+  });
 });
