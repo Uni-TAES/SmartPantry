@@ -8,8 +8,16 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
-import { CheckCircle2, Pencil, Plus, ShoppingCart } from "lucide-vue-next";
+import { CheckCircle2, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-vue-next";
 
 const store = useShoppingListStore();
 
@@ -18,6 +26,7 @@ const showSuccess = ref(false);
 
 const selectedItem = ref<ShoppingItem | null>(null);
 const successMessage = ref("");
+const itemToRemove = ref<ShoppingItem | null>(null);
 
 function openAddDialog() {
   selectedItem.value = null;
@@ -52,6 +61,13 @@ onUnmounted(() => {
 function quantityLabel(item: ShoppingItem) {
   return [item.quantity ?? "", item.unit].join(" ").trim();
 }
+
+function confirmRemove() {
+  if (!itemToRemove.value) return;
+
+  store.removeItem(itemToRemove.value.id);
+  itemToRemove.value = null;
+}
 </script>
 
 <template>
@@ -79,7 +95,7 @@ function quantityLabel(item: ShoppingItem) {
     </Alert>
 
     <ul v-if="store.items.length" class="space-y-3" data-testid="shopping-list-items">
-            <li v-for="item in store.items" :key="item.id"
+      <li v-for="item in store.items" :key="item.id"
         class="flex items-center justify-between gap-3 rounded-lg border p-4" data-testid="shopping-list-item"
         :data-purchased="String(item.checked)">
         <div class="flex min-w-0 items-center gap-3">
@@ -105,6 +121,11 @@ function quantityLabel(item: ShoppingItem) {
             data-testid="shopping-list-item-edit" @click="openEditDialog(item)">
             <Pencil class="size-4" aria-hidden="true" />
           </Button>
+
+          <Button type="button" variant="ghost" size="icon" :aria-label="`Remove ${item.name}`"
+            data-testid="shopping-list-item-remove" @click="itemToRemove = item">
+            <Trash2 class="size-4" aria-hidden="true" />
+          </Button>
         </div>
       </li>
     </ul>
@@ -129,5 +150,30 @@ function quantityLabel(item: ShoppingItem) {
     </Card>
 
     <ShoppingItemFormDialog v-model:open="isDialogOpen" :item="selectedItem" @success="handleSuccess" />
+
+    <Dialog :open="!!itemToRemove" @update:open="(open) => { if (!open) itemToRemove = null }">
+      <DialogContent class="w-[calc(100%-2rem)] max-w-md" data-testid="shopping-list-remove-dialog">
+        <DialogHeader>
+          <DialogTitle>Remove item</DialogTitle>
+
+          <DialogDescription>
+            Are you sure you want to remove
+            <strong>{{ itemToRemove?.name }}</strong> from your shopping list?
+          </DialogDescription>
+        </DialogHeader>
+
+        <DialogFooter class="flex-row justify-end gap-2">
+          <Button type="button" variant="outline" data-testid="shopping-list-remove-cancel"
+            @click="itemToRemove = null">
+            Cancel
+          </Button>
+
+          <Button type="button" variant="destructive" data-testid="shopping-list-remove-confirm"
+            @click="confirmRemove">
+            Remove
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </main>
 </template>
