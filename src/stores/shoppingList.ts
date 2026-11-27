@@ -125,7 +125,6 @@ export const useShoppingListStore = defineStore("shoppingList", {
       const pantry = usePantryStore();
       const errors: TransferErrors = {};
       const products: Omit<Product, "id">[] = [];
-      const itemErrors: TransferItemErrors = {};
 
       if (drafts.length === 0) {
         return { ok: false, errors, message: "Select at least one purchased item." };
@@ -137,6 +136,7 @@ export const useShoppingListStore = defineStore("shoppingList", {
 
       for (const draft of drafts) {
         const item = this.items.find((candidate) => candidate.id === draft.itemId);
+        const itemErrors: TransferItemErrors = {};
 
         if (!item?.checked) {
           errors[draft.itemId] = { item: "This item is no longer marked as purchased." };
