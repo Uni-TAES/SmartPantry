@@ -466,6 +466,18 @@ describe("Shopping list store", () => {
       expect(store.checkedItems).toHaveLength(2);
     });
 
+    it("reports errors only on the items that have them", () => {
+      const { store, milk, bread } = setup();
+
+      const result = store.transferChecked([
+        draft(milk.id, { quantity: "0" }),
+        draft(bread.id, { quantity: "1", unit: "loaf" }),
+      ]);
+
+      expect(result.ok).toBe(false);
+      expect(Object.keys("errors" in result ? result.errors : {})).toEqual([milk.id]);
+    });
+
     it("requires a quantity and a unit even when the shopping item has none", () => {
       const { store, bread } = setup();
 
