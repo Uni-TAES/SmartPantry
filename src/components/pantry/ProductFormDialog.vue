@@ -121,7 +121,8 @@ function handleSubmit() {
         <div class="space-y-2">
           <Label for="product-name">Product name</Label>
 
-          <Input id="product-name" v-model="form.name" placeholder="e.g. Milk" :aria-invalid="!!errors.name" required />
+          <Input id="product-name" v-model="form.name" placeholder="e.g. Milk" :aria-invalid="!!errors.name" required
+            data-testid="product-name" />
 
           <p v-if="errors.name" class="text-xs text-destructive">
             {{ errors.name }}
