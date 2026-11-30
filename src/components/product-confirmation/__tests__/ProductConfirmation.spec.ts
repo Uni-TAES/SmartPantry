@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
 import ProductConfirmation from '../ProductConfirmation.vue' // adjust path
 import type { OpenFoodFactsProduct } from '@/services/open-food-facts.service'
 
@@ -33,7 +32,7 @@ function mountDialog(
     props: {
       product: { ...baseProduct, ...product } as OpenFoodFactsProduct,
       open,
-      'onUpdate:open': (v: boolean) => { },
+      'onUpdate:open': () => { },
     },
     global: {
       stubs: {

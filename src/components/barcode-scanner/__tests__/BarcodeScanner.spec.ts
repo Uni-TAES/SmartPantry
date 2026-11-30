@@ -24,7 +24,7 @@ function mountScanner(open = true) {
   return mount(BarcodeScannerDialog, {
     props: {
       open,
-      'onUpdate:open': (v: boolean) => { },
+      'onUpdate:open': () => { },
     },
     global: {
       stubs: {
@@ -72,7 +72,7 @@ describe('BarcodeScannerDialog', () => {
 
   it('calls start() when the dialog opens', async () => {
     mockStart.mockResolvedValue(undefined)
-    const wrapper = mountScanner(true)
+    mountScanner(true)
 
     await flushPromises()
     await nextTick()
