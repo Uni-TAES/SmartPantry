@@ -4,8 +4,8 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 import BarcodeScannerDialog from '../BarcodeScanner.vue' // adjust path
 
-const mockStart = vi.fn()
-const mockStop = vi.fn()
+const mockStart = vi.fn<() => Promise<void>>();
+const mockStop = vi.fn<() => void>();
 const isScanning = ref(false)
 const isStarting = ref(false)
 const error = ref<string | null>(null)

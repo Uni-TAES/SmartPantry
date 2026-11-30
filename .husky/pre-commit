@@ -1,0 +1,45 @@
+
+#!/usr/bin/env sh
+
+# Skip checks when no relevant files have changed
+if git diff --cached --quiet -- \
+  src/ \
+  package.json \
+  vite.config.ts \
+  tsconfig.json \
+  .oxlintrc.json; then
+  echo "No relevant changes detected. Skipping pre-commit checks."
+  exit 0
+fi
+
+# Detect available package manager
+if command -v yarn >/dev/null 2>&1; then
+  PACKAGE_MANAGER="yarn"
+elif command -v npm >/dev/null 2>&1; then
+  PACKAGE_MANAGER="npm"
+else
+  echo "Error: No supported package manager found."
+  exit 1
+fi
+
+# Run linter
+if [ "$PACKAGE_MANAGER" = "yarn" ]; then
+  yarn lint
+else
+  npm run lint
+fi
+
+# Block commit if linting fails
+if [ $? -ne 0 ]; then
+  echo ""
+  printf "\033[1;31m"
+  echo "=========================================="
+  echo "             COMMIT BLOCKED!"
+  echo "=========================================="
+  echo "  Linting failed."
+  echo "  Fix the issues before committing."
+  echo "=========================================="
+  printf "\033[0m"
+
+  exit 1
+fi

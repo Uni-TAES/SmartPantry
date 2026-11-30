@@ -4,15 +4,15 @@ import { getProductByBarcode, type OpenFoodFactsProduct } from '@/services/open-
 import { useBarcodeProduct, type BarcodeProductDetails } from '../useBarcodeProduct'
 
 const { mockAddProduct } = vi.hoisted(() => ({
-  mockAddProduct: vi.fn(),
+  mockAddProduct: vi.fn<() => void>(),
 }))
 
 vi.mock('@/services/open-food-facts.service', () => ({
-  getProductByBarcode: vi.fn(),
+  getProductByBarcode: vi.fn<() => void>(),
 }))
 
 vi.mock('@/stores/pantry', () => ({
-  usePantryStore: vi.fn(() => ({
+  usePantryStore: vi.fn<() => { addProduct: typeof mockAddProduct }>(() => ({
     addProduct: mockAddProduct,
   })),
 }))

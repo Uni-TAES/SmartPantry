@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useBarcodePhoto } from '../useBarcodePhoto'
 
 const { decodeFromImageElement } = vi.hoisted(() => ({
-  decodeFromImageElement: vi.fn(),
+  decodeFromImageElement: vi.fn<() => void>(),
 }))
 
 vi.mock('@zxing/browser', () => ({
@@ -29,8 +29,8 @@ describe('useBarcodePhoto', () => {
       src: '',
     }
 
-    createObjectURL = vi.fn().mockReturnValue('blob:test-image')
-    revokeObjectURL = vi.fn()
+    createObjectURL = vi.fn<() => void>().mockReturnValue('blob:test-image')
+    revokeObjectURL = vi.fn<() => void>()
 
     vi.stubGlobal('Image', class {
       onload: (() => void) | null = null

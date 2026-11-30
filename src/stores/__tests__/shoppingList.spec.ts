@@ -199,7 +199,7 @@ describe("Shopping list store", () => {
       });
       const before = { ...store.items[0] };
 
-      expect(() => store.updateItem(item.id, input)).toThrow();
+      expect(() => store.updateItem(item.id, input)).toThrow(Error);
 
       expect(store.items).toEqual([before]);
     });

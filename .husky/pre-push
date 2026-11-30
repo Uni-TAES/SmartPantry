@@ -1,0 +1,52 @@
+
+#!/usr/bin/env sh
+
+# Detect package manager
+if [ -f yarn.lock ] && [ -f package-lock.json ]; then
+  echo "Error: Both yarn.lock and package-lock.json exist."
+  exit 1
+elif [ -f yarn.lock ]; then
+  PACKAGE_MANAGER="yarn"
+elif [ -f package-lock.json ]; then
+  PACKAGE_MANAGER="npm"
+else
+  echo "Error: No supported package manager lockfile found."
+  exit 1
+fi
+
+# Run scripts using the detected package manager
+run_script() {
+  if [ "$PACKAGE_MANAGER" = "yarn" ]; then
+    yarn "$@"
+  else
+    npm run "$@"
+  fi
+}
+
+# Execute checks
+failed=0
+
+echo "Running TypeScript typecheck..."
+run_script type-check || failed=1
+
+echo ""
+echo "Running tests..."
+run_script test:run || failed=1
+
+# Block push if any check failed
+if [ "$failed" -ne 0 ]; then
+  echo ""
+  printf "\033[1;31m"
+  echo "=========================================="
+  echo "              PUSH BLOCKED!"
+  echo "=========================================="
+  echo "  Typecheck or tests failed."
+  echo "  Fix the issues before pushing."
+  echo "=========================================="
+  printf "\033[0m"
+
+  exit 1
+fi
+
+echo ""
+echo "All pre-push checks passed."
