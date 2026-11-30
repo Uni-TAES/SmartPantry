@@ -17,10 +17,7 @@ import {
 
 import { Button } from '@/components/ui/button'
 
-import {
-  Alert,
-  AlertDescription,
-} from '@/components/ui/alert'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 
 const props = defineProps<{
   open: boolean
@@ -72,21 +69,18 @@ function handleVisibilityChange() {
   }
 }
 
-// Start when the dialog opens.
 watch(
   () => props.open,
   (isOpen) => {
-    if (!isOpen) {
+    if (isOpen) {
+      void startCamera()
+    } else {
       stop()
-      return
     }
-
-    void startCamera()
   },
   { flush: 'post' },
 )
 
-// Also handle the video element becoming available.
 watch(
   video,
   (element) => {
@@ -98,68 +92,68 @@ watch(
 )
 
 onMounted(() => {
-  document.addEventListener(
-    'visibilitychange',
-    handleVisibilityChange,
-  )
+  document.addEventListener('visibilitychange', handleVisibilityChange)
 })
 
 onBeforeUnmount(() => {
-  document.removeEventListener(
-    'visibilitychange',
-    handleVisibilityChange,
-  )
-
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   stop()
 })
 </script>
 
 <template>
   <Dialog :open="open" @update:open="emit('update:open', $event)">
-    <DialogContent data-testid="barcode-scanner-dialog" class="w-[calc(100%-2rem)] max-w-md gap-4 rounded-2xl">
+    <DialogContent class="w-[calc(100%-2rem)] max-w-md gap-4 rounded-2xl" data-testid="barcode-scanner-dialog">
       <DialogHeader>
         <DialogTitle data-testid="barcode-scanner-title">
           Scan barcode
         </DialogTitle>
 
         <DialogDescription>
-          Position the barcode inside the scanning frame.
+          Scan a product barcode using your camera or enter it manually.
         </DialogDescription>
       </DialogHeader>
 
-      <div class="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-black"
-        data-testid="barcode-scanner-viewport">
-        <video ref="video" data-testid="barcode-scanner-video" autoplay muted playsinline
-          class="h-full w-full object-cover" />
+      <!-- Camera preview -->
+      <div class="relative h-40 w-full overflow-hidden rounded-xl bg-black" data-testid="barcode-scanner-viewport">
+        <video ref="video" autoplay muted playsinline class="h-full w-full object-cover"
+          data-testid="barcode-scanner-video" />
 
-        <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div data-testid="barcode-scanner-target"
-            class="h-[35%] w-[80%] rounded-lg border-2 border-white shadow-[0_0_0_999px_rgba(0,0,0,0.45)]" />
+        <div v-if="!error" class="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div class="h-20 w-[75%] rounded-lg border-2 border-white shadow-[0_0_0_999px_rgba(0,0,0,0.4)]"
+            data-testid="barcode-scanner-target" />
         </div>
 
-        <div v-if="isStarting" data-testid="barcode-scanner-loading"
-          class="absolute inset-x-0 bottom-4 text-center text-sm text-white">
+        <div v-if="isStarting" class="absolute inset-0 flex items-center justify-center bg-black/50 text-sm text-white"
+          data-testid="barcode-scanner-loading">
           Requesting camera access...
         </div>
 
-        <div v-else-if="isScanning" data-testid="barcode-scanner-status"
-          class="absolute inset-x-0 bottom-4 text-center text-sm text-white">
+        <div v-else-if="isScanning" class="absolute inset-x-0 bottom-2 text-center text-xs text-white"
+          data-testid="barcode-scanner-status">
           Looking for a barcode...
         </div>
       </div>
 
-      <Alert v-if="error" variant="destructive" data-testid="barcode-scanner-error">
-        <AlertDescription>
-          {{ error }}
-        </AlertDescription>
-      </Alert>
+      <!-- Camera error -->
+      <div v-if="error" class="space-y-2">
+        <Alert variant="destructive" data-testid="barcode-scanner-error">
+          <AlertDescription>
+            {{ error }}
+          </AlertDescription>
+        </Alert>
+      </div>
 
-      <DialogFooter class="flex-col gap-2 sm:flex-col">
-        <Button v-if="error || (!isScanning && !isStarting)" class="w-full" data-testid="barcode-scanner-retry"
-          @click="startCamera">
-          Try again
-        </Button>
+      <!-- Retry -->
+      <Button v-if="!isScanning && !isStarting" class="w-full" variant="outline" data-testid="barcode-scanner-retry"
+        @click="startCamera">
+        Try again
+      </Button>
 
+      <!-- Manual barcode input supplied by the parent -->
+      <slot name="manual-entry" />
+
+      <DialogFooter>
         <Button variant="outline" class="w-full" data-testid="barcode-scanner-cancel" @click="closeScanner">
           Cancel
         </Button>
