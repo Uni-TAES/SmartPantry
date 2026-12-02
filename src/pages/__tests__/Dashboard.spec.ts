@@ -26,6 +26,7 @@ describe("Dashboard pantry inventory (TS-87)", () => {
             routes: [
                 { path: "/dashboard", component: Dashboard },
                 { path: "/pantry", component: { template: "<div>Pantry</div>" } },
+                { path: "/sous-chef", name: "sous-chef", component: { template: "<div>Sous-Chef</div>" }, },
             ],
         });
 
