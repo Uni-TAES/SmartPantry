@@ -93,3 +93,17 @@ it("returns a public error when the generator fails", async () => {
     });
     expect(generateRecipe).toHaveBeenCalledExactlyOnceWith(validRequest);
 });
+
+it("returns a gateway timeout when recipe generation times out", async () => {
+    generateRecipe.mockRejectedValueOnce(
+        new DOMException("The operation timed out.", "TimeoutError"),
+    );
+
+    const response = await postRecipe(validRequest);
+
+    expect(response.status).toBe(504);
+    expect(await response.json()).toEqual({
+        error: "Recipe generation timed out.",
+    });
+    expect(generateRecipe).toHaveBeenCalledExactlyOnceWith(validRequest);
+});
