@@ -45,9 +45,15 @@ describe("Router navigation", () => {
 
       expect(router.currentRoute.value.path).toBe("/onboarding");
     });
-    
+
     it("should redirect shopping list access to onboarding", async () => {
       await router.push("/shopping-list");
+
+      expect(router.currentRoute.value.path).toBe("/onboarding");
+    });
+
+    it("redirects Sous-Chef access to onboarding when there are no profiles", async () => {
+      await router.push("/sous-chef");
 
       expect(router.currentRoute.value.path).toBe("/onboarding");
     });
@@ -106,6 +112,22 @@ describe("Router navigation", () => {
       await router.push("/shopping-list");
 
       expect(router.currentRoute.value.path).toBe("/shopping-list");
+    });
+
+    it("redirects Sous-Chef access to profile selection without an active profile", async () => {
+      useProfileStore().activeProfileId = null;
+
+      await router.push("/sous-chef");
+
+      expect(router.currentRoute.value.path).toBe("/profiles");
+    });
+
+    it("allows Sous-Chef access with an active profile", async () => {
+      useProfileStore().activeProfileId = "profile-123";
+
+      await router.push("/sous-chef");
+
+      expect(router.currentRoute.value.name).toBe("sous-chef");
     });
   });
 });
