@@ -9,6 +9,7 @@ import CreateProfile from "../pages/CreateProfile.vue";
 import Profiles from "../pages/Profiles.vue";
 import { House, Package, User, ShoppingCart } from "lucide-vue-next";
 import ShoppingList from "@/pages/ShoppingList.vue";
+import SousChef from "@/pages/SousChef.vue";
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
@@ -102,6 +103,16 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           },
         },
       },
+
+      {
+        path: "/sous-chef",
+        name: "sous-chef",
+        component: SousChef,
+        meta: {
+          requiresProfile: true,
+          navigationParent: "/dashboard",
+        },
+      },
     ],
   });
 
@@ -131,6 +142,13 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         to.meta.requiresProfile)
     ) {
       return "/onboarding";
+    }
+
+    if (
+      to.name === "sous-chef" &&
+      !profileStore.profiles.some((profile) => profile.id === profileStore.activeProfileId)
+    ) {
+      return { name: "profiles" };
     }
   });
 

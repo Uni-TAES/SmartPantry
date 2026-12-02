@@ -33,9 +33,17 @@ function openProductForm() {
         </p>
       </div>
 
-      <Button data-testid="dashboard-add-product" @click="openProductForm">
-        Add Product
-      </Button>
+      <div class="flex flex-wrap gap-2">
+        <Button variant="outline" as-child>
+          <RouterLink :to="{ name: 'sous-chef' }" data-testid="dashboard-open-sous-chef">
+            AI Sous-Chef
+          </RouterLink>
+        </Button>
+
+        <Button data-testid="dashboard-add-product" @click="openProductForm">
+          Add Product
+        </Button>
+      </div>
     </div>
 
     <Alert v-if="showSuccess" class="mt-6" data-testid="dashboard-product-success">
