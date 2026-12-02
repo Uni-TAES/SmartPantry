@@ -18,7 +18,7 @@ it("generates and displays a recipe from the selected ingredients and active pro
     const profileStore = useProfileStore();
     profileStore.createProfile({
         name: "Test household",
-        servingCount: 2,
+        servingCount: 4,
         dietaryLifestyle: "Vegan",
         allergies: ["Peanuts"],
         noAllergies: false,
@@ -54,6 +54,16 @@ it("generates and displays a recipe from the selected ingredients and active pro
 
         const rice = pantryStore.products.find((product) => product.name === "Rice")!;
         await wrapper.get(`[data-testid="sous-chef-ingredient-${rice.id}"]`).setValue(true);
+        const servingsInput = wrapper.get<HTMLInputElement>('[data-testid="sous-chef-servings"]');
+
+        expect(servingsInput.element.value).toBe("4");
+
+        await servingsInput.setValue("0");
+        expect(button.element.disabled).toBe(true);
+
+        await servingsInput.setValue("2");
+        expect(button.element.disabled).toBe(false);
+
         await button.trigger("click");
         await flushPromises();
 
@@ -64,6 +74,8 @@ it("generates and displays a recipe from the selected ingredients and active pro
             allergies: ["Peanuts"],
             excludedIngredients: ["Onion"],
         });
+
+        expect(profileStore.profiles[0]?.servingCount).toBe(4);
 
         const result = wrapper.get('[data-testid="sous-chef-result"]');
         expect(result.text()).toContain("Lemon rice");

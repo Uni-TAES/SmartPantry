@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { Button } from "@/components/ui/button";
 import { usePantryStore } from "@/stores/pantry";
 import { useProfileStore } from "@/stores/profile";
@@ -37,20 +37,42 @@ const activeProfile = computed(() =>
     profileStore.profiles.find((profile) => profile.id === profileStore.activeProfileId),
 );
 
+const servings = ref<number | null>(null);
+
+watch(
+    () => activeProfile.value?.id,
+    () => {
+        servings.value = activeProfile.value?.servingCount ?? null;
+    },
+    { immediate: true },
+);
+
+const hasValidServings = computed(() => {
+    const value = servings.value;
+    return typeof value === "number" && Number.isInteger(value) && value > 0;
+});
+
 const selectedProducts = computed(() =>
     pantryStore.products.filter((product) => selectedProductIds.value.includes(product.id)),
 );
 
 async function generate() {
     const profile = activeProfile.value;
-    if (isGenerating.value || !profile || selectedProducts.value.length === 0) return;
+    if (
+        isGenerating.value ||
+        !profile ||
+        selectedProducts.value.length === 0 ||
+        !hasValidServings.value
+    ) {
+        return;
+    }
 
     generationError.value = "";
     recipe.value = null;
 
     const result = recipeGenerationRequestSchema.safeParse({
         ingredients: selectedProducts.value.map((product) => product.name),
-        servings: profile.servingCount,
+        servings: servings.value,
         dietaryLifestyle: profile.dietaryLifestyle,
         allergies: profile.allergies,
         excludedIngredients: profile.excludedIngredients,
@@ -119,8 +141,19 @@ async function generate() {
             </template>
         </fieldset>
 
+        <div v-if="activeProfile" class="mt-6">
+            <label for="sous-chef-servings" class="block text-sm font-medium">
+                Servings
+            </label>
+
+            <input id="sous-chef-servings" v-model.number="servings" type="number" min="1" step="1"
+                class="mt-2 w-24 rounded-md border bg-background px-3 py-2" data-testid="sous-chef-servings"
+                :disabled="isGenerating" />
+        </div>
+
         <Button class="mt-6" data-testid="sous-chef-generate"
-            :disabled="isGenerating || !activeProfile || selectedProducts.length === 0" @click="generate">
+            :disabled="isGenerating || !activeProfile || selectedProducts.length === 0 || !hasValidServings"
+            @click="generate">
             {{ isGenerating ? "Generating…" : "Generate recipe" }}
         </Button>
 
