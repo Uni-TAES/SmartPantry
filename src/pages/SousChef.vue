@@ -3,7 +3,13 @@ import { computed, ref } from "vue";
 import { Button } from "@/components/ui/button";
 import { usePantryStore } from "@/stores/pantry";
 import { useProfileStore } from "@/stores/profile";
-import { recipeGenerationRequestSchema } from "@/schemas/recipe-generation";
+
+import {
+    generatedRecipeSchema,
+    recipeGenerationRequestSchema,
+    type GeneratedRecipe,
+} from "@/schemas/recipe-generation";
+
 import { Badge } from "@/components/ui/badge";
 import { expirationNow } from "@/composables/useExpirationClock";
 import { getExpirationStatus } from "@/lib/expiration";
@@ -20,7 +26,7 @@ interface PreviewRecipe {
 const pantryStore = usePantryStore();
 const profileStore = useProfileStore();
 const selectedProductIds = ref<string[]>([]);
-const recipe = ref<PreviewRecipe | null>(null);
+const recipe = ref<GeneratedRecipe | null>(null);
 
 const generationError = ref("");
 
@@ -64,7 +70,7 @@ function generatePreview() {
 
     const request = result.data;
 
-    recipe.value = {
+    const preview = generatedRecipeSchema.safeParse({
         title: "Test recipe",
         servings: request.servings,
         preparationTime: 10,
@@ -78,7 +84,14 @@ function generatePreview() {
             "Prepare the selected ingredients.",
             "Serve on individual plates.",
         ],
-    };
+    });
+
+    if (!preview.success) {
+        generationError.value = "The generated recipe is incomplete. Please try again.";
+        return;
+    }
+
+    recipe.value = preview.data;
 }
 </script>
 
