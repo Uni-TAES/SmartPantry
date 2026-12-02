@@ -4,6 +4,9 @@ import { Button } from "@/components/ui/button";
 import { usePantryStore } from "@/stores/pantry";
 import { useProfileStore } from "@/stores/profile";
 import { recipeGenerationRequestSchema } from "@/schemas/recipe-generation";
+import { Badge } from "@/components/ui/badge";
+import { expirationNow } from "@/composables/useExpirationClock";
+import { getExpirationStatus } from "@/lib/expiration";
 
 interface PreviewRecipe {
     title: string;
@@ -20,6 +23,15 @@ const selectedProductIds = ref<string[]>([]);
 const recipe = ref<PreviewRecipe | null>(null);
 
 const generationError = ref("");
+
+const pantryEntries = computed(() => {
+    const now = expirationNow.value ?? new Date();
+
+    return pantryStore.products.map((product) => ({
+        product,
+        status: getExpirationStatus(product.expirationDate, now),
+    }));
+});
 
 const activeProfile = computed(() =>
     profileStore.profiles.find((profile) => profile.id === profileStore.activeProfileId),
@@ -95,12 +107,20 @@ function generatePreview() {
                 </p>
 
                 <ul class="mt-4 grid gap-2 sm:grid-cols-2">
-                    <li v-for="product in pantryStore.products" :key="product.id">
+                    <li v-for="{ product, status } in pantryEntries" :key="product.id">
                         <label
                             class="flex h-full cursor-pointer items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:bg-accent/50 has-[:checked]:border-primary has-[:checked]:bg-accent">
                             <input v-model="selectedProductIds" type="checkbox" class="size-4 shrink-0 accent-primary"
                                 :value="product.id" :data-testid="`sous-chef-ingredient-${product.id}`" />
                             <span class="min-w-0 break-words">{{ product.name }}</span>
+                            <Badge v-if="status === 'expired'" variant="destructive" class="ml-auto shrink-0">
+                                Expired
+                            </Badge>
+
+                            <Badge v-else-if="status === 'expiring-soon'" variant="outline"
+                                class="ml-auto shrink-0 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+                                Expiring soon
+                            </Badge>
                         </label>
                     </li>
                 </ul>
