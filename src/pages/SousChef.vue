@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { Button } from "@/components/ui/button";
 import { usePantryStore } from "@/stores/pantry";
 import { useProfileStore } from "@/stores/profile";
+import { recipeGenerationRequestSchema } from "@/schemas/recipe-generation";
 
 interface PreviewRecipe {
     title: string;
@@ -18,6 +19,8 @@ const profileStore = useProfileStore();
 const selectedProductIds = ref<string[]>([]);
 const recipe = ref<PreviewRecipe | null>(null);
 
+const generationError = ref("");
+
 const activeProfile = computed(() =>
     profileStore.profiles.find((profile) => profile.id === profileStore.activeProfileId),
 );
@@ -30,13 +33,32 @@ function generatePreview() {
     const profile = activeProfile.value;
     if (!profile || selectedProducts.value.length === 0) return;
 
+    generationError.value = "";
+    recipe.value = null;
+
+    const result = recipeGenerationRequestSchema.safeParse({
+        ingredients: selectedProducts.value.map((product) => product.name),
+        servings: profile.servingCount,
+        dietaryLifestyle: profile.dietaryLifestyle,
+        allergies: profile.allergies,
+        excludedIngredients: profile.excludedIngredients,
+    });
+
+    if (!result.success) {
+        generationError.value =
+            "Check your selected ingredients and household profile, then try again.";
+        return;
+    }
+
+    const request = result.data;
+
     recipe.value = {
         title: "Test recipe",
-        servings: profile.servingCount,
+        servings: request.servings,
         preparationTime: 10,
         cookingTime: 15,
-        ingredients: selectedProducts.value.map((product) => ({
-            name: product.name,
+        ingredients: request.ingredients.map((name) => ({
+            name,
             quantity: 1,
             unit: "portion",
         })),
@@ -76,6 +98,10 @@ function generatePreview() {
             :disabled="!activeProfile || selectedProducts.length === 0" @click="generatePreview">
             Generate test recipe
         </Button>
+
+        <p v-if="generationError" class="mt-3 text-destructive" role="alert">
+            {{ generationError }}
+        </p>
 
         <section v-if="recipe" class="mt-8 space-y-4 rounded-md border p-4" aria-labelledby="sous-chef-result-heading"
             data-testid="sous-chef-result">
