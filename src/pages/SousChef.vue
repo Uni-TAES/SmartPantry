@@ -5,23 +5,15 @@ import { usePantryStore } from "@/stores/pantry";
 import { useProfileStore } from "@/stores/profile";
 
 import {
-    generatedRecipeSchema,
     recipeGenerationRequestSchema,
     type GeneratedRecipe,
 } from "@/schemas/recipe-generation";
 
+import { generateRecipe } from "@/services/recipe-generation.service";
+
 import { Badge } from "@/components/ui/badge";
 import { expirationNow } from "@/composables/useExpirationClock";
 import { getExpirationStatus } from "@/lib/expiration";
-
-interface PreviewRecipe {
-    title: string;
-    servings: number;
-    preparationTime: number;
-    cookingTime: number;
-    ingredients: { name: string; quantity: number; unit: string }[];
-    instructions: string[];
-}
 
 const pantryStore = usePantryStore();
 const profileStore = useProfileStore();
@@ -29,6 +21,8 @@ const selectedProductIds = ref<string[]>([]);
 const recipe = ref<GeneratedRecipe | null>(null);
 
 const generationError = ref("");
+
+const isGenerating = ref(false);
 
 const pantryEntries = computed(() => {
     const now = expirationNow.value ?? new Date();
@@ -47,9 +41,9 @@ const selectedProducts = computed(() =>
     pantryStore.products.filter((product) => selectedProductIds.value.includes(product.id)),
 );
 
-function generatePreview() {
+async function generatePreview() {
     const profile = activeProfile.value;
-    if (!profile || selectedProducts.value.length === 0) return;
+    if (isGenerating.value || !profile || selectedProducts.value.length === 0) return;
 
     generationError.value = "";
     recipe.value = null;
@@ -68,30 +62,15 @@ function generatePreview() {
         return;
     }
 
-    const request = result.data;
+    isGenerating.value = true;
 
-    const preview = generatedRecipeSchema.safeParse({
-        title: "Test recipe",
-        servings: request.servings,
-        preparationTime: 10,
-        cookingTime: 15,
-        ingredients: request.ingredients.map((name) => ({
-            name,
-            quantity: 1,
-            unit: "portion",
-        })),
-        instructions: [
-            "Prepare the selected ingredients.",
-            "Serve on individual plates.",
-        ],
-    });
-
-    if (!preview.success) {
-        generationError.value = "The generated recipe is incomplete. Please try again.";
-        return;
+    try {
+        recipe.value = await generateRecipe(result.data);
+    } catch {
+        generationError.value = "Could not generate the test recipe. Please try again.";
+    } finally {
+        isGenerating.value = false;
     }
-
-    recipe.value = preview.data;
 }
 </script>
 
@@ -141,8 +120,8 @@ function generatePreview() {
         </fieldset>
 
         <Button class="mt-6" data-testid="sous-chef-generate"
-            :disabled="!activeProfile || selectedProducts.length === 0" @click="generatePreview">
-            Generate test recipe
+            :disabled="isGenerating || !activeProfile || selectedProducts.length === 0" @click="generatePreview">
+            {{ isGenerating ? "Generating…" : "Generate test recipe" }}
         </Button>
 
         <p v-if="generationError" class="mt-3 text-destructive" role="alert">
