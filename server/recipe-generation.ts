@@ -1,8 +1,9 @@
 import { createServer, type ServerResponse } from "node:http";
 import {
-    generatedRecipeSchema,
     recipeGenerationRequestSchema,
 } from "../src/schemas/recipe-generation.ts";
+
+import { generateGeminiRecipe } from "./gemini-recipe.ts";
 
 function sendJson(response: ServerResponse, status: number, body: unknown) {
     response.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
@@ -46,28 +47,16 @@ const server = createServer(async (request, response) => {
         return;
     }
 
-    const recipe = generatedRecipeSchema.safeParse({
-        title: "Test recipe",
-        servings: input.data.servings,
-        preparationTime: 10,
-        cookingTime: 15,
-        ingredients: input.data.ingredients.map((name) => ({
-            name,
-            quantity: 1,
-            unit: "portion",
-        })),
-        instructions: [
-            "Prepare the selected ingredients.",
-            "Serve on individual plates.",
-        ],
-    });
-
-    if (!recipe.success) {
-        sendJson(response, 500, { error: "The generated recipe is incomplete." });
-        return;
+    try {
+        const recipe = await generateGeminiRecipe(input.data);
+        sendJson(response, 200, recipe);
+    } catch (error) {
+        console.error(
+            "Recipe generation failed:",
+            error instanceof Error ? error.name : "Unknown error",
+        );
+        sendJson(response, 502, { error: "Could not generate a recipe." });
     }
-
-    sendJson(response, 200, recipe.data);
 });
 
 server.listen(3001, "127.0.0.1", () => {

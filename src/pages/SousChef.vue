@@ -41,7 +41,7 @@ const selectedProducts = computed(() =>
     pantryStore.products.filter((product) => selectedProductIds.value.includes(product.id)),
 );
 
-async function generatePreview() {
+async function generate() {
     const profile = activeProfile.value;
     if (isGenerating.value || !profile || selectedProducts.value.length === 0) return;
 
@@ -120,8 +120,8 @@ async function generatePreview() {
         </fieldset>
 
         <Button class="mt-6" data-testid="sous-chef-generate"
-            :disabled="isGenerating || !activeProfile || selectedProducts.length === 0" @click="generatePreview">
-            {{ isGenerating ? "Generating…" : "Generate test recipe" }}
+            :disabled="isGenerating || !activeProfile || selectedProducts.length === 0" @click="generate">
+            {{ isGenerating ? "Generating…" : "Generate recipe" }}
         </Button>
 
         <p v-if="generationError" class="mt-3 text-destructive" role="alert">
