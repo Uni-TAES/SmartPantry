@@ -72,26 +72,39 @@ function generatePreview() {
 
 <template>
     <main class="container mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
-        <h1 class="text-3xl font-bold tracking-tight" data-testid="sous-chef-heading">
-            AI Sous-Chef
-        </h1>
+        <header class="space-y-2">
+            <h1 class="text-3xl font-bold tracking-tight" data-testid="sous-chef-heading">
+                AI Sous-Chef
+            </h1>
+            <p class="text-muted-foreground">
+                Pick ingredients from your pantry to turn them into a recipe.
+            </p>
+        </header>
 
-        <fieldset class="mt-6">
+        <fieldset class="mt-8 min-w-0">
             <legend class="text-lg font-semibold">Choose ingredients</legend>
 
-            <p v-if="pantryStore.products.length === 0" class="mt-2 text-muted-foreground">
+            <p v-if="pantryStore.products.length === 0"
+                class="mt-3 rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
                 Your pantry is empty. Add products to choose ingredients for a recipe.
             </p>
 
-            <ul v-else class="mt-3 space-y-2">
-                <li v-for="product in pantryStore.products" :key="product.id">
-                    <label class="flex items-center gap-3 rounded-md border p-3">
-                        <input v-model="selectedProductIds" type="checkbox" :value="product.id"
-                            :data-testid="`sous-chef-ingredient-${product.id}`" />
-                        <span>{{ product.name }}</span>
-                    </label>
-                </li>
-            </ul>
+            <template v-else>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    {{ selectedProducts.length }} selected
+                </p>
+
+                <ul class="mt-4 grid gap-2 sm:grid-cols-2">
+                    <li v-for="product in pantryStore.products" :key="product.id">
+                        <label
+                            class="flex h-full cursor-pointer items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:bg-accent/50 has-[:checked]:border-primary has-[:checked]:bg-accent">
+                            <input v-model="selectedProductIds" type="checkbox" class="size-4 shrink-0 accent-primary"
+                                :value="product.id" :data-testid="`sous-chef-ingredient-${product.id}`" />
+                            <span class="min-w-0 break-words">{{ product.name }}</span>
+                        </label>
+                    </li>
+                </ul>
+            </template>
         </fieldset>
 
         <Button class="mt-6" data-testid="sous-chef-generate"
