@@ -1,9 +1,51 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { Button } from "@/components/ui/button";
 import { usePantryStore } from "@/stores/pantry";
+import { useProfileStore } from "@/stores/profile";
+
+interface PreviewRecipe {
+    title: string;
+    servings: number;
+    preparationTime: number;
+    cookingTime: number;
+    ingredients: { name: string; quantity: number; unit: string }[];
+    instructions: string[];
+}
 
 const pantryStore = usePantryStore();
+const profileStore = useProfileStore();
 const selectedProductIds = ref<string[]>([]);
+const recipe = ref<PreviewRecipe | null>(null);
+
+const activeProfile = computed(() =>
+    profileStore.profiles.find((profile) => profile.id === profileStore.activeProfileId),
+);
+
+const selectedProducts = computed(() =>
+    pantryStore.products.filter((product) => selectedProductIds.value.includes(product.id)),
+);
+
+function generatePreview() {
+    const profile = activeProfile.value;
+    if (!profile || selectedProducts.value.length === 0) return;
+
+    recipe.value = {
+        title: "Test recipe",
+        servings: profile.servingCount,
+        preparationTime: 10,
+        cookingTime: 15,
+        ingredients: selectedProducts.value.map((product) => ({
+            name: product.name,
+            quantity: 1,
+            unit: "portion",
+        })),
+        instructions: [
+            "Prepare the selected ingredients.",
+            "Serve on individual plates.",
+        ],
+    };
+}
 </script>
 
 <template>
@@ -29,5 +71,36 @@ const selectedProductIds = ref<string[]>([]);
                 </li>
             </ul>
         </fieldset>
+
+        <Button class="mt-6" data-testid="sous-chef-generate"
+            :disabled="!activeProfile || selectedProducts.length === 0" @click="generatePreview">
+            Generate test recipe
+        </Button>
+
+        <section v-if="recipe" class="mt-8 space-y-4 rounded-md border p-4" aria-labelledby="sous-chef-result-heading"
+            data-testid="sous-chef-result">
+            <h2 id="sous-chef-result-heading" class="text-xl font-semibold">
+                {{ recipe.title }}
+            </h2>
+
+            <p>
+                {{ recipe.servings }} servings · {{ recipe.preparationTime }} min prep ·
+                {{ recipe.cookingTime }} min cooking
+            </p>
+
+            <h3 class="font-semibold">Ingredients</h3>
+            <ul class="list-disc space-y-1 pl-5">
+                <li v-for="(ingredient, index) in recipe.ingredients" :key="index">
+                    {{ ingredient.quantity }} {{ ingredient.unit }} — {{ ingredient.name }}
+                </li>
+            </ul>
+
+            <h3 class="font-semibold">Instructions</h3>
+            <ol class="list-decimal space-y-1 pl-5">
+                <li v-for="(instruction, index) in recipe.instructions" :key="index">
+                    {{ instruction }}
+                </li>
+            </ol>
+        </section>
     </main>
 </template>
