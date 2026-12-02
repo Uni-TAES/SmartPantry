@@ -110,6 +110,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         component: SousChef,
         meta: {
           requiresProfile: true,
+          hideAppBar: true,
           navigationParent: "/dashboard",
         },
       },
