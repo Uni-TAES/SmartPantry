@@ -67,7 +67,7 @@ async function generate() {
     try {
         recipe.value = await generateRecipe(result.data);
     } catch {
-        generationError.value = "Could not generate the test recipe. Please try again.";
+        generationError.value = "Could not generate the recipe. Please try again.";
     } finally {
         isGenerating.value = false;
     }

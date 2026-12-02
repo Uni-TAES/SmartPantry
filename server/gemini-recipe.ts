@@ -4,6 +4,8 @@ import {
     type RecipeGenerationRequest,
 } from "../src/schemas/recipe-generation.ts";
 
+import { hasExplicitIngredientConflict } from "./recipe-restrictions.ts";
+
 export async function generateGeminiRecipe(input: RecipeGenerationRequest) {
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     const model = process.env.GEMINI_MODEL?.trim() || "gemini-flash-lite-latest";
@@ -70,6 +72,10 @@ export async function generateGeminiRecipe(input: RecipeGenerationRequest) {
 
     if (recipe.servings !== input.servings) {
         throw new Error("Gemini returned a different serving count.");
+    }
+
+    if (hasExplicitIngredientConflict(recipe, input)) {
+        throw new Error("Generated recipe conflicts with the active profile.");
     }
 
     return recipe;
