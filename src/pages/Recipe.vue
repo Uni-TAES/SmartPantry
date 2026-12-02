@@ -4,14 +4,34 @@
 >
 import { computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
+import { RouterLink } from 'vue-router';
+import {
+  Check,
+  ChefHat,
+  Clock,
+  Loader2,
+  RotateCcw,
+  ShoppingCart,
+  Users,
+} from 'lucide-vue-next';
 
 import { createSpoonacularAdapter } from '@/adapters/recipes/spoonacular/spoonacular.adapter';
-import type { Recipe } from '@/types/recipe';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { getPantryIngredients } from '@/lib/pantry-ingredients';
+import { usePantryStore } from '@/stores/pantry';
 import { useProfileStore } from '@/stores/profile';
+import type { Recipe } from '@/types/recipe';
+
+type SearchStatus = 'idle' | 'loading' | 'success' | 'error';
 
 const profileStore = useProfileStore();
+const pantryStore = usePantryStore();
 
 const { profiles, activeProfileId } = storeToRefs(profileStore);
+const { products } = storeToRefs(pantryStore);
 
 const activeProfile = computed(
   () =>
@@ -28,11 +48,19 @@ const excludedIngredients = computed(
   () => activeProfile.value?.excludedIngredients ?? [],
 );
 
-const ingredients = ref('chicken, rice, tomato');
+// US10 - the search is based on what is currently in the pantry.
+const pantryIngredients = computed(() =>
+  getPantryIngredients(products.value),
+);
 
 const recipes = ref<Recipe[]>([]);
-const loading = ref(false);
-const error = ref('');
+const status = ref<SearchStatus>('idle');
+const errorMessage = ref('');
+
+const isLoading = computed(() => status.value === 'loading');
+const hasNoResults = computed(
+  () => status.value === 'success' && recipes.value.length === 0,
+);
 
 const apiKey = import.meta.env.VITE_SPOONACULAR_API_KEY;
 
@@ -40,180 +68,270 @@ const provider = apiKey
   ? createSpoonacularAdapter(apiKey)
   : null;
 
-function parseIngredients(value: string): string[] {
-  return value
-    .split(',')
-    .map((ingredient) => ingredient.trim())
-    .filter(Boolean);
-}
-
 async function searchRecipes() {
-  error.value = '';
+  if (isLoading.value) return;
+
+  errorMessage.value = '';
   recipes.value = [];
 
-  if (!activeProfile.value) {
-    error.value = 'Please select a household profile first.';
+  if (!pantryIngredients.value.length) {
+    status.value = 'idle';
     return;
   }
 
   if (!provider) {
-    error.value =
-      'Spoonacular API key is missing. Check your .env.local file.';
+    status.value = 'error';
+    errorMessage.value =
+      'The recipe service is not configured. Check the Spoonacular API key in your .env.local file.';
     return;
   }
 
-  const ingredientList = parseIngredients(ingredients.value);
-
-  if (!ingredientList.length) {
-    error.value = 'Enter at least one ingredient.';
-    return;
-  }
-
-  loading.value = true;
+  status.value = 'loading';
 
   try {
     recipes.value = await provider.search({
-      ingredients: ingredientList,
+      ingredients: pantryIngredients.value,
       intolerances: allergies.value,
       excludeIngredients: excludedIngredients.value,
       number: 12,
     });
-  } catch (err) {
-    error.value =
-      err instanceof Error
-        ? err.message
-        : 'Something went wrong while searching for recipes.';
-  } finally {
-    loading.value = false;
+    status.value = 'success';
+  } catch {
+    status.value = 'error';
+    errorMessage.value =
+      'We could not load recipes right now. Check your connection and try again.';
   }
 }
 </script>
 
 <template>
   <div class="mx-auto max-w-5xl space-y-8 p-6">
-    <div>
-      <h1 class="text-2xl font-bold">Recipe Explorer</h1>
+    <header class="space-y-1">
+      <h1 class="text-2xl font-bold">Recipe discovery</h1>
       <p class="text-muted-foreground">
-        Discover recipes based on your ingredients and household preferences.
+        Find meals you can cook with what you already have in your pantry.
       </p>
+    </header>
+
+    <!-- Pantry stock used for the search -->
+    <Card>
+      <CardContent class="space-y-4">
+        <div class="space-y-1">
+          <h2 class="font-semibold">Ingredients from your pantry</h2>
+          <p class="text-sm text-muted-foreground">
+            We will look for recipes that use these products.
+          </p>
+        </div>
+
+        <div
+          v-if="pantryIngredients.length"
+          class="flex flex-wrap gap-2"
+          data-testid="recipe-pantry-ingredients"
+        >
+          <Badge
+            v-for="ingredient in pantryIngredients"
+            :key="ingredient"
+            variant="secondary"
+            data-testid="recipe-pantry-ingredient"
+          >
+            {{ ingredient }}
+          </Badge>
+        </div>
+
+        <p
+          v-else
+          class="text-sm text-muted-foreground"
+          data-testid="recipe-pantry-empty"
+        >
+          Your pantry is empty. Add some products to search for recipes.
+          <RouterLink to="/pantry" class="text-primary underline">
+            Go to pantry
+          </RouterLink>
+        </p>
+
+        <div
+          v-if="allergies.length || excludedIngredients.length"
+          class="space-y-1 text-sm text-muted-foreground"
+          data-testid="recipe-restrictions"
+        >
+          <p v-if="allergies.length">
+            Avoiding allergies: {{ allergies.join(', ') }}
+          </p>
+          <p v-if="excludedIngredients.length">
+            Excluding: {{ excludedIngredients.join(', ') }}
+          </p>
+        </div>
+
+        <Button
+          :disabled="isLoading || !pantryIngredients.length"
+          data-testid="recipe-search"
+          @click="searchRecipes"
+        >
+          <Loader2 v-if="isLoading" class="animate-spin" />
+          <ChefHat v-else />
+          {{ isLoading ? 'Searching...' : 'Find recipes' }}
+        </Button>
+      </CardContent>
+    </Card>
+
+    <!-- Loading -->
+    <div
+      v-if="isLoading"
+      class="flex items-center gap-2 text-muted-foreground"
+      role="status"
+      data-testid="recipe-loading"
+    >
+      <Loader2 class="size-4 animate-spin" />
+      Looking for recipes...
     </div>
 
-    <!-- Active household profile -->
-    <section class="space-y-4 rounded-lg border p-4">
-      <div>
-        <h2 class="font-semibold">Household restrictions</h2>
+    <!-- API unavailable -->
+    <Alert
+      v-else-if="status === 'error'"
+      variant="destructive"
+      data-testid="recipe-error"
+    >
+      <AlertTitle>Recipes unavailable</AlertTitle>
+      <AlertDescription class="space-y-3">
+        <p>{{ errorMessage }}</p>
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="recipe-retry"
+          @click="searchRecipes"
+        >
+          <RotateCcw />
+          Try again
+        </Button>
+      </AlertDescription>
+    </Alert>
 
-        <p v-if="activeProfile" class="text-sm text-muted-foreground">
-          Restrictions for {{ activeProfile.name }}
+    <!-- No results -->
+    <Alert
+      v-else-if="hasNoResults"
+      data-testid="recipe-no-results"
+    >
+      <AlertTitle>No recipes found</AlertTitle>
+      <AlertDescription class="space-y-3">
+        <p>
+          We could not find recipes that match your pantry right now.
         </p>
-
-        <p v-else class="text-sm text-destructive">
-          No active household profile selected.
-        </p>
-      </div>
-
-      <div class="space-y-2">
-        <h3 class="text-sm font-medium">Allergies</h3>
-
-        <div v-if="allergies.length" class="flex flex-wrap gap-2">
-          <span v-for="allergy in allergies" :key="allergy"
-            class="rounded-full bg-destructive/10 px-3 py-1 text-sm text-destructive">
-            {{ allergy }}
-          </span>
-        </div>
-
-        <p v-else-if="activeProfile?.noAllergies" class="text-sm text-muted-foreground">
-          No allergies declared.
-        </p>
-
-        <p v-else class="text-sm text-muted-foreground">
-          No allergies configured.
-        </p>
-      </div>
-
-      <div class="space-y-2">
-        <h3 class="text-sm font-medium">Excluded ingredients</h3>
-
-        <div v-if="excludedIngredients.length" class="flex flex-wrap gap-2">
-          <span v-for="ingredient in excludedIngredients" :key="ingredient"
-            class="rounded-full bg-muted px-3 py-1 text-sm">
-            {{ ingredient }}
-          </span>
-        </div>
-
-        <p v-else-if="activeProfile?.noExcludedIngredients" class="text-sm text-muted-foreground">
-          No excluded ingredients declared.
-        </p>
-
-        <p v-else class="text-sm text-muted-foreground">
-          No excluded ingredients configured.
-        </p>
-      </div>
-    </section>
-
-    <!-- Recipe search -->
-    <section class="space-y-4">
-      <div class="space-y-2">
-        <label for="ingredients" class="text-sm font-medium">
-          Available ingredients
-        </label>
-
-        <input id="ingredients" v-model="ingredients" type="text" placeholder="chicken, rice, tomato"
-          class="w-full rounded-md border bg-background px-3 py-2" @keydown.enter="searchRecipes" />
-
-        <p class="text-sm text-muted-foreground">
-          Separate ingredients with commas.
-        </p>
-      </div>
-
-      <button type="button" :disabled="loading || !activeProfile"
-        class="rounded-md bg-primary px-4 py-2 text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
-        @click="searchRecipes">
-        {{ loading ? 'Searching...' : 'Find recipes' }}
-      </button>
-    </section>
-
-    <!-- Errors -->
-    <p v-if="error" class="text-sm text-destructive">
-      {{ error }}
-    </p>
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="recipe-retry"
+          @click="searchRecipes"
+        >
+          <RotateCcw />
+          Try again
+        </Button>
+      </AlertDescription>
+    </Alert>
 
     <!-- Results -->
-    <section v-if="recipes.length" class="space-y-4">
+    <section
+      v-else-if="recipes.length"
+      class="space-y-4"
+      data-testid="recipe-results"
+    >
       <h2 class="text-xl font-semibold">
         Results ({{ recipes.length }})
       </h2>
 
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <article v-for="recipe in recipes" :key="recipe.id" class="overflow-hidden rounded-lg border">
-          <img v-if="recipe.image" :src="recipe.image" :alt="recipe.title" class="h-48 w-full object-cover" />
+        <Card
+          v-for="recipe in recipes"
+          :key="recipe.id"
+          class="gap-0 overflow-hidden py-0"
+          data-testid="recipe-card"
+        >
+          <img
+            v-if="recipe.image"
+            :src="recipe.image"
+            :alt="recipe.title"
+            class="h-48 w-full object-cover"
+            data-testid="recipe-card-image"
+          />
 
-          <div class="space-y-3 p-4">
-            <h3 class="font-semibold">
+          <CardContent class="space-y-3 p-4">
+            <h3
+              class="font-semibold"
+              data-testid="recipe-card-title"
+            >
               {{ recipe.title }}
             </h3>
 
+            <p
+              v-if="recipe.summary"
+              class="line-clamp-3 text-sm text-muted-foreground"
+              data-testid="recipe-card-summary"
+            >
+              {{ recipe.summary }}
+            </p>
+
             <div class="flex gap-4 text-sm text-muted-foreground">
-              <span v-if="recipe.readyInMinutes">
+              <span
+                v-if="recipe.readyInMinutes"
+                class="flex items-center gap-1"
+              >
+                <Clock class="size-4" />
                 {{ recipe.readyInMinutes }} min
               </span>
 
-              <span v-if="recipe.servings">
+              <span
+                v-if="recipe.servings"
+                class="flex items-center gap-1"
+              >
+                <Users class="size-4" />
                 {{ recipe.servings }} servings
               </span>
             </div>
 
-            <a v-if="recipe.sourceUrl" :href="recipe.sourceUrl" target="_blank" rel="noopener noreferrer"
-              class="text-sm text-primary underline">
+            <div
+              class="space-y-1 border-t pt-3 text-sm"
+              data-testid="recipe-card-pantry-match"
+            >
+              <p
+                class="flex items-center gap-1 font-medium"
+                data-testid="recipe-card-used"
+              >
+                <Check class="size-4 text-green-600" />
+                Uses {{ recipe.usedIngredients.length }} of your ingredients
+              </p>
+
+              <p
+                v-if="recipe.missingIngredients.length"
+                class="flex items-start gap-1 text-muted-foreground"
+                data-testid="recipe-card-missing"
+              >
+                <ShoppingCart class="mt-0.5 size-4 shrink-0" />
+                <span>
+                  Missing {{ recipe.missingIngredients.length }}:
+                  {{ recipe.missingIngredients.join(', ') }}
+                </span>
+              </p>
+
+              <p
+                v-else
+                class="text-green-700"
+                data-testid="recipe-card-nothing-missing"
+              >
+                Nothing to buy
+              </p>
+            </div>
+
+            <a
+              v-if="recipe.sourceUrl"
+              :href="recipe.sourceUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-sm text-primary underline"
+            >
               View recipe
             </a>
-          </div>
-        </article>
+          </CardContent>
+        </Card>
       </div>
     </section>
-
-    <p v-else-if="!loading && !error" class="text-sm text-muted-foreground">
-      No recipes to display. Search for ingredients to get started.
-    </p>
   </div>
 </template>

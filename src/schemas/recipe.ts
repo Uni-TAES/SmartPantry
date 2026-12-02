@@ -13,10 +13,14 @@ export const recipeSchema = z.object({
   id: z.string(),
   title: z.string(),
   image: z.string().optional(),
+  summary: z.string().optional(),
   sourceUrl: z.url().optional(),
   readyInMinutes: z.number().optional(),
   servings: z.number().optional(),
   ingredients: z.array(recipeIngredientSchema),
+  // US10 - names of the recipe ingredients the user has / does not have.
+  usedIngredients: z.array(z.string()).default([]),
+  missingIngredients: z.array(z.string()).default([]),
 });
 
 export const recipeSearchFiltersSchema = z.object({

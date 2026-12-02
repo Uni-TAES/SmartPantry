@@ -1,0 +1,211 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import type { Recipe as RecipeType } from "@/types/recipe";
+import type { RecipeProvider } from "@/adapters/recipes/recipe-provider";
+import { usePantryStore } from "@/stores/pantry";
+import Recipe from "../Recipe.vue";
+
+const { searchMock } = vi.hoisted(() => ({
+  searchMock: vi.fn<RecipeProvider["search"]>(),
+}));
+
+vi.mock("@/adapters/recipes/spoonacular/spoonacular.adapter", () => ({
+  createSpoonacularAdapter: () => ({ search: searchMock }),
+}));
+
+const recipe: RecipeType = {
+  id: "42",
+  title: "Tomato rice",
+  image: "https://img.spoonacular.com/42.jpg",
+  summary: "A quick and easy dish.",
+  ingredients: [],
+  usedIngredients: ["rice", "tomato"],
+  missingIngredients: ["onion", "garlic"],
+};
+
+function addPantryProducts(...names: string[]) {
+  usePantryStore().$patch({
+    products: names.map((name, index) => ({
+      id: String(index),
+      name,
+      storage: "Pantry",
+      quantity: "1",
+      measurementUnit: "unit",
+      expirationDate: null,
+    })),
+  });
+}
+
+function mountPage() {
+  return mount(Recipe, {
+    global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } },
+  });
+}
+
+describe("Recipe discovery page (US10)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.stubEnv("VITE_SPOONACULAR_API_KEY", "test-key");
+    searchMock.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("shows the pantry products that will be used in the search", () => {
+    addPantryProducts("Rice", "Tomato");
+
+    const wrapper = mountPage();
+    const ingredients = wrapper.findAll('[data-testid="recipe-pantry-ingredient"]');
+
+    expect(ingredients.map((item) => item.text())).toEqual(["Rice", "Tomato"]);
+  });
+
+  it("asks the user to add products when the pantry is empty", () => {
+    const wrapper = mountPage();
+
+    expect(wrapper.find('[data-testid="recipe-pantry-empty"]').exists()).toBe(true);
+    expect(
+      wrapper.get('[data-testid="recipe-search"]').attributes("disabled"),
+    ).toBeDefined();
+  });
+
+  it("searches recipes with the current pantry stock", async () => {
+    addPantryProducts("Rice", "Tomato");
+    searchMock.mockResolvedValue([recipe]);
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+
+    expect(searchMock).toHaveBeenCalledWith(
+      expect.objectContaining({ ingredients: ["Rice", "Tomato"] }),
+    );
+  });
+
+  it("shows a loading state while recipes are being fetched", async () => {
+    addPantryProducts("Rice");
+    let resolveSearch: (value: RecipeType[]) => void = () => {};
+    searchMock.mockReturnValue(
+      new Promise<RecipeType[]>((resolve) => {
+        resolveSearch = resolve;
+      }),
+    );
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+
+    expect(wrapper.find('[data-testid="recipe-loading"]').exists()).toBe(true);
+
+    resolveSearch([recipe]);
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="recipe-loading"]').exists()).toBe(false);
+  });
+
+  it("displays the results as cards with name, image and summary", async () => {
+    addPantryProducts("Rice");
+    searchMock.mockResolvedValue([recipe]);
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+
+    const cards = wrapper.findAll('[data-testid="recipe-card"]');
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.get('[data-testid="recipe-card-title"]').text()).toBe("Tomato rice");
+    expect(cards[0]!.get('[data-testid="recipe-card-image"]').attributes("src")).toBe(
+      recipe.image,
+    );
+    expect(cards[0]!.get('[data-testid="recipe-card-summary"]').text()).toBe(
+      "A quick and easy dish.",
+    );
+  });
+
+  it("shows which pantry ingredients are used and what is missing", async () => {
+    addPantryProducts("Rice", "Tomato");
+    searchMock.mockResolvedValue([recipe]);
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+
+    const card = wrapper.get('[data-testid="recipe-card"]');
+    expect(card.get('[data-testid="recipe-card-used"]').text()).toBe(
+      "Uses 2 of your ingredients",
+    );
+    expect(card.get('[data-testid="recipe-card-missing"]').text()).toBe(
+      "Missing 2: onion, garlic",
+    );
+    expect(card.find('[data-testid="recipe-card-nothing-missing"]').exists()).toBe(false);
+  });
+
+  it("tells the user when nothing needs to be bought", async () => {
+    addPantryProducts("Rice", "Tomato");
+    searchMock.mockResolvedValue([{ ...recipe, missingIngredients: [] }]);
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+
+    const card = wrapper.get('[data-testid="recipe-card"]');
+    expect(card.find('[data-testid="recipe-card-missing"]').exists()).toBe(false);
+    expect(card.get('[data-testid="recipe-card-nothing-missing"]').text()).toBe(
+      "Nothing to buy",
+    );
+  });
+
+  it("shows a message and lets the user retry when there are no results", async () => {
+    addPantryProducts("Rice");
+    searchMock.mockResolvedValueOnce([]).mockResolvedValueOnce([recipe]);
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="recipe-no-results"]').exists()).toBe(true);
+
+    await wrapper.get('[data-testid="recipe-retry"]').trigger("click");
+    await flushPromises();
+
+    expect(searchMock).toHaveBeenCalledTimes(2);
+    expect(wrapper.findAll('[data-testid="recipe-card"]')).toHaveLength(1);
+  });
+
+  it("shows a message and lets the user retry when the API is unavailable", async () => {
+    addPantryProducts("Rice");
+    searchMock
+      .mockRejectedValueOnce(new Error("Spoonacular request failed with status 503."))
+      .mockResolvedValueOnce([recipe]);
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="recipe-error"]').text()).toContain(
+      "We could not load recipes right now",
+    );
+
+    await wrapper.get('[data-testid="recipe-retry"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="recipe-error"]').exists()).toBe(false);
+    expect(wrapper.findAll('[data-testid="recipe-card"]')).toHaveLength(1);
+  });
+
+  it("shows a configuration message when the API key is missing", async () => {
+    vi.stubEnv("VITE_SPOONACULAR_API_KEY", "");
+    addPantryProducts("Rice");
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+
+    expect(searchMock).not.toHaveBeenCalled();
+    expect(wrapper.get('[data-testid="recipe-error"]').text()).toContain(
+      "not configured",
+    );
+  });
+});

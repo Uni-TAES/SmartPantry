@@ -13,6 +13,7 @@ export const spoonacularRecipeSchema = z.object({
   id: z.number(),
   title: z.string(),
   image: z.url().optional(),
+  summary: z.string().optional(),
   sourceUrl: z.url().optional(),
   readyInMinutes: z.number().optional(),
   servings: z.number().optional(),
