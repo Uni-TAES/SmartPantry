@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Product } from "@/schemas/product";
-import { getPantryIngredients } from "../pantry-ingredients";
+import { getPantryIngredients, isInPantry } from "../pantry-ingredients";
 
 function product(name: string): Product {
   return {
@@ -29,5 +29,23 @@ describe("getPantryIngredients", () => {
 
   it("returns an empty list when the pantry is empty", () => {
     expect(getPantryIngredients([])).toEqual([]);
+  });
+});
+
+describe("isInPantry", () => {
+  it("matches names ignoring case and singular/plural forms", () => {
+    expect(isInPantry("eggs", ["Egg"])).toBe(true);
+    expect(isInPantry("Milk", ["whole milk"])).toBe(true);
+    expect(isInPantry("whole milk", ["Milk"])).toBe(true);
+  });
+
+  it("returns false when the ingredient is not in the pantry", () => {
+    expect(isInPantry("flour", ["Egg", "Milk"])).toBe(false);
+    expect(isInPantry("flour", [])).toBe(false);
+  });
+
+  it("ignores empty names", () => {
+    expect(isInPantry("", ["Egg"])).toBe(false);
+    expect(isInPantry("egg", ["  "])).toBe(false);
   });
 });

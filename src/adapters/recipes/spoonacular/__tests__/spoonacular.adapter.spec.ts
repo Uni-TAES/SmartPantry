@@ -37,7 +37,7 @@ describe("Spoonacular adapter", () => {
             { id: 2, name: "onion" },
             { id: 3, name: "onion" },
           ],
-          unusedIngredients: [],
+          unusedIngredients: [{ id: 9, name: "chocolate" }],
         },
       ],
       offset: 0,
@@ -73,6 +73,60 @@ describe("Spoonacular adapter", () => {
         ],
       },
     ]);
+  });
+
+  it("does not add unused pantry products to the recipe ingredients", async () => {
+    mockFetch({
+      results: [
+        {
+          id: 1,
+          title: "Rice",
+          usedIngredients: [{ id: 1, name: "rice" }],
+          missedIngredients: [],
+          unusedIngredients: [{ id: 9, name: "chocolate" }],
+        },
+      ],
+      offset: 0,
+      number: 1,
+      totalResults: 1,
+    });
+
+    const [result] = await createSpoonacularAdapter("test-key").search({
+      ingredients: ["Rice", "Chocolate"],
+      number: 12,
+    });
+
+    expect(result!.ingredients.map((ingredient) => ingredient.name)).toEqual(["rice"]);
+  });
+
+  it("loads a recipe with all its ingredients by id", async () => {
+    const fetchMock = mockFetch({
+      id: 42,
+      title: "Tomato rice",
+      image: "https://img.spoonacular.com/42.jpg",
+      summary: "<p>Tasty</p>",
+      sourceUrl: "https://example.com/tomato-rice",
+      readyInMinutes: 25,
+      servings: 2,
+      extendedIngredients: [
+        { id: 1, name: "rice", amount: 200, unit: "g", image: "rice.jpg" },
+        { id: 2, name: "salt", amount: 1, unit: "tsp", image: null },
+      ],
+    });
+
+    const result = await createSpoonacularAdapter("test-key").getById("42");
+
+    expect(fetchMock.mock.calls[0]![0].pathname).toBe("/recipes/42/information");
+    expect(result).toMatchObject({
+      id: "42",
+      title: "Tomato rice",
+      summary: "Tasty",
+      sourceUrl: "https://example.com/tomato-rice",
+      ingredients: [
+        { id: 1, name: "rice", amount: 200, unit: "g", image: "rice.jpg" },
+        { id: 2, name: "salt", amount: 1, unit: "tsp", image: undefined },
+      ],
+    });
   });
 
   it("throws an API error when Spoonacular is unavailable", async () => {

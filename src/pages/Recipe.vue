@@ -2,7 +2,7 @@
   setup
   lang="ts"
 >
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { RouterLink } from 'vue-router';
 import {
@@ -15,7 +15,10 @@ import {
   Users,
 } from 'lucide-vue-next';
 
-import { createSpoonacularAdapter } from '@/adapters/recipes/spoonacular/spoonacular.adapter';
+import {
+  getRecipeProvider,
+  MISSING_API_KEY_MESSAGE,
+} from '@/adapters/recipes';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,15 +26,15 @@ import { Card, CardContent } from '@/components/ui/card';
 import { getPantryIngredients } from '@/lib/pantry-ingredients';
 import { usePantryStore } from '@/stores/pantry';
 import { useProfileStore } from '@/stores/profile';
-import type { Recipe } from '@/types/recipe';
-
-type SearchStatus = 'idle' | 'loading' | 'success' | 'error';
+import { useRecipeSearchStore } from '@/stores/recipeSearch';
 
 const profileStore = useProfileStore();
 const pantryStore = usePantryStore();
+const recipeSearchStore = useRecipeSearchStore();
 
 const { profiles, activeProfileId } = storeToRefs(profileStore);
 const { products } = storeToRefs(pantryStore);
+const { recipes, status, errorMessage } = storeToRefs(recipeSearchStore);
 
 const activeProfile = computed(
   () =>
@@ -53,53 +56,41 @@ const pantryIngredients = computed(() =>
   getPantryIngredients(products.value),
 );
 
-const recipes = ref<Recipe[]>([]);
-const status = ref<SearchStatus>('idle');
-const errorMessage = ref('');
-
 const isLoading = computed(() => status.value === 'loading');
 const hasNoResults = computed(
   () => status.value === 'success' && recipes.value.length === 0,
 );
 
-const apiKey = import.meta.env.VITE_SPOONACULAR_API_KEY;
-
-const provider = apiKey
-  ? createSpoonacularAdapter(apiKey)
-  : null;
+const provider = getRecipeProvider();
 
 async function searchRecipes() {
   if (isLoading.value) return;
 
-  errorMessage.value = '';
-  recipes.value = [];
-
   if (!pantryIngredients.value.length) {
-    status.value = 'idle';
+    recipeSearchStore.reset();
     return;
   }
 
   if (!provider) {
-    status.value = 'error';
-    errorMessage.value =
-      'The recipe service is not configured. Check the Spoonacular API key in your .env.local file.';
+    recipeSearchStore.setError(MISSING_API_KEY_MESSAGE);
     return;
   }
 
-  status.value = 'loading';
+  recipeSearchStore.startSearch();
 
   try {
-    recipes.value = await provider.search({
-      ingredients: pantryIngredients.value,
-      intolerances: allergies.value,
-      excludeIngredients: excludedIngredients.value,
-      number: 12,
-    });
-    status.value = 'success';
+    recipeSearchStore.setResults(
+      await provider.search({
+        ingredients: pantryIngredients.value,
+        intolerances: allergies.value,
+        excludeIngredients: excludedIngredients.value,
+        number: 12,
+      }),
+    );
   } catch {
-    status.value = 'error';
-    errorMessage.value =
-      'We could not load recipes right now. Check your connection and try again.';
+    recipeSearchStore.setError(
+      'We could not load recipes right now. Check your connection and try again.',
+    );
   }
 }
 </script>
@@ -320,15 +311,13 @@ async function searchRecipes() {
               </p>
             </div>
 
-            <a
-              v-if="recipe.sourceUrl"
-              :href="recipe.sourceUrl"
-              target="_blank"
-              rel="noopener noreferrer"
+            <RouterLink
+              :to="`/recipes/${recipe.id}`"
               class="text-sm text-primary underline"
+              data-testid="recipe-card-link"
             >
               View recipe
-            </a>
+            </RouterLink>
           </CardContent>
         </Card>
       </div>

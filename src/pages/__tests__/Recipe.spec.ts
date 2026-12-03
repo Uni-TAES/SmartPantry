@@ -11,7 +11,10 @@ const { searchMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/adapters/recipes/spoonacular/spoonacular.adapter", () => ({
-  createSpoonacularAdapter: () => ({ search: searchMock }),
+  createSpoonacularAdapter: () => ({
+    search: searchMock,
+    getById: vi.fn<RecipeProvider["getById"]>(),
+  }),
 }));
 
 const recipe: RecipeType = {
@@ -39,7 +42,11 @@ function addPantryProducts(...names: string[]) {
 
 function mountPage() {
   return mount(Recipe, {
-    global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } },
+    global: {
+      stubs: {
+        RouterLink: { props: ["to"], template: '<a :href="to"><slot /></a>' },
+      },
+    },
   });
 }
 
@@ -155,6 +162,34 @@ describe("Recipe discovery page (US10)", () => {
     expect(card.get('[data-testid="recipe-card-nothing-missing"]').text()).toBe(
       "Nothing to buy",
     );
+  });
+
+  it("links each card to the recipe details page", async () => {
+    addPantryProducts("Rice");
+    searchMock.mockResolvedValue([recipe]);
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="recipe-card-link"]').attributes("href")).toBe(
+      "/recipes/42",
+    );
+  });
+
+  it("keeps the last results when the user comes back to the page", async () => {
+    addPantryProducts("Rice");
+    searchMock.mockResolvedValue([recipe]);
+
+    const first = mountPage();
+    await first.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+    first.unmount();
+
+    const second = mountPage();
+
+    expect(second.findAll('[data-testid="recipe-card"]')).toHaveLength(1);
+    expect(searchMock).toHaveBeenCalledTimes(1);
   });
 
   it("shows a message and lets the user retry when there are no results", async () => {

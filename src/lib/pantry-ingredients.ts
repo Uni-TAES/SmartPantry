@@ -18,3 +18,20 @@ export function getPantryIngredients(products: Product[]): string[] {
 
   return ingredients;
 }
+
+// US10 - A recipe ingredient counts as "in the pantry" when one name
+// contains the other, e.g. "eggs" / "Egg" or "whole milk" / "Milk".
+export function isInPantry(
+  ingredientName: string,
+  pantryIngredients: string[],
+): boolean {
+  const ingredient = ingredientName.trim().toLowerCase();
+
+  if (!ingredient) return false;
+
+  return pantryIngredients.some((pantryName) => {
+    const name = pantryName.trim().toLowerCase();
+
+    return !!name && (ingredient.includes(name) || name.includes(ingredient));
+  });
+}
