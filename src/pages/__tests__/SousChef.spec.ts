@@ -95,7 +95,18 @@ it("generates and displays a recipe from the selected ingredients and active pro
 
 });
 
-it("retries after a timeout with the same ingredients and servings", async () => {
+it.each([
+    {
+        label: "a timeout",
+        error: new RecipeGenerationError(504),
+        message: "Recipe generation timed out.",
+    },
+    {
+        label: "a provider failure",
+        error: new RecipeGenerationError(502),
+        message: "Could not generate the recipe.",
+    },
+])("retries after $label with the same ingredients and servings", async ({ error, message }) => {
     const pinia = createPinia();
     setActivePinia(pinia);
 
@@ -122,7 +133,7 @@ it("retries after a timeout with the same ingredients and servings", async () =>
     }
 
     vi.mocked(generateRecipe).mockClear();
-    vi.mocked(generateRecipe).mockRejectedValueOnce(new RecipeGenerationError(504));
+    vi.mocked(generateRecipe).mockRejectedValueOnce(error);
 
     vi.mocked(generateRecipe).mockResolvedValueOnce({
         title: "Lemon rice",
@@ -154,7 +165,7 @@ it("retries after a timeout with the same ingredients and servings", async () =>
         await button.trigger("click");
         await flushPromises();
 
-        expect(wrapper.get('[role="alert"]').text()).toContain("timed out");
+        expect(wrapper.get('[role="alert"]').text()).toContain(message);
         expect(button.text()).toBe("Try again");
         expect(servingsInput.element.value).toBe("2");
 
