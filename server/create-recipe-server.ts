@@ -51,8 +51,8 @@ export function createRecipeServer(
         }
 
         try {
-            const recipe = await generateRecipe(input.data);
-            sendJson(response, 200, recipe);
+            const result = await generateRecipe(input.data);
+            sendJson(response, 200, result);
         } catch (error) {
             if (error instanceof Error && error.name === "TimeoutError") {
                 sendJson(response, 504, {

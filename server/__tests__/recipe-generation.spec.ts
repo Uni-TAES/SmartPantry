@@ -62,13 +62,15 @@ function postRecipe(body: unknown) {
     });
 }
 
+const result = { status: "generated" as const, recipe };
+
 it("returns the generated recipe for a valid request", async () => {
-    generateRecipe.mockResolvedValueOnce(recipe);
+    generateRecipe.mockResolvedValueOnce(result);
 
     const response = await postRecipe(validRequest);
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(recipe);
+    expect(await response.json()).toEqual(result);
     expect(generateRecipe).toHaveBeenCalledExactlyOnceWith(validRequest);
 });
 
@@ -105,5 +107,15 @@ it("returns a gateway timeout when recipe generation times out", async () => {
     expect(await response.json()).toEqual({
         error: "Recipe generation timed out.",
     });
+    expect(generateRecipe).toHaveBeenCalledExactlyOnceWith(validRequest);
+});
+
+it("returns a successful no_recipe result when no viable recipe can be made", async () => {
+    generateRecipe.mockResolvedValueOnce({ status: "no_recipe" });
+
+    const response = await postRecipe(validRequest);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "no_recipe" });
     expect(generateRecipe).toHaveBeenCalledExactlyOnceWith(validRequest);
 });
