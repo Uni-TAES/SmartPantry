@@ -11,12 +11,12 @@ import { House, Package, User, ShoppingCart, ChefHat } from "lucide-vue-next";
 import ShoppingList from "@/pages/ShoppingList.vue";
 import Recipe from "@/pages/Recipe.vue";
 import RecipeDetails from "@/pages/RecipeDetails.vue";
+import RecipeBook from "@/pages/RecipeBook.vue";
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
     history,
     routes: [
-
       {
         path: "/dashboard",
         component: Dashboard,
@@ -116,6 +116,16 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
             icon: ChefHat,
             order: 5,
           },
+        },
+      },
+      {
+        path: "/recipes/book",
+        name: "recipe-book",
+        component: RecipeBook,
+        meta: {
+          requiresProfile: true,
+          hideAppBar: true,
+          navigationParent: "/recipes",
         },
       },
       {
