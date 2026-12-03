@@ -8,7 +8,7 @@ import { useProfileStore } from "@/stores/profile";
 import { generateRecipe } from "@/services/recipe-generation.service";
 
 vi.mock("@/services/recipe-generation.service", () => ({
-    generateRecipe: vi.fn(),
+    generateRecipe: vi.fn<typeof generateRecipe>(),
 }));
 
 it("generates and displays a recipe from the selected ingredients and active profile", async () => {
