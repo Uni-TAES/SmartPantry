@@ -457,6 +457,56 @@ describe("Recipe discovery page (US10)", () => {
       );
     });
 
+    it("also searches recipes for the expiring products and shows them first", async () => {
+      addPantryProductsExpiring([
+        { name: "Rice", expiresInDays: 30 },
+        { name: "Chicken breast", expiresInDays: 1 },
+      ]);
+      const chickenRecipe: RecipeType = {
+        ...recipe,
+        id: "9",
+        title: "Chicken curry",
+        ingredients: [{ id: 5062, name: "chicken breasts", inPantry: true }],
+      };
+      searchMock.mockImplementation(async ({ ingredients }) =>
+        ingredients.length === 1 ? [chickenRecipe] : [withoutExpiring],
+      );
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      expect(searchMock).toHaveBeenCalledWith(
+        expect.objectContaining({ ingredients: ["Chicken breast"], number: 6 }),
+      );
+      expect(searchMock).toHaveBeenCalledWith(
+        expect.objectContaining({ ingredients: ["Rice", "Chicken breast"], number: 12 }),
+      );
+
+      const titles = wrapper
+        .findAll('[data-testid="recipe-card-title"]')
+        .map((title) => title.text());
+      expect(titles).toEqual(["Chicken curry", "Plain rice"]);
+    });
+
+    it("does not repeat a recipe returned by both searches", async () => {
+      const wrapper = await searchWith([withExpiring, withoutExpiring]);
+
+      expect(searchMock).toHaveBeenCalledTimes(2);
+      expect(wrapper.findAll('[data-testid="recipe-card"]')).toHaveLength(2);
+    });
+
+    it("makes a single search when nothing is about to expire", async () => {
+      addPantryProductsExpiring([{ name: "Milk", expiresInDays: 5 }]);
+      searchMock.mockResolvedValue([withExpiring]);
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      expect(searchMock).toHaveBeenCalledTimes(1);
+    });
+
     it("does not mark products that expire later than 48 hours", async () => {
       addPantryProductsExpiring([{ name: "Milk", expiresInDays: 5 }]);
       searchMock.mockResolvedValue([withExpiring]);

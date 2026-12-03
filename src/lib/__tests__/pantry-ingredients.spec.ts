@@ -4,6 +4,7 @@ import {
   getPantryIngredients,
   hasIngredient,
   isInPantry,
+  mergeRecipeResults,
   findExpiringIngredients,
   rankByExpiringIngredients,
   splitIngredientsByPantry,
@@ -210,5 +211,15 @@ describe("rankByExpiringIngredients (US23)", () => {
       "a",
       "c",
     ]);
+  });
+});
+
+describe("mergeRecipeResults (US23)", () => {
+  it("keeps the first list first, skips repeated recipes and applies the limit", () => {
+    const recipe = (id: string) => ({ id });
+
+    expect(
+      mergeRecipeResults([recipe("a"), recipe("b")], [recipe("b"), recipe("c"), recipe("d")], 3),
+    ).toEqual([recipe("a"), recipe("b"), recipe("c")]);
   });
 });

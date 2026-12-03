@@ -31,6 +31,7 @@ import { useAddMissingIngredients } from '@/composables/useAddMissingIngredients
 import {
   findExpiringIngredients,
   getPantryIngredients,
+  mergeRecipeResults,
   rankByExpiringIngredients,
   splitIngredientsByPantry,
 } from '@/lib/pantry-ingredients';
@@ -113,6 +114,9 @@ const { addMissing, message, isError, isMessageVisible } =
 
 const provider = getRecipeProvider();
 
+const RECIPES_LIMIT = 12;
+const EXPIRING_RECIPES_LIMIT = 6;
+
 async function searchRecipes() {
   if (isLoading.value) return;
 
@@ -128,17 +132,32 @@ async function searchRecipes() {
 
   recipeSearchStore.startSearch();
 
+  const filters = {
+    diets: dietaryLifestyle.value ? [dietaryLifestyle.value.toLowerCase()] : [],
+    intolerances: allergies.value,
+    excludeIngredients: excludedIngredients.value,
+  };
+
   try {
-    recipeSearchStore.setResults(
-      await provider.search({
+    // US23 - when products are about to expire, also ask for recipes that use
+    // them, so those recipes are always in the results (not only reordered).
+    const [expiringRecipes, pantryRecipes] = await Promise.all([
+      expiringPantryIngredients.value.length
+        ? provider.search({
+            ...filters,
+            ingredients: expiringPantryIngredients.value,
+            number: EXPIRING_RECIPES_LIMIT,
+          })
+        : Promise.resolve([]),
+      provider.search({
+        ...filters,
         ingredients: pantryIngredients.value,
-        diets: dietaryLifestyle.value
-          ? [dietaryLifestyle.value.toLowerCase()]
-          : [],
-        intolerances: allergies.value,
-        excludeIngredients: excludedIngredients.value,
-        number: 12,
+        number: RECIPES_LIMIT,
       }),
+    ]);
+
+    recipeSearchStore.setResults(
+      mergeRecipeResults(expiringRecipes, pantryRecipes, RECIPES_LIMIT),
     );
   } catch (error) {
     recipeSearchStore.setError(

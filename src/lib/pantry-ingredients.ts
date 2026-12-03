@@ -129,6 +129,25 @@ export function rankByExpiringIngredients<T extends { expiring: unknown[] }>(
     .map(({ recipe }) => recipe);
 }
 
+// US23 - Recipes for the expiring products first, then the pantry search,
+// without repeating a recipe that came back from both.
+export function mergeRecipeResults<T extends { id: string }>(
+  first: T[],
+  second: T[],
+  limit: number,
+): T[] {
+  const seen = new Set<string>();
+
+  return [...first, ...second]
+    .filter((recipe) => {
+      if (seen.has(recipe.id)) return false;
+
+      seen.add(recipe.id);
+      return true;
+    })
+    .slice(0, limit);
+}
+
 // US55 - Turn recipe ingredients into shopping list items, keeping the
 // recipe's name, quantity and unit. A unit the shopping list would reject
 // (no quantity, or not plain text) is dropped so the whole action still works.
