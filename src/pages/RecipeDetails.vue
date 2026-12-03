@@ -8,7 +8,9 @@ import { RouterLink, useRoute } from 'vue-router';
 import {
   ArrowLeft,
   Check,
+  CheckCircle2,
   Clock,
+  ListPlus,
   Loader2,
   RotateCcw,
   ShoppingCart,
@@ -22,6 +24,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useAddMissingIngredients } from '@/composables/useAddMissingIngredients';
 import {
   getPantryIngredients,
   isInPantry,
@@ -67,6 +70,14 @@ const ingredients = computed(() => {
 const ingredientsInPantry = computed(
   () => ingredients.value.filter((ingredient) => ingredient.inPantry).length,
 );
+
+const missingIngredients = computed(() =>
+  ingredients.value.filter((ingredient) => !ingredient.inPantry),
+);
+
+// US55 - add the missing ingredients to the shopping list.
+const { addMissing, message, isError, isMessageVisible } =
+  useAddMissingIngredients();
 
 const provider = getRecipeProvider();
 
@@ -245,8 +256,44 @@ watch(recipeId, loadRecipe);
               </span>
             </li>
           </ul>
+
+          <Button
+            class="w-full sm:w-auto"
+            :disabled="!missingIngredients.length"
+            data-testid="recipe-details-add-missing"
+            @click="addMissing(missingIngredients)"
+          >
+            <ListPlus />
+            Add {{ missingIngredients.length }} missing to shopping list
+          </Button>
+
+          <p
+            v-if="!missingIngredients.length"
+            class="text-sm text-green-700"
+            data-testid="recipe-details-nothing-missing"
+          >
+            You have every ingredient. Nothing to buy.
+          </p>
         </CardContent>
       </Card>
     </article>
+
+    <!-- US55 - shopping list confirmation -->
+    <Alert
+      v-if="isMessageVisible"
+      :variant="isError ? 'destructive' : 'default'"
+      class="fixed bottom-24 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 shadow-lg sm:bottom-6"
+      :class="isError ? '' : 'border-green-500/50 text-green-700 dark:text-green-400'"
+      role="status"
+      data-testid="recipe-shopping-list-message"
+    >
+      <CheckCircle2 v-if="!isError" class="size-4" />
+      <AlertDescription :class="isError ? '' : 'text-green-700 dark:text-green-400'">
+        {{ message }}
+        <RouterLink v-if="!isError" to="/shopping-list" class="underline">
+          View list
+        </RouterLink>
+      </AlertDescription>
+    </Alert>
   </div>
 </template>

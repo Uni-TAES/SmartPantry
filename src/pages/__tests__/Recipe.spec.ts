@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import type { Recipe as RecipeType } from "@/types/recipe";
 import type { RecipeProvider } from "@/adapters/recipes/recipe-provider";
 import { usePantryStore } from "@/stores/pantry";
+import { useShoppingListStore } from "@/stores/shoppingList";
 import Recipe from "../Recipe.vue";
 
 const { searchMock } = vi.hoisted(() => ({
@@ -25,8 +26,8 @@ const recipe: RecipeType = {
   ingredients: [
     { id: 1, name: "rice", inPantry: true },
     { id: 2, name: "tomatoes", inPantry: true },
-    { id: 3, name: "onion", inPantry: false },
-    { id: 4, name: "garlic", inPantry: false },
+    { id: 3, name: "onion", amount: 1, unit: "", inPantry: false },
+    { id: 4, name: "garlic", amount: 2, unit: "cloves", inPantry: false },
   ],
 };
 
@@ -226,6 +227,66 @@ describe("Recipe discovery page (US10)", () => {
 
     expect(second.findAll('[data-testid="recipe-card"]')).toHaveLength(1);
     expect(searchMock).toHaveBeenCalledTimes(1);
+  });
+
+  describe("add missing ingredients to the shopping list (US55)", () => {
+    async function searchWith(recipes: RecipeType[]) {
+      addPantryProducts("Rice", "Tomato");
+      searchMock.mockResolvedValue(recipes);
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      return wrapper;
+    }
+
+    it("adds only the missing ingredients, unchecked, with quantity and unit", async () => {
+      const wrapper = await searchWith([recipe]);
+
+      await wrapper.get('[data-testid="recipe-card-add-missing"]').trigger("click");
+
+      expect(useShoppingListStore().items).toMatchObject([
+        { name: "onion", quantity: 1, unit: "", checked: false },
+        { name: "garlic", quantity: 2, unit: "cloves", checked: false },
+      ]);
+    });
+
+    it("confirms that the shopping list was updated", async () => {
+      const wrapper = await searchWith([recipe]);
+
+      await wrapper.get('[data-testid="recipe-card-add-missing"]').trigger("click");
+
+      expect(wrapper.get('[data-testid="recipe-shopping-list-message"]').text()).toContain(
+        "Shopping list updated: 2 ingredients added.",
+      );
+    });
+
+    it("updates the quantity instead of duplicating items when added again", async () => {
+      const wrapper = await searchWith([recipe]);
+      const button = wrapper.get('[data-testid="recipe-card-add-missing"]');
+
+      await button.trigger("click");
+      await button.trigger("click");
+
+      const items = useShoppingListStore().items;
+      expect(items).toHaveLength(2);
+      expect(items[1]).toMatchObject({ name: "garlic", quantity: 4 });
+      expect(wrapper.get('[data-testid="recipe-shopping-list-message"]').text()).toContain(
+        "2 already on the list updated",
+      );
+    });
+
+    it("disables the action when no ingredients are missing", async () => {
+      const wrapper = await searchWith([
+        { ...recipe, ingredients: [{ name: "rice", inPantry: true }] },
+      ]);
+
+      expect(
+        wrapper.get('[data-testid="recipe-card-add-missing"]').attributes("disabled"),
+      ).toBeDefined();
+      expect(wrapper.find('[data-testid="recipe-card-nothing-missing"]').exists()).toBe(true);
+    });
   });
 
   it("shows a message and lets the user retry when there are no results", async () => {

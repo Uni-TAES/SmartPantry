@@ -4,6 +4,7 @@ import {
   getPantryIngredients,
   isInPantry,
   splitIngredientsByPantry,
+  toShoppingItems,
   withSearchPantryMatch,
 } from "../pantry-ingredients";
 
@@ -69,7 +70,10 @@ describe("splitIngredientsByPantry", () => {
         [{ name: "eggs" }, { name: "brown sugar" }, { name: "milk" }, { name: "vanilla" }],
         ["Egg", "Milk"],
       ),
-    ).toEqual({ inPantry: ["eggs", "milk"], missing: ["brown sugar", "vanilla"] });
+    ).toEqual({
+      inPantry: [{ name: "eggs" }, { name: "milk" }],
+      missing: [{ name: "brown sugar" }, { name: "vanilla" }],
+    });
   });
 });
 
@@ -84,7 +88,10 @@ describe("splitIngredientsByPantry with Spoonacular's match", () => {
         ],
         ["Egg", "Milk"],
       ),
-    ).toEqual({ inPantry: ["huevos", "milk"], missing: ["eggplant"] });
+    ).toEqual({
+      inPantry: [{ name: "huevos", inPantry: true }, { name: "milk" }],
+      missing: [{ name: "eggplant", inPantry: false }],
+    });
   });
 });
 
@@ -106,6 +113,35 @@ describe("withSearchPantryMatch", () => {
       { id: 1, name: "large eggs", inPantry: true },
       { name: "Sugar", inPantry: false },
       { id: 3, name: "salt" },
+    ]);
+  });
+});
+
+describe("toShoppingItems (US55)", () => {
+  it("keeps the recipe name, quantity and unit", () => {
+    expect(
+      toShoppingItems([
+        { name: "brown sugar", amount: 0.5, unit: "cup" },
+        { name: "vanilla", amount: 0.333333, unit: "teaspoon" },
+      ]),
+    ).toEqual([
+      { name: "brown sugar", quantity: 0.5, unit: "cup" },
+      { name: "vanilla", quantity: 0.33, unit: "teaspoon" },
+    ]);
+  });
+
+  it("leaves the quantity empty when the recipe has none", () => {
+    expect(toShoppingItems([{ name: "salt", unit: "pinch" }])).toEqual([
+      { name: "salt", quantity: null, unit: "" },
+    ]);
+    expect(toShoppingItems([{ name: "salt", amount: 0, unit: "" }])).toEqual([
+      { name: "salt", quantity: null, unit: "" },
+    ]);
+  });
+
+  it("drops units the shopping list does not accept", () => {
+    expect(toShoppingItems([{ name: "flour", amount: 2, unit: "2x" }])).toEqual([
+      { name: "flour", quantity: 2, unit: "" },
     ]);
   });
 });

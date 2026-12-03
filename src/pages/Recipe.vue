@@ -7,8 +7,10 @@ import { storeToRefs } from 'pinia';
 import { RouterLink } from 'vue-router';
 import {
   Check,
+  CheckCircle2,
   ChefHat,
   Clock,
+  ListPlus,
   Loader2,
   RotateCcw,
   ShoppingCart,
@@ -23,6 +25,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useAddMissingIngredients } from '@/composables/useAddMissingIngredients';
 import {
   getPantryIngredients,
   splitIngredientsByPantry,
@@ -71,6 +74,10 @@ const isLoading = computed(() => status.value === 'loading');
 const hasNoResults = computed(
   () => status.value === 'success' && recipes.value.length === 0,
 );
+
+// US55 - add a recipe's missing ingredients to the shopping list.
+const { addMissing, message, isError, isMessageVisible } =
+  useAddMissingIngredients();
 
 const provider = getRecipeProvider();
 
@@ -309,7 +316,7 @@ async function searchRecipes() {
                 <ShoppingCart class="mt-0.5 size-4 shrink-0" />
                 <span>
                   Missing {{ missing.length }}:
-                  {{ missing.join(', ') }}
+                  {{ missing.map((ingredient) => ingredient.name).join(', ') }}
                 </span>
               </p>
 
@@ -322,16 +329,48 @@ async function searchRecipes() {
               </p>
             </div>
 
-            <RouterLink
-              :to="`/recipes/${recipe.id}`"
-              class="text-sm text-primary underline"
-              data-testid="recipe-card-link"
-            >
-              View recipe
-            </RouterLink>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <RouterLink
+                :to="`/recipes/${recipe.id}`"
+                class="text-sm text-primary underline"
+                data-testid="recipe-card-link"
+              >
+                View recipe
+              </RouterLink>
+
+              <Button
+                variant="outline"
+                size="sm"
+                :disabled="!missing.length"
+                :title="missing.length ? undefined : 'You already have every ingredient'"
+                data-testid="recipe-card-add-missing"
+                @click="addMissing(missing)"
+              >
+                <ListPlus />
+                Add missing to list
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>
     </section>
+
+    <!-- US55 - shopping list confirmation -->
+    <Alert
+      v-if="isMessageVisible"
+      :variant="isError ? 'destructive' : 'default'"
+      class="fixed bottom-24 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 shadow-lg sm:bottom-6"
+      :class="isError ? '' : 'border-green-500/50 text-green-700 dark:text-green-400'"
+      role="status"
+      data-testid="recipe-shopping-list-message"
+    >
+      <CheckCircle2 v-if="!isError" class="size-4" />
+      <AlertDescription :class="isError ? '' : 'text-green-700 dark:text-green-400'">
+        {{ message }}
+        <RouterLink v-if="!isError" to="/shopping-list" class="underline">
+          View list
+        </RouterLink>
+      </AlertDescription>
+    </Alert>
   </div>
 </template>

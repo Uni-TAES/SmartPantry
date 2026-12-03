@@ -6,6 +6,7 @@ import type { Recipe } from "@/types/recipe";
 import type { RecipeProvider } from "@/adapters/recipes/recipe-provider";
 import { usePantryStore } from "@/stores/pantry";
 import { useRecipeSearchStore } from "@/stores/recipeSearch";
+import { useShoppingListStore } from "@/stores/shoppingList";
 import RecipeDetails from "../RecipeDetails.vue";
 
 const { getByIdMock } = vi.hoisted(() => ({
@@ -159,6 +160,39 @@ describe("Recipe details page (US10)", () => {
     expect(wrapper.get('[data-testid="recipe-details-pantry-count"]').text()).toBe(
       "You have 2 of 3 ingredients in your pantry.",
     );
+  });
+
+  it("adds the missing ingredients to the shopping list (US55)", async () => {
+    addPantryProducts("Rice", "Tomato");
+    getByIdMock.mockResolvedValue(recipe);
+
+    const { wrapper } = await mountPage();
+    await flushPromises();
+
+    const button = wrapper.get('[data-testid="recipe-details-add-missing"]');
+    expect(button.text()).toContain("Add 1 missing to shopping list");
+
+    await button.trigger("click");
+
+    expect(useShoppingListStore().items).toMatchObject([
+      { name: "onion", quantity: 0.5, unit: "", checked: false },
+    ]);
+    expect(wrapper.get('[data-testid="recipe-shopping-list-message"]').text()).toContain(
+      "Shopping list updated: 1 ingredient added.",
+    );
+  });
+
+  it("disables the action when the user has every ingredient (US55)", async () => {
+    addPantryProducts("Rice", "Tomato", "Onion");
+    getByIdMock.mockResolvedValue(recipe);
+
+    const { wrapper } = await mountPage();
+    await flushPromises();
+
+    expect(
+      wrapper.get('[data-testid="recipe-details-add-missing"]').attributes("disabled"),
+    ).toBeDefined();
+    expect(wrapper.find('[data-testid="recipe-details-nothing-missing"]').exists()).toBe(true);
   });
 
   it("links back to the recipe search", async () => {

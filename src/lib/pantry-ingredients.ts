@@ -1,4 +1,6 @@
 import type { Product } from "@/schemas/product";
+import { unitSchema } from "@/schemas/shoppingItem";
+import type { NewShoppingItem } from "@/stores/shoppingList";
 import type { RecipeIngredient } from "@/types/recipe";
 
 // US10 - Turn the current pantry stock into a list of unique ingredient
@@ -59,20 +61,42 @@ export function isInPantry(
 // US10 - Whether the user has each ingredient. Uses Spoonacular's own match
 // (`inPantry`, from the search) when there is one, and the name comparison
 // otherwise. Cards and the recipe page both use this, so they always agree.
-export function splitIngredientsByPantry(
-  ingredients: Pick<RecipeIngredient, "name" | "inPantry">[],
-  pantryIngredients: string[],
-): { inPantry: string[]; missing: string[] } {
-  const inPantry: string[] = [];
-  const missing: string[] = [];
+export function splitIngredientsByPantry<
+  T extends Pick<RecipeIngredient, "name" | "inPantry">,
+>(ingredients: T[], pantryIngredients: string[]): { inPantry: T[]; missing: T[] } {
+  const inPantry: T[] = [];
+  const missing: T[] = [];
 
   for (const ingredient of ingredients) {
     const has = ingredient.inPantry ?? isInPantry(ingredient.name, pantryIngredients);
 
-    (has ? inPantry : missing).push(ingredient.name);
+    (has ? inPantry : missing).push(ingredient);
   }
 
   return { inPantry, missing };
+}
+
+// US55 - Turn recipe ingredients into shopping list items, keeping the
+// recipe's name, quantity and unit. A unit the shopping list would reject
+// (no quantity, or not plain text) is dropped so the whole action still works.
+export function toShoppingItems(
+  ingredients: Pick<RecipeIngredient, "name" | "amount" | "unit">[],
+): NewShoppingItem[] {
+  return ingredients.map((ingredient) => {
+    const quantity =
+      ingredient.amount && ingredient.amount > 0
+        ? Math.round(ingredient.amount * 100) / 100
+        : null;
+
+    const unit = (ingredient.unit ?? "").trim();
+    const validUnit = quantity !== null && unitSchema.safeParse(unit).success;
+
+    return {
+      name: ingredient.name,
+      quantity,
+      unit: validUnit ? unit : "",
+    };
+  });
 }
 
 // US10 - The recipe page loads the full recipe, which has no pantry match.
