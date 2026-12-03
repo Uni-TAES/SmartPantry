@@ -23,7 +23,10 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { getPantryIngredients } from '@/lib/pantry-ingredients';
+import {
+  getPantryIngredients,
+  splitIngredientsByPantry,
+} from '@/lib/pantry-ingredients';
 import { usePantryStore } from '@/stores/pantry';
 import { useProfileStore } from '@/stores/profile';
 import { useRecipeSearchStore } from '@/stores/recipeSearch';
@@ -54,6 +57,14 @@ const excludedIngredients = computed(
 // US10 - the search is based on what is currently in the pantry.
 const pantryIngredients = computed(() =>
   getPantryIngredients(products.value),
+);
+
+// Each recipe with the ingredients the user has / is missing.
+const recipeCards = computed(() =>
+  recipes.value.map((recipe) => ({
+    recipe,
+    ...splitIngredientsByPantry(recipe.ingredients, pantryIngredients.value),
+  })),
 );
 
 const isLoading = computed(() => status.value === 'loading');
@@ -231,7 +242,7 @@ async function searchRecipes() {
 
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Card
-          v-for="recipe in recipes"
+          v-for="{ recipe, inPantry, missing } in recipeCards"
           :key="recipe.id"
           class="gap-0 overflow-hidden py-0"
           data-testid="recipe-card"
@@ -287,18 +298,18 @@ async function searchRecipes() {
                 data-testid="recipe-card-used"
               >
                 <Check class="size-4 text-green-600" />
-                Uses {{ recipe.usedIngredients.length }} of your ingredients
+                Uses {{ inPantry.length }} of your ingredients
               </p>
 
               <p
-                v-if="recipe.missingIngredients.length"
+                v-if="missing.length"
                 class="flex items-start gap-1 text-muted-foreground"
                 data-testid="recipe-card-missing"
               >
                 <ShoppingCart class="mt-0.5 size-4 shrink-0" />
                 <span>
-                  Missing {{ recipe.missingIngredients.length }}:
-                  {{ recipe.missingIngredients.join(', ') }}
+                  Missing {{ missing.length }}:
+                  {{ missing.join(', ') }}
                 </span>
               </p>
 

@@ -18,9 +18,6 @@ export const recipeSchema = z.object({
   readyInMinutes: z.number().optional(),
   servings: z.number().optional(),
   ingredients: z.array(recipeIngredientSchema),
-  // US10 - names of the recipe ingredients the user has / does not have.
-  usedIngredients: z.array(z.string()).default([]),
-  missingIngredients: z.array(z.string()).default([]),
 });
 
 export const recipeSearchFiltersSchema = z.object({

@@ -26,8 +26,6 @@ const recipe: Recipe = {
   sourceUrl: "https://example.com/tomato-rice",
   readyInMinutes: 25,
   servings: 2,
-  usedIngredients: [],
-  missingIngredients: [],
   ingredients: [
     { id: 1, name: "rice", amount: 200, unit: "g" },
     { id: 2, name: "tomatoes", amount: 2 },

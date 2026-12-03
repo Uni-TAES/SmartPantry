@@ -13,17 +13,33 @@ export function stripHtml(value: string): string {
     .trim();
 }
 
-function uniqueNames(ingredients: { name: string }[]): string[] {
-  return [...new Set(ingredients.map((ingredient) => ingredient.name))];
-}
-
-function mapIngredient(ingredient: {
+type SpoonacularIngredient = {
   id?: number;
   name: string;
   amount?: number;
   unit?: string;
   image?: string | null;
-}): RecipeIngredient {
+};
+
+// Spoonacular marks recipe lines it could not recognise (e.g. "other things
+// needed") with a negative id. They are not real ingredients, so drop them,
+// and keep only the first entry of an ingredient listed more than once.
+function cleanIngredients(
+  ingredients: SpoonacularIngredient[],
+): SpoonacularIngredient[] {
+  const seen = new Set<string>();
+
+  return ingredients.filter((ingredient) => {
+    const key = ingredient.name.trim().toLowerCase();
+
+    if ((ingredient.id ?? 0) < 0 || !key || seen.has(key)) return false;
+
+    seen.add(key);
+    return true;
+  });
+}
+
+function mapIngredient(ingredient: SpoonacularIngredient): RecipeIngredient {
   return {
     id: ingredient.id,
     name: ingredient.name,
@@ -51,9 +67,7 @@ export function mapSpoonacularRecipe(
     sourceUrl: recipe.sourceUrl,
     readyInMinutes: recipe.readyInMinutes,
     servings: recipe.servings,
-    usedIngredients: uniqueNames(recipe.usedIngredients),
-    missingIngredients: uniqueNames(recipe.missedIngredients),
-    ingredients: ingredients.map(mapIngredient),
+    ingredients: cleanIngredients(ingredients).map(mapIngredient),
   };
 }
 
@@ -68,9 +82,6 @@ export function mapSpoonacularRecipeInformation(
     sourceUrl: recipe.sourceUrl,
     readyInMinutes: recipe.readyInMinutes,
     servings: recipe.servings,
-    // Which ingredients the user has depends on the pantry, not on the API.
-    usedIngredients: [],
-    missingIngredients: [],
-    ingredients: recipe.extendedIngredients.map(mapIngredient),
+    ingredients: cleanIngredients(recipe.extendedIngredients).map(mapIngredient),
   };
 }

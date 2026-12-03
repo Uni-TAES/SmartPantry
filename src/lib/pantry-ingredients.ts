@@ -35,3 +35,20 @@ export function isInPantry(
     return !!name && (ingredient.includes(name) || name.includes(ingredient));
   });
 }
+
+// US10 - Split a recipe's ingredients into the ones the user has and the
+// ones they would need to buy. Used by the recipe cards and the recipe page
+// so both always show the same numbers.
+export function splitIngredientsByPantry(
+  ingredients: { name: string }[],
+  pantryIngredients: string[],
+): { inPantry: string[]; missing: string[] } {
+  const inPantry: string[] = [];
+  const missing: string[] = [];
+
+  for (const { name } of ingredients) {
+    (isInPantry(name, pantryIngredients) ? inPantry : missing).push(name);
+  }
+
+  return { inPantry, missing };
+}

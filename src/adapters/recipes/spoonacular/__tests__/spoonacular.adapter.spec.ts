@@ -65,12 +65,10 @@ describe("Spoonacular adapter", () => {
         sourceUrl: "https://example.com/tomato-rice",
         readyInMinutes: 25,
         servings: 2,
-        usedIngredients: ["rice"],
-        missingIngredients: ["onion"],
+        // The repeated "onion" is listed only once.
         ingredients: [
           { id: 1, name: "rice", amount: undefined, unit: undefined, image: undefined },
           { id: 2, name: "onion", amount: undefined, unit: undefined, image: undefined },
-          { id: 3, name: "onion", amount: undefined, unit: undefined, image: undefined },
         ],
       },
     ]);
@@ -112,6 +110,8 @@ describe("Spoonacular adapter", () => {
       extendedIngredients: [
         { id: 1, name: "rice", amount: 200, unit: "g", image: "rice.jpg" },
         { id: 2, name: "salt", amount: 1, unit: "tsp", image: null },
+        { id: -1, name: "other things needed", amount: 4, unit: "servings", image: null },
+        { id: -1, name: "other things needed", amount: 4, unit: "servings", image: null },
       ],
     });
 
@@ -128,6 +128,8 @@ describe("Spoonacular adapter", () => {
         { id: 2, name: "salt", amount: 1, unit: "tsp", image: undefined },
       ],
     });
+    // Lines Spoonacular could not recognise (id -1) are not ingredients.
+    expect(result.ingredients).toHaveLength(2);
   });
 
   it("throws an API error when Spoonacular is unavailable", async () => {

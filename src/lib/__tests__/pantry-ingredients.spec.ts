@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Product } from "@/schemas/product";
-import { getPantryIngredients, isInPantry } from "../pantry-ingredients";
+import {
+  getPantryIngredients,
+  isInPantry,
+  splitIngredientsByPantry,
+} from "../pantry-ingredients";
 
 function product(name: string): Product {
   return {
@@ -47,5 +51,16 @@ describe("isInPantry", () => {
   it("ignores empty names", () => {
     expect(isInPantry("", ["Egg"])).toBe(false);
     expect(isInPantry("egg", ["  "])).toBe(false);
+  });
+});
+
+describe("splitIngredientsByPantry", () => {
+  it("splits the recipe ingredients into in-pantry and missing", () => {
+    expect(
+      splitIngredientsByPantry(
+        [{ name: "eggs" }, { name: "brown sugar" }, { name: "milk" }, { name: "vanilla" }],
+        ["Egg", "Milk"],
+      ),
+    ).toEqual({ inPantry: ["eggs", "milk"], missing: ["brown sugar", "vanilla"] });
   });
 });

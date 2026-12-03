@@ -22,9 +22,12 @@ const recipe: RecipeType = {
   title: "Tomato rice",
   image: "https://img.spoonacular.com/42.jpg",
   summary: "A quick and easy dish.",
-  ingredients: [],
-  usedIngredients: ["rice", "tomato"],
-  missingIngredients: ["onion", "garlic"],
+  ingredients: [
+    { name: "rice" },
+    { name: "tomatoes" },
+    { name: "onion" },
+    { name: "garlic" },
+  ],
 };
 
 function addPantryProducts(...names: string[]) {
@@ -151,7 +154,9 @@ describe("Recipe discovery page (US10)", () => {
 
   it("tells the user when nothing needs to be bought", async () => {
     addPantryProducts("Rice", "Tomato");
-    searchMock.mockResolvedValue([{ ...recipe, missingIngredients: [] }]);
+    searchMock.mockResolvedValue([
+      { ...recipe, ingredients: [{ name: "rice" }, { name: "tomato" }] },
+    ]);
 
     const wrapper = mountPage();
     await wrapper.get('[data-testid="recipe-search"]').trigger("click");
