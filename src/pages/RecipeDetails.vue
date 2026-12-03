@@ -22,14 +22,20 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { getPantryIngredients, isInPantry } from '@/lib/pantry-ingredients';
+import {
+  getPantryIngredients,
+  isInPantry,
+  withSearchPantryMatch,
+} from '@/lib/pantry-ingredients';
 import { usePantryStore } from '@/stores/pantry';
+import { useRecipeSearchStore } from '@/stores/recipeSearch';
 import type { Recipe, RecipeIngredient } from '@/types/recipe';
 
 type DetailsStatus = 'loading' | 'success' | 'error';
 
 const route = useRoute();
 const { products } = storeToRefs(usePantryStore());
+const { recipes: searchResults } = storeToRefs(useRecipeSearchStore());
 
 const recipe = ref<Recipe | null>(null);
 const status = ref<DetailsStatus>('loading');
@@ -41,12 +47,22 @@ const pantryIngredients = computed(() =>
   getPantryIngredients(products.value),
 );
 
-const ingredients = computed(() =>
-  (recipe.value?.ingredients ?? []).map((ingredient) => ({
+// Use the pantry match Spoonacular gave for this recipe in the search; if the
+// page was opened directly (no search results), compare names instead.
+const ingredients = computed(() => {
+  const searched = searchResults.value.find(
+    (result) => result.id === recipe.value?.id,
+  );
+
+  return withSearchPantryMatch(
+    recipe.value?.ingredients ?? [],
+    searched?.ingredients ?? [],
+  ).map((ingredient) => ({
     ...ingredient,
-    inPantry: isInPantry(ingredient.name, pantryIngredients.value),
-  })),
-);
+    inPantry:
+      ingredient.inPantry ?? isInPantry(ingredient.name, pantryIngredients.value),
+  }));
+});
 
 const ingredientsInPantry = computed(
   () => ingredients.value.filter((ingredient) => ingredient.inPantry).length,

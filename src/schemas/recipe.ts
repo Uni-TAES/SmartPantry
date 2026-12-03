@@ -7,6 +7,9 @@ export const recipeIngredientSchema = z.object({
   amount: z.number().optional(),
   unit: z.string().optional(),
   image: z.string().optional(),
+  // US10 - set by the recipe search: true when Spoonacular matched this
+  // ingredient to a pantry product, false when it is missing.
+  inPantry: z.boolean().optional(),
 });
 
 export const recipeSchema = z.object({

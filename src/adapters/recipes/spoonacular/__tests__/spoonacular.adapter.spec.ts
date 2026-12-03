@@ -65,10 +65,10 @@ describe("Spoonacular adapter", () => {
         sourceUrl: "https://example.com/tomato-rice",
         readyInMinutes: 25,
         servings: 2,
-        // The repeated "onion" is listed only once.
+        // Spoonacular's pantry match is kept; the repeated "onion" is listed once.
         ingredients: [
-          { id: 1, name: "rice", amount: undefined, unit: undefined, image: undefined },
-          { id: 2, name: "onion", amount: undefined, unit: undefined, image: undefined },
+          { id: 1, name: "rice", amount: undefined, unit: undefined, image: undefined, inPantry: true },
+          { id: 2, name: "onion", amount: undefined, unit: undefined, image: undefined, inPantry: false },
         ],
       },
     ]);

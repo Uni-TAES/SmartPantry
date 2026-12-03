@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import type { Recipe } from "@/types/recipe";
 import type { RecipeProvider } from "@/adapters/recipes/recipe-provider";
 import { usePantryStore } from "@/stores/pantry";
+import { useRecipeSearchStore } from "@/stores/recipeSearch";
 import RecipeDetails from "../RecipeDetails.vue";
 
 const { getByIdMock } = vi.hoisted(() => ({
@@ -132,6 +133,29 @@ describe("Recipe details page (US10)", () => {
     expect(ingredients[1]!.text()).toContain("In pantry");
     expect(ingredients[2]!.text()).toContain("0.5 onion");
     expect(ingredients[2]!.text()).toContain("Missing");
+    expect(wrapper.get('[data-testid="recipe-details-pantry-count"]').text()).toBe(
+      "You have 2 of 3 ingredients in your pantry.",
+    );
+  });
+
+  it("uses the pantry match from the search results when there is one", async () => {
+    addPantryProducts("Rice");
+    useRecipeSearchStore().setResults([
+      {
+        ...recipe,
+        ingredients: [
+          { id: 1, name: "rice", inPantry: true },
+          // Spoonacular knew the user's tomatoes count, even with another name.
+          { id: 2, name: "tomatoes", inPantry: true },
+          { id: 3, name: "onion", inPantry: false },
+        ],
+      },
+    ]);
+    getByIdMock.mockResolvedValue(recipe);
+
+    const { wrapper } = await mountPage();
+    await flushPromises();
+
     expect(wrapper.get('[data-testid="recipe-details-pantry-count"]').text()).toBe(
       "You have 2 of 3 ingredients in your pantry.",
     );

@@ -23,10 +23,10 @@ const recipe: RecipeType = {
   image: "https://img.spoonacular.com/42.jpg",
   summary: "A quick and easy dish.",
   ingredients: [
-    { name: "rice" },
-    { name: "tomatoes" },
-    { name: "onion" },
-    { name: "garlic" },
+    { id: 1, name: "rice", inPantry: true },
+    { id: 2, name: "tomatoes", inPantry: true },
+    { id: 3, name: "onion", inPantry: false },
+    { id: 4, name: "garlic", inPantry: false },
   ],
 };
 
@@ -152,10 +152,41 @@ describe("Recipe discovery page (US10)", () => {
     expect(card.find('[data-testid="recipe-card-nothing-missing"]').exists()).toBe(false);
   });
 
+  it("trusts Spoonacular's match over the ingredient name", async () => {
+    addPantryProducts("Egg");
+    searchMock.mockResolvedValue([
+      {
+        ...recipe,
+        ingredients: [
+          { id: 1123, name: "eggs", inPantry: true },
+          { id: 11209, name: "eggplant", inPantry: false },
+        ],
+      },
+    ]);
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+
+    const card = wrapper.get('[data-testid="recipe-card"]');
+    expect(card.get('[data-testid="recipe-card-used"]').text()).toBe(
+      "Uses 1 of your ingredients",
+    );
+    expect(card.get('[data-testid="recipe-card-missing"]').text()).toBe(
+      "Missing 1: eggplant",
+    );
+  });
+
   it("tells the user when nothing needs to be bought", async () => {
     addPantryProducts("Rice", "Tomato");
     searchMock.mockResolvedValue([
-      { ...recipe, ingredients: [{ name: "rice" }, { name: "tomato" }] },
+      {
+        ...recipe,
+        ingredients: [
+          { name: "rice", inPantry: true },
+          { name: "tomato", inPantry: true },
+        ],
+      },
     ]);
 
     const wrapper = mountPage();

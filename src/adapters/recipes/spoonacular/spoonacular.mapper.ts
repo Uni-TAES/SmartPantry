@@ -19,6 +19,7 @@ type SpoonacularIngredient = {
   amount?: number;
   unit?: string;
   image?: string | null;
+  inPantry?: boolean;
 };
 
 // Spoonacular marks recipe lines it could not recognise (e.g. "other things
@@ -46,6 +47,7 @@ function mapIngredient(ingredient: SpoonacularIngredient): RecipeIngredient {
     amount: ingredient.amount,
     unit: ingredient.unit,
     image: ingredient.image ?? undefined,
+    inPantry: ingredient.inPantry,
   };
 }
 
@@ -54,9 +56,11 @@ export function mapSpoonacularRecipe(
 ): Recipe {
   // `unusedIngredients` are pantry products the recipe does NOT use,
   // so they are not part of the recipe's ingredients.
+  // Spoonacular already matched the recipe against the pantry:
+  // used = the user has it, missed = the user needs to buy it.
   const ingredients = [
-    ...recipe.usedIngredients,
-    ...recipe.missedIngredients,
+    ...recipe.usedIngredients.map((ingredient) => ({ ...ingredient, inPantry: true })),
+    ...recipe.missedIngredients.map((ingredient) => ({ ...ingredient, inPantry: false })),
   ];
 
   return {

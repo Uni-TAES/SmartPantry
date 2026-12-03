@@ -4,6 +4,7 @@ import {
   getPantryIngredients,
   isInPantry,
   splitIngredientsByPantry,
+  withSearchPantryMatch,
 } from "../pantry-ingredients";
 
 function product(name: string): Product {
@@ -43,6 +44,13 @@ describe("isInPantry", () => {
     expect(isInPantry("whole milk", ["Milk"])).toBe(true);
   });
 
+  it("matches whole words only", () => {
+    expect(isInPantry("eggplant", ["Egg"])).toBe(false);
+    expect(isInPantry("peanut butter", ["Peanut"])).toBe(true);
+    expect(isInPantry("large eggs", ["Egg"])).toBe(true);
+    expect(isInPantry("tomatoes", ["Tomato"])).toBe(true);
+  });
+
   it("returns false when the ingredient is not in the pantry", () => {
     expect(isInPantry("flour", ["Egg", "Milk"])).toBe(false);
     expect(isInPantry("flour", [])).toBe(false);
@@ -62,5 +70,42 @@ describe("splitIngredientsByPantry", () => {
         ["Egg", "Milk"],
       ),
     ).toEqual({ inPantry: ["eggs", "milk"], missing: ["brown sugar", "vanilla"] });
+  });
+});
+
+describe("splitIngredientsByPantry with Spoonacular's match", () => {
+  it("uses inPantry when it is set and the name comparison otherwise", () => {
+    expect(
+      splitIngredientsByPantry(
+        [
+          { name: "eggplant", inPantry: false },
+          { name: "huevos", inPantry: true },
+          { name: "milk" },
+        ],
+        ["Egg", "Milk"],
+      ),
+    ).toEqual({ inPantry: ["huevos", "milk"], missing: ["eggplant"] });
+  });
+});
+
+describe("withSearchPantryMatch", () => {
+  it("copies the search match by ingredient id, then by name", () => {
+    expect(
+      withSearchPantryMatch(
+        [
+          { id: 1, name: "large eggs" },
+          { name: "Sugar" },
+          { id: 3, name: "salt" },
+        ],
+        [
+          { id: 1, name: "eggs", inPantry: true },
+          { name: "sugar", inPantry: false },
+        ],
+      ),
+    ).toEqual([
+      { id: 1, name: "large eggs", inPantry: true },
+      { name: "Sugar", inPantry: false },
+      { id: 3, name: "salt" },
+    ]);
   });
 });
