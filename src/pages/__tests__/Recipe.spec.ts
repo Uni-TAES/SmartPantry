@@ -428,6 +428,35 @@ describe("Recipe discovery page (US10)", () => {
       expect(titles).toEqual(["Milk pudding", "Plain rice", "Rice bowl"]);
     });
 
+    it("marks an expiring product even when Spoonacular did not match it", async () => {
+      addPantryProductsExpiring([{ name: "Chicken", expiresInDays: 1 }]);
+      searchMock.mockResolvedValue([
+        {
+          ...recipe,
+          title: "Easy Chicken Pot Pie",
+          ingredients: [
+            { id: 5006, name: "boned chicken", inPantry: false },
+            { id: 6016, name: "cream of chicken", inPantry: false },
+          ],
+        },
+      ]);
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      const card = wrapper.get('[data-testid="recipe-card"]');
+      expect(card.get('[data-testid="recipe-card-used"]').text()).toBe(
+        "Uses 1 of your ingredients",
+      );
+      expect(card.get('[data-testid="recipe-card-missing"]').text()).toBe(
+        "Missing 1: cream of chicken",
+      );
+      expect(card.get('[data-testid="recipe-card-expiring"]').text()).toContain(
+        "Uses expiring: boned chicken",
+      );
+    });
+
     it("does not mark products that expire later than 48 hours", async () => {
       addPantryProductsExpiring([{ name: "Milk", expiresInDays: 5 }]);
       searchMock.mockResolvedValue([withExpiring]);

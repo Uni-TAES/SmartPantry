@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Product } from "@/schemas/product";
 import {
   getPantryIngredients,
+  hasIngredient,
   isInPantry,
   findExpiringIngredients,
   rankByExpiringIngredients,
@@ -80,7 +81,7 @@ describe("splitIngredientsByPantry", () => {
 });
 
 describe("splitIngredientsByPantry with Spoonacular's match", () => {
-  it("uses inPantry when it is set and the name comparison otherwise", () => {
+  it("uses Spoonacular's match and the name comparison", () => {
     expect(
       splitIngredientsByPantry(
         [
@@ -94,6 +95,37 @@ describe("splitIngredientsByPantry with Spoonacular's match", () => {
       inPantry: [{ name: "huevos", inPantry: true }, { name: "milk" }],
       missing: [{ name: "eggplant", inPantry: false }],
     });
+  });
+});
+
+describe("hasIngredient", () => {
+  it("trusts Spoonacular when it says the user has the ingredient", () => {
+    expect(hasIngredient({ name: "huevos", inPantry: true }, ["Egg"])).toBe(true);
+  });
+
+  it("catches ingredients Spoonacular did not match to the pantry product", () => {
+    expect(hasIngredient({ name: "boned chicken", inPantry: false }, ["Chicken"])).toBe(true);
+    expect(hasIngredient({ name: "whole chicken", inPantry: false }, ["Chicken"])).toBe(true);
+    expect(hasIngredient({ name: "chicken breasts", inPantry: false }, ["Chicken"])).toBe(true);
+    expect(hasIngredient({ name: "whole milk", inPantry: false }, ["Milk"])).toBe(true);
+  });
+
+  it("does not count a derived product as the pantry product", () => {
+    expect(hasIngredient({ name: "chicken broth", inPantry: false }, ["Chicken"])).toBe(false);
+    expect(hasIngredient({ name: "cream of chicken", inPantry: false }, ["Chicken"])).toBe(false);
+    expect(hasIngredient({ name: "coconut milk", inPantry: false }, ["Milk"])).toBe(false);
+    expect(hasIngredient({ name: "garlic powder", inPantry: false }, ["Garlic"])).toBe(false);
+    expect(hasIngredient({ name: "peanut butter", inPantry: false }, ["Peanut"])).toBe(false);
+  });
+
+  it("counts a derived product when the pantry product is that product", () => {
+    expect(hasIngredient({ name: "chicken broth", inPantry: false }, ["Chicken broth"])).toBe(true);
+    expect(hasIngredient({ name: "coconut milk" }, ["Coconut milk"])).toBe(true);
+  });
+
+  it("still keeps different ingredients apart", () => {
+    expect(hasIngredient({ name: "eggplant", inPantry: false }, ["Egg"])).toBe(false);
+    expect(hasIngredient({ name: "flour" }, ["Egg", "Milk"])).toBe(false);
   });
 });
 
