@@ -3,6 +3,13 @@ import {
     type RecipeGenerationRequest,
 } from "@/schemas/recipe-generation";
 
+export class RecipeGenerationError extends Error {
+    constructor(public readonly status: number) {
+        super(`Recipe generation failed (${status}).`);
+        this.name = "RecipeGenerationError";
+    }
+}
+
 export async function generateRecipe(request: RecipeGenerationRequest) {
     const response = await fetch("/api/recipes/generate", {
         method: "POST",
@@ -11,7 +18,7 @@ export async function generateRecipe(request: RecipeGenerationRequest) {
     });
 
     if (!response.ok) {
-        throw new Error(`Recipe generation failed (${response.status}).`);
+        throw new RecipeGenerationError(response.status);
     }
 
     return generatedRecipeSchema.parse(await response.json());

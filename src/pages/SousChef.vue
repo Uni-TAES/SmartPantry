@@ -9,7 +9,10 @@ import {
     type GeneratedRecipe,
 } from "@/schemas/recipe-generation";
 
-import { generateRecipe } from "@/services/recipe-generation.service";
+import {
+    generateRecipe,
+    RecipeGenerationError,
+} from "@/services/recipe-generation.service";
 
 import { Badge } from "@/components/ui/badge";
 import { expirationNow } from "@/composables/useExpirationClock";
@@ -21,6 +24,7 @@ const selectedProductIds = ref<string[]>([]);
 const recipe = ref<GeneratedRecipe | null>(null);
 
 const generationError = ref("");
+const canRetryGeneration = ref(false);
 
 const isGenerating = ref(false);
 
@@ -68,6 +72,7 @@ async function generate() {
     }
 
     generationError.value = "";
+    canRetryGeneration.value = false;
     recipe.value = null;
 
     const result = recipeGenerationRequestSchema.safeParse({
@@ -88,8 +93,14 @@ async function generate() {
 
     try {
         recipe.value = await generateRecipe(result.data);
-    } catch {
-        generationError.value = "Could not generate the recipe. Please try again.";
+    } catch (error) {
+        canRetryGeneration.value = true;
+
+        if (error instanceof RecipeGenerationError && error.status === 504) {
+            generationError.value = "Recipe generation timed out. Please try again.";
+        } else {
+            generationError.value = "Could not generate the recipe. Please try again.";
+        }
     } finally {
         isGenerating.value = false;
     }
@@ -154,7 +165,7 @@ async function generate() {
         <Button class="mt-6" data-testid="sous-chef-generate"
             :disabled="isGenerating || !activeProfile || selectedProducts.length === 0 || !hasValidServings"
             @click="generate">
-            {{ isGenerating ? "Generating…" : "Generate recipe" }}
+            {{ isGenerating ? "Generating…" : canRetryGeneration ? "Try again" : "Generate recipe" }}
         </Button>
 
         <p v-if="generationError" class="mt-3 text-destructive" role="alert">
