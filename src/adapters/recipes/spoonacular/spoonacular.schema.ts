@@ -32,3 +32,27 @@ export const spoonacularSearchResponseSchema = z.object({
 export type SpoonacularRecipe = z.infer<
   typeof spoonacularRecipeSchema
 >;
+
+// GET /recipes/{id}/information - full recipe with every ingredient.
+const spoonacularExtendedIngredientSchema = z.object({
+  id: z.number().optional(),
+  name: z.string(),
+  amount: z.number().optional(),
+  unit: z.string().optional(),
+  image: z.string().nullable().optional(),
+});
+
+export const spoonacularRecipeInformationSchema = z.object({
+  id: z.number(),
+  title: z.string(),
+  image: z.url().optional(),
+  summary: z.string().optional(),
+  sourceUrl: z.url().optional(),
+  readyInMinutes: z.number().optional(),
+  servings: z.number().optional(),
+  extendedIngredients: z.array(spoonacularExtendedIngredientSchema).default([]),
+});
+
+export type SpoonacularRecipeInformation = z.infer<
+  typeof spoonacularRecipeInformationSchema
+>;

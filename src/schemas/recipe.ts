@@ -7,6 +7,9 @@ export const recipeIngredientSchema = z.object({
   amount: z.number().optional(),
   unit: z.string().optional(),
   image: z.string().optional(),
+  // US10 - set by the recipe search: true when Spoonacular matched this
+  // ingredient to a pantry product, false when it is missing.
+  inPantry: z.boolean().optional(),
 });
 
 export const recipeSchema = z.object({
@@ -18,9 +21,6 @@ export const recipeSchema = z.object({
   readyInMinutes: z.number().optional(),
   servings: z.number().optional(),
   ingredients: z.array(recipeIngredientSchema),
-  // US10 - names of the recipe ingredients the user has / does not have.
-  usedIngredients: z.array(z.string()).default([]),
-  missingIngredients: z.array(z.string()).default([]),
 });
 
 export const recipeSearchFiltersSchema = z.object({

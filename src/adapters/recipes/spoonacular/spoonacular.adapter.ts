@@ -4,8 +4,14 @@ import type { Recipe, RecipeSearchFilters } from '@/types/recipe';
 
 import type { RecipeProvider } from '../recipe-provider';
 import { createSpoonacularClient } from './spoonacular.client';
-import { mapSpoonacularRecipe } from './spoonacular.mapper';
-import { spoonacularSearchResponseSchema } from './spoonacular.schema';
+import {
+  mapSpoonacularRecipe,
+  mapSpoonacularRecipeInformation,
+} from './spoonacular.mapper';
+import {
+  spoonacularRecipeInformationSchema,
+  spoonacularSearchResponseSchema,
+} from './spoonacular.schema';
 
 export function createSpoonacularAdapter(
   apiKey: string,
@@ -21,6 +27,9 @@ export function createSpoonacularAdapter(
         fillIngredients: 'true',
         addRecipeInformation: 'true',
         sort: 'max-used-ingredients',
+        // Count staples (sugar, salt, oil...) as missing too, so the card
+        // matches the full ingredient list on the recipe page.
+        ignorePantry: 'false',
       };
 
       if (validatedFilters.ingredients.length) {
@@ -51,6 +60,17 @@ export function createSpoonacularAdapter(
         spoonacularSearchResponseSchema.parse(response);
 
       return parsedResponse.results.map(mapSpoonacularRecipe);
+    },
+
+    async getById(id: string): Promise<Recipe> {
+      const response = await client.get<unknown>(
+        `/recipes/${encodeURIComponent(id)}/information`,
+        {},
+      );
+
+      return mapSpoonacularRecipeInformation(
+        spoonacularRecipeInformationSchema.parse(response),
+      );
     },
   };
 }

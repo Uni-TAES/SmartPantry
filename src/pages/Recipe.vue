@@ -2,36 +2,49 @@
   setup
   lang="ts"
 >
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { RouterLink } from 'vue-router';
 import {
   Check,
+  CheckCircle2,
   ChefHat,
   Clock,
+  Hourglass,
+  ListPlus,
   Loader2,
   RotateCcw,
   ShoppingCart,
   Users,
 } from 'lucide-vue-next';
 
-import { createSpoonacularAdapter } from '@/adapters/recipes/spoonacular/spoonacular.adapter';
+import {
+  getRecipeErrorMessage,
+  getRecipeProvider,
+  MISSING_API_KEY_MESSAGE,
+} from '@/adapters/recipes';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { getPantryIngredients } from '@/lib/pantry-ingredients';
+import { useAddMissingIngredients } from '@/composables/useAddMissingIngredients';
+import {
+  findExpiringIngredients,
+  getPantryIngredients,
+  rankByExpiringIngredients,
+  splitIngredientsByPantry,
+} from '@/lib/pantry-ingredients';
 import { usePantryStore } from '@/stores/pantry';
 import { useProfileStore } from '@/stores/profile';
-import type { Recipe } from '@/types/recipe';
-
-type SearchStatus = 'idle' | 'loading' | 'success' | 'error';
+import { useRecipeSearchStore } from '@/stores/recipeSearch';
 
 const profileStore = useProfileStore();
 const pantryStore = usePantryStore();
+const recipeSearchStore = useRecipeSearchStore();
 
 const { profiles, activeProfileId } = storeToRefs(profileStore);
 const { products } = storeToRefs(pantryStore);
+const { recipes, status, errorMessage } = storeToRefs(recipeSearchStore);
 
 const activeProfile = computed(
   () =>
@@ -53,53 +66,76 @@ const pantryIngredients = computed(() =>
   getPantryIngredients(products.value),
 );
 
-const recipes = ref<Recipe[]>([]);
-const status = ref<SearchStatus>('idle');
-const errorMessage = ref('');
+// Each recipe with the ingredients the user has / is missing.
+// US23 - pantry products expiring within 48 hours (same rule as the alerts).
+const expiringPantryIngredients = computed(() =>
+  getPantryIngredients(pantryStore.expiringSoon),
+);
+
+// Each recipe with the ingredients the user has / is missing / has expiring.
+// US23 - recipes that use expiring ingredients are shown first.
+const recipeCards = computed(() =>
+  rankByExpiringIngredients(
+    recipes.value.map((recipe) => {
+      const split = splitIngredientsByPantry(
+        recipe.ingredients,
+        pantryIngredients.value,
+      );
+
+      return {
+        recipe,
+        ...split,
+        expiring: findExpiringIngredients(
+          split.inPantry,
+          expiringPantryIngredients.value,
+        ),
+      };
+    }),
+  ),
+);
 
 const isLoading = computed(() => status.value === 'loading');
 const hasNoResults = computed(
   () => status.value === 'success' && recipes.value.length === 0,
 );
 
-const apiKey = import.meta.env.VITE_SPOONACULAR_API_KEY;
+// US55 - add a recipe's missing ingredients to the shopping list.
+const { addMissing, message, isError, isMessageVisible } =
+  useAddMissingIngredients();
 
-const provider = apiKey
-  ? createSpoonacularAdapter(apiKey)
-  : null;
+const provider = getRecipeProvider();
 
 async function searchRecipes() {
   if (isLoading.value) return;
 
-  errorMessage.value = '';
-  recipes.value = [];
-
   if (!pantryIngredients.value.length) {
-    status.value = 'idle';
+    recipeSearchStore.reset();
     return;
   }
 
   if (!provider) {
-    status.value = 'error';
-    errorMessage.value =
-      'The recipe service is not configured. Check the Spoonacular API key in your .env.local file.';
+    recipeSearchStore.setError(MISSING_API_KEY_MESSAGE);
     return;
   }
 
-  status.value = 'loading';
+  recipeSearchStore.startSearch();
 
   try {
-    recipes.value = await provider.search({
-      ingredients: pantryIngredients.value,
-      intolerances: allergies.value,
-      excludeIngredients: excludedIngredients.value,
-      number: 12,
-    });
-    status.value = 'success';
-  } catch {
-    status.value = 'error';
-    errorMessage.value =
-      'We could not load recipes right now. Check your connection and try again.';
+    recipeSearchStore.setResults(
+      await provider.search({
+        ingredients: pantryIngredients.value,
+        intolerances: allergies.value,
+        excludeIngredients: excludedIngredients.value,
+        number: 12,
+      }),
+    );
+  } catch (error) {
+    recipeSearchStore.setError(
+      getRecipeErrorMessage(
+        error,
+        'We could not load recipes right now. Check your connection and try again.',
+      ),
+    );
   }
 }
 </script>
@@ -240,7 +276,7 @@ async function searchRecipes() {
 
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Card
-          v-for="recipe in recipes"
+          v-for="{ recipe, inPantry, missing, expiring } in recipeCards"
           :key="recipe.id"
           class="gap-0 overflow-hidden py-0"
           data-testid="recipe-card"
@@ -260,6 +296,24 @@ async function searchRecipes() {
             >
               {{ recipe.title }}
             </h3>
+
+            <!-- US23 - uses ingredients expiring within 48 hours -->
+            <div
+              v-if="expiring.length"
+              class="flex items-start gap-2"
+              data-testid="recipe-card-expiring"
+            >
+              <Badge
+                class="shrink-0 border-amber-500/50 bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+              >
+                <Hourglass />
+                Use soon
+              </Badge>
+              <span class="text-sm text-amber-900 dark:text-amber-200">
+                Uses expiring:
+                {{ expiring.map((ingredient) => ingredient.name).join(', ') }}
+              </span>
+            </div>
 
             <p
               v-if="recipe.summary"
@@ -296,18 +350,18 @@ async function searchRecipes() {
                 data-testid="recipe-card-used"
               >
                 <Check class="size-4 text-green-600" />
-                Uses {{ recipe.usedIngredients.length }} of your ingredients
+                Uses {{ inPantry.length }} of your ingredients
               </p>
 
               <p
-                v-if="recipe.missingIngredients.length"
+                v-if="missing.length"
                 class="flex items-start gap-1 text-muted-foreground"
                 data-testid="recipe-card-missing"
               >
                 <ShoppingCart class="mt-0.5 size-4 shrink-0" />
                 <span>
-                  Missing {{ recipe.missingIngredients.length }}:
-                  {{ recipe.missingIngredients.join(', ') }}
+                  Missing {{ missing.length }}:
+                  {{ missing.map((ingredient) => ingredient.name).join(', ') }}
                 </span>
               </p>
 
@@ -320,18 +374,48 @@ async function searchRecipes() {
               </p>
             </div>
 
-            <a
-              v-if="recipe.sourceUrl"
-              :href="recipe.sourceUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-sm text-primary underline"
-            >
-              View recipe
-            </a>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <RouterLink
+                :to="`/recipes/${recipe.id}`"
+                class="text-sm text-primary underline"
+                data-testid="recipe-card-link"
+              >
+                View recipe
+              </RouterLink>
+
+              <Button
+                variant="outline"
+                size="sm"
+                :disabled="!missing.length"
+                :title="missing.length ? undefined : 'You already have every ingredient'"
+                data-testid="recipe-card-add-missing"
+                @click="addMissing(missing)"
+              >
+                <ListPlus />
+                Add missing to list
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>
     </section>
+
+    <!-- US55 - shopping list confirmation -->
+    <Alert
+      v-if="isMessageVisible"
+      :variant="isError ? 'destructive' : 'default'"
+      class="fixed bottom-24 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 shadow-lg sm:bottom-6"
+      :class="isError ? '' : 'border-green-500/50 text-green-700 dark:text-green-400'"
+      role="status"
+      data-testid="recipe-shopping-list-message"
+    >
+      <CheckCircle2 v-if="!isError" class="size-4" />
+      <AlertDescription :class="isError ? '' : 'text-green-700 dark:text-green-400'">
+        {{ message }}
+        <RouterLink v-if="!isError" to="/shopping-list" class="underline">
+          View list
+        </RouterLink>
+      </AlertDescription>
+    </Alert>
   </div>
 </template>
