@@ -6,6 +6,7 @@ import type { RecipeProvider } from "@/adapters/recipes/recipe-provider";
 import { usePantryStore } from "@/stores/pantry";
 import { SpoonacularApiError } from "@/adapters/recipes/spoonacular/spoonacular.client";
 import { useShoppingListStore } from "@/stores/shoppingList";
+import { useProfileStore } from "@/stores/profile";
 import Recipe from "../Recipe.vue";
 
 const { searchMock } = vi.hoisted(() => ({
@@ -63,6 +64,27 @@ function addPantryProductsExpiring(products: { name: string; expiresInDays: numb
   });
 }
 
+function setActiveProfile(dietaryLifestyle: string, allergies: string[] = []) {
+  useProfileStore().$patch({
+    profiles: [
+      {
+        id: "p1",
+        name: "Home",
+        servingCount: 2,
+        dietaryLifestyle,
+        allergies,
+        noAllergies: allergies.length === 0,
+        excludedIngredients: [],
+        noExcludedIngredients: true,
+        isDefault: true,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    ],
+    activeProfileId: "p1",
+  });
+}
+
 function mountPage() {
   return mount(Recipe, {
     global: {
@@ -113,6 +135,39 @@ describe("Recipe discovery page (US10)", () => {
     expect(searchMock).toHaveBeenCalledWith(
       expect.objectContaining({ ingredients: ["Rice", "Tomato"] }),
     );
+  });
+
+  describe("profile dietary lifestyle", () => {
+    it.each([
+      ["Vegetarian", ["vegetarian"]],
+      ["Vegan", ["vegan"]],
+    ])("only searches %s recipes for a %s profile", async (lifestyle, diets) => {
+      addPantryProducts("Rice");
+      setActiveProfile(lifestyle, ["Peanut"]);
+      searchMock.mockResolvedValue([recipe]);
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      expect(searchMock).toHaveBeenCalledWith(
+        expect.objectContaining({ diets, intolerances: ["Peanut"] }),
+      );
+      expect(wrapper.get('[data-testid="recipe-diet"]').text()).toBe(`Diet: ${lifestyle}`);
+    });
+
+    it("does not filter by diet when the profile has no dietary lifestyle", async () => {
+      addPantryProducts("Rice");
+      setActiveProfile("None");
+      searchMock.mockResolvedValue([recipe]);
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      expect(searchMock).toHaveBeenCalledWith(expect.objectContaining({ diets: [] }));
+      expect(wrapper.find('[data-testid="recipe-diet"]').exists()).toBe(false);
+    });
   });
 
   it("shows a loading state while recipes are being fetched", async () => {

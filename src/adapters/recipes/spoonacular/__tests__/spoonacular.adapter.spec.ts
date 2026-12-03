@@ -74,6 +74,31 @@ describe("Spoonacular adapter", () => {
     ]);
   });
 
+  it("sends the profile diet and restrictions to Spoonacular", async () => {
+    const fetchMock = mockFetch({ results: [], offset: 0, number: 0, totalResults: 0 });
+
+    await createSpoonacularAdapter("test-key").search({
+      ingredients: ["Rice"],
+      diets: ["vegetarian"],
+      intolerances: ["Peanut"],
+      excludeIngredients: ["Mushroom"],
+      number: 12,
+    });
+
+    const url = fetchMock.mock.calls[0]![0];
+    expect(url.searchParams.get("diet")).toBe("vegetarian");
+    expect(url.searchParams.get("intolerances")).toBe("Peanut");
+    expect(url.searchParams.get("excludeIngredients")).toBe("Mushroom");
+  });
+
+  it("does not send a diet when the profile has none", async () => {
+    const fetchMock = mockFetch({ results: [], offset: 0, number: 0, totalResults: 0 });
+
+    await createSpoonacularAdapter("test-key").search({ ingredients: ["Rice"], diets: [], number: 12 });
+
+    expect(fetchMock.mock.calls[0]![0].searchParams.has("diet")).toBe(false);
+  });
+
   it("does not add unused pantry products to the recipe ingredients", async () => {
     mockFetch({
       results: [

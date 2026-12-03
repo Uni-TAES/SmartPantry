@@ -53,6 +53,14 @@ const activeProfile = computed(
     ) ?? null,
 );
 
+// Spoonacular's diet names are the profile lifestyles in lower case
+// (vegetarian, vegan); "None" means no diet filter.
+const dietaryLifestyle = computed(() => {
+  const lifestyle = activeProfile.value?.dietaryLifestyle;
+
+  return lifestyle && lifestyle !== 'None' ? lifestyle : null;
+});
+
 const allergies = computed(
   () => activeProfile.value?.allergies ?? [],
 );
@@ -124,6 +132,9 @@ async function searchRecipes() {
     recipeSearchStore.setResults(
       await provider.search({
         ingredients: pantryIngredients.value,
+        diets: dietaryLifestyle.value
+          ? [dietaryLifestyle.value.toLowerCase()]
+          : [],
         intolerances: allergies.value,
         excludeIngredients: excludedIngredients.value,
         number: 12,
@@ -186,10 +197,13 @@ async function searchRecipes() {
         </p>
 
         <div
-          v-if="allergies.length || excludedIngredients.length"
+          v-if="dietaryLifestyle || allergies.length || excludedIngredients.length"
           class="space-y-1 text-sm text-muted-foreground"
           data-testid="recipe-restrictions"
         >
+          <p v-if="dietaryLifestyle" data-testid="recipe-diet">
+            Diet: {{ dietaryLifestyle }}
+          </p>
           <p v-if="allergies.length">
             Avoiding allergies: {{ allergies.join(', ') }}
           </p>
