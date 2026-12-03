@@ -1,5 +1,7 @@
 import {
     generatedRecipeSchema,
+    recipeGenerationResultSchema,
+    type RecipeGenerationResult,
     type RecipeGenerationRequest,
 } from "@/schemas/recipe-generation";
 
@@ -10,7 +12,7 @@ export class RecipeGenerationError extends Error {
     }
 }
 
-export async function generateRecipe(request: RecipeGenerationRequest) {
+export async function generateRecipe(request: RecipeGenerationRequest,): Promise<RecipeGenerationResult> {
     const response = await fetch("/api/recipes/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -21,5 +23,15 @@ export async function generateRecipe(request: RecipeGenerationRequest) {
         throw new RecipeGenerationError(response.status);
     }
 
-    return generatedRecipeSchema.parse(await response.json());
+    const body: unknown = await response.json();
+    const result = recipeGenerationResultSchema.safeParse(body);
+
+    if (result.success) {
+        return result.data;
+    }
+
+    return {
+        status: "generated",
+        recipe: generatedRecipeSchema.parse(body),
+    };
 }

@@ -45,12 +45,15 @@ it("generates and displays a recipe from the selected ingredients and active pro
     }
 
     vi.mocked(generateRecipe).mockResolvedValueOnce({
-        title: "Lemon rice",
-        servings: 2,
-        preparationTime: 5,
-        cookingTime: 15,
-        ingredients: [{ name: "Rice", quantity: 150, unit: "g" }],
-        instructions: ["Cook the rice."],
+        status: "generated",
+        recipe: {
+            title: "Lemon rice",
+            servings: 2,
+            preparationTime: 5,
+            cookingTime: 15,
+            ingredients: [{ name: "Rice", quantity: 150, unit: "g" }],
+            instructions: ["Cook the rice."],
+        },
     });
 
     const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
@@ -136,12 +139,15 @@ it.each([
     vi.mocked(generateRecipe).mockRejectedValueOnce(error);
 
     vi.mocked(generateRecipe).mockResolvedValueOnce({
-        title: "Lemon rice",
-        servings: 2,
-        preparationTime: 5,
-        cookingTime: 15,
-        ingredients: [{ name: "Rice", quantity: 150, unit: "g" }],
-        instructions: ["Cook the rice."],
+        status: "generated",
+        recipe: {
+            title: "Lemon rice",
+            servings: 2,
+            preparationTime: 5,
+            cookingTime: 15,
+            ingredients: [{ name: "Rice", quantity: 150, unit: "g" }],
+            instructions: ["Cook the rice."],
+        },
     });
 
     const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
@@ -189,4 +195,65 @@ it.each([
     }
 
 
+});
+
+it("suggests changing ingredients when no recipe can be made", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    useProfileStore().createProfile({
+        name: "Test household",
+        servingCount: 4,
+        dietaryLifestyle: "Vegan",
+        allergies: ["Peanuts"],
+        noAllergies: false,
+        excludedIngredients: ["Onion"],
+        noExcludedIngredients: false,
+    });
+
+    const pantryStore = usePantryStore();
+    pantryStore.addProduct({
+        name: "Rice",
+        storage: "Pantry",
+        quantity: "1",
+        measurementUnit: "unit",
+        expirationDate: null,
+    });
+
+    vi.mocked(generateRecipe).mockReset();
+    vi.mocked(generateRecipe).mockResolvedValueOnce({ status: "no_recipe" });
+
+    const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
+
+    try {
+        const ingredient = wrapper.get<HTMLInputElement>(
+            '[data-testid^="sous-chef-ingredient-"]',
+        );
+        const servingsInput = wrapper.get<HTMLInputElement>(
+            '[data-testid="sous-chef-servings"]',
+        );
+        const button = wrapper.get('[data-testid="sous-chef-generate"]');
+
+        await ingredient.setValue(true);
+        await servingsInput.setValue("2");
+        await button.trigger("click");
+        await flushPromises();
+
+        expect(generateRecipe).toHaveBeenCalledExactlyOnceWith({
+            ingredients: ["Rice"],
+            servings: 2,
+            dietaryLifestyle: "Vegan",
+            allergies: ["Peanuts"],
+            excludedIngredients: ["Onion"],
+        });
+        expect(wrapper.get('[role="alert"]').text()).toContain(
+            "Try adding or changing ingredients.",
+        );
+        expect(wrapper.find('[data-testid="sous-chef-result"]').exists()).toBe(false);
+        expect(ingredient.element.checked).toBe(true);
+        expect(servingsInput.element.value).toBe("2");
+        expect(button.text()).toBe("Generate recipe");
+    } finally {
+        wrapper.unmount();
+    }
 });

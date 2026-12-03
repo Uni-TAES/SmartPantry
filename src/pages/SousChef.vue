@@ -92,7 +92,15 @@ async function generate() {
     isGenerating.value = true;
 
     try {
-        recipe.value = await generateRecipe(result.data);
+        const generation = await generateRecipe(result.data);
+
+        if (generation.status === "no_recipe") {
+            generationError.value =
+                "No recipe could be made with these ingredients and restrictions. Try adding or changing ingredients.";
+            return;
+        }
+
+        recipe.value = generation.recipe;
     } catch (error) {
         canRetryGeneration.value = true;
 

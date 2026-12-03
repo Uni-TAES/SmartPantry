@@ -28,3 +28,15 @@ export const generatedRecipeSchema = z.object({
 });
 
 export type GeneratedRecipe = z.infer<typeof generatedRecipeSchema>;
+
+export const recipeGenerationResultSchema = z.discriminatedUnion("status", [
+    z.object({
+        status: z.literal("generated"),
+        recipe: generatedRecipeSchema,
+    }),
+    z.object({
+        status: z.literal("no_recipe"),
+    }),
+]);
+
+export type RecipeGenerationResult = z.infer<typeof recipeGenerationResultSchema>;
