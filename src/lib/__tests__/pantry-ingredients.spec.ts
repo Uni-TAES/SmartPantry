@@ -3,6 +3,8 @@ import type { Product } from "@/schemas/product";
 import {
   getPantryIngredients,
   isInPantry,
+  findExpiringIngredients,
+  rankByExpiringIngredients,
   splitIngredientsByPantry,
   toShoppingItems,
   withSearchPantryMatch,
@@ -142,6 +144,39 @@ describe("toShoppingItems (US55)", () => {
   it("drops units the shopping list does not accept", () => {
     expect(toShoppingItems([{ name: "flour", amount: 2, unit: "2x" }])).toEqual([
       { name: "flour", quantity: 2, unit: "" },
+    ]);
+  });
+});
+
+describe("findExpiringIngredients (US23)", () => {
+  it("returns the ingredients that match an expiring pantry product", () => {
+    expect(
+      findExpiringIngredients(
+        [{ name: "large eggs" }, { name: "milk" }, { name: "rice" }],
+        ["Egg", "Milk"],
+      ),
+    ).toEqual([{ name: "large eggs" }, { name: "milk" }]);
+  });
+
+  it("returns nothing when no pantry product is expiring", () => {
+    expect(findExpiringIngredients([{ name: "milk" }], [])).toEqual([]);
+  });
+});
+
+describe("rankByExpiringIngredients (US23)", () => {
+  it("puts recipes with more expiring ingredients first and keeps the rest in order", () => {
+    const recipes = [
+      { id: "a", expiring: [] },
+      { id: "b", expiring: ["milk"] },
+      { id: "c", expiring: [] },
+      { id: "d", expiring: ["milk", "egg"] },
+    ];
+
+    expect(rankByExpiringIngredients(recipes).map((recipe) => recipe.id)).toEqual([
+      "d",
+      "b",
+      "a",
+      "c",
     ]);
   });
 });

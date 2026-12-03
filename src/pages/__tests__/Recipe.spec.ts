@@ -45,6 +45,24 @@ function addPantryProducts(...names: string[]) {
   });
 }
 
+function addPantryProductsExpiring(products: { name: string; expiresInDays: number | null }[]) {
+  usePantryStore().$patch({
+    products: products.map(({ name, expiresInDays }, index) => {
+      const expirationDate =
+        expiresInDays === null ? null : new Date(Date.now() + expiresInDays * 86_400_000);
+
+      return {
+        id: String(index),
+        name,
+        storage: "Pantry",
+        quantity: "1",
+        measurementUnit: "unit",
+        expirationDate,
+      };
+    }),
+  });
+}
+
 function mountPage() {
   return mount(Recipe, {
     global: {
@@ -287,6 +305,83 @@ describe("Recipe discovery page (US10)", () => {
         wrapper.get('[data-testid="recipe-card-add-missing"]').attributes("disabled"),
       ).toBeDefined();
       expect(wrapper.find('[data-testid="recipe-card-nothing-missing"]').exists()).toBe(true);
+    });
+  });
+
+  describe("prioritize recipes with expiring ingredients (US23)", () => {
+    const withoutExpiring: RecipeType = {
+      ...recipe,
+      id: "1",
+      title: "Plain rice",
+      ingredients: [{ id: 1, name: "rice", inPantry: true }],
+    };
+    const withExpiring: RecipeType = {
+      ...recipe,
+      id: "2",
+      title: "Milk pudding",
+      ingredients: [
+        { id: 1077, name: "whole milk", inPantry: true },
+        { id: 1, name: "rice", inPantry: true },
+      ],
+    };
+
+    async function searchWith(recipes: RecipeType[]) {
+      addPantryProductsExpiring([
+        { name: "Rice", expiresInDays: 30 },
+        { name: "Milk", expiresInDays: 1 },
+      ]);
+      searchMock.mockResolvedValue(recipes);
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      return wrapper;
+    }
+
+    it("ranks recipes that use ingredients expiring within 48 hours first", async () => {
+      const wrapper = await searchWith([withoutExpiring, withExpiring]);
+
+      const titles = wrapper
+        .findAll('[data-testid="recipe-card-title"]')
+        .map((title) => title.text());
+
+      expect(titles).toEqual(["Milk pudding", "Plain rice"]);
+    });
+
+    it("marks them with a badge and shows which expiring ingredients they use", async () => {
+      const wrapper = await searchWith([withoutExpiring, withExpiring]);
+      const [first, second] = wrapper.findAll('[data-testid="recipe-card"]');
+
+      expect(first!.get('[data-testid="recipe-card-expiring"]').text()).toContain(
+        "Use soon",
+      );
+      expect(first!.get('[data-testid="recipe-card-expiring"]').text()).toContain(
+        "Uses expiring: whole milk",
+      );
+      expect(second!.find('[data-testid="recipe-card-expiring"]').exists()).toBe(false);
+    });
+
+    it("still shows recipes without expiring ingredients, in their original order", async () => {
+      const other: RecipeType = { ...withoutExpiring, id: "3", title: "Rice bowl" };
+      const wrapper = await searchWith([withoutExpiring, other, withExpiring]);
+
+      const titles = wrapper
+        .findAll('[data-testid="recipe-card-title"]')
+        .map((title) => title.text());
+
+      expect(titles).toEqual(["Milk pudding", "Plain rice", "Rice bowl"]);
+    });
+
+    it("does not mark products that expire later than 48 hours", async () => {
+      addPantryProductsExpiring([{ name: "Milk", expiresInDays: 5 }]);
+      searchMock.mockResolvedValue([withExpiring]);
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="recipe-card-expiring"]').exists()).toBe(false);
     });
   });
 

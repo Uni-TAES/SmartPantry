@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ChefHat,
   Clock,
+  Hourglass,
   ListPlus,
   Loader2,
   RotateCcw,
@@ -28,7 +29,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAddMissingIngredients } from '@/composables/useAddMissingIngredients';
 import {
+  findExpiringIngredients,
   getPantryIngredients,
+  rankByExpiringIngredients,
   splitIngredientsByPantry,
 } from '@/lib/pantry-ingredients';
 import { usePantryStore } from '@/stores/pantry';
@@ -64,11 +67,31 @@ const pantryIngredients = computed(() =>
 );
 
 // Each recipe with the ingredients the user has / is missing.
+// US23 - pantry products expiring within 48 hours (same rule as the alerts).
+const expiringPantryIngredients = computed(() =>
+  getPantryIngredients(pantryStore.expiringSoon),
+);
+
+// Each recipe with the ingredients the user has / is missing / has expiring.
+// US23 - recipes that use expiring ingredients are shown first.
 const recipeCards = computed(() =>
-  recipes.value.map((recipe) => ({
-    recipe,
-    ...splitIngredientsByPantry(recipe.ingredients, pantryIngredients.value),
-  })),
+  rankByExpiringIngredients(
+    recipes.value.map((recipe) => {
+      const split = splitIngredientsByPantry(
+        recipe.ingredients,
+        pantryIngredients.value,
+      );
+
+      return {
+        recipe,
+        ...split,
+        expiring: findExpiringIngredients(
+          split.inPantry,
+          expiringPantryIngredients.value,
+        ),
+      };
+    }),
+  ),
 );
 
 const isLoading = computed(() => status.value === 'loading');
@@ -253,7 +276,7 @@ async function searchRecipes() {
 
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Card
-          v-for="{ recipe, inPantry, missing } in recipeCards"
+          v-for="{ recipe, inPantry, missing, expiring } in recipeCards"
           :key="recipe.id"
           class="gap-0 overflow-hidden py-0"
           data-testid="recipe-card"
@@ -273,6 +296,24 @@ async function searchRecipes() {
             >
               {{ recipe.title }}
             </h3>
+
+            <!-- US23 - uses ingredients expiring within 48 hours -->
+            <div
+              v-if="expiring.length"
+              class="flex items-start gap-2"
+              data-testid="recipe-card-expiring"
+            >
+              <Badge
+                class="shrink-0 border-amber-500/50 bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+              >
+                <Hourglass />
+                Use soon
+              </Badge>
+              <span class="text-sm text-amber-900 dark:text-amber-200">
+                Uses expiring:
+                {{ expiring.map((ingredient) => ingredient.name).join(', ') }}
+              </span>
+            </div>
 
             <p
               v-if="recipe.summary"

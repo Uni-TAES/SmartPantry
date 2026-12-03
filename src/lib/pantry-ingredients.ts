@@ -76,6 +76,33 @@ export function splitIngredientsByPantry<
   return { inPantry, missing };
 }
 
+// US23 - The recipe ingredients the user has that match a pantry product
+// expiring soon (the same 48-hour rule as the expiration alerts).
+export function findExpiringIngredients<T extends Pick<RecipeIngredient, "name">>(
+  ingredientsInPantry: T[],
+  expiringPantryIngredients: string[],
+): T[] {
+  if (!expiringPantryIngredients.length) return [];
+
+  return ingredientsInPantry.filter((ingredient) =>
+    isInPantry(ingredient.name, expiringPantryIngredients),
+  );
+}
+
+// US23 - Recipes that use more expiring ingredients come first; the others
+// keep the order the recipe API returned them in.
+export function rankByExpiringIngredients<T extends { expiring: unknown[] }>(
+  recipes: T[],
+): T[] {
+  return recipes
+    .map((recipe, index) => ({ recipe, index }))
+    .sort(
+      (a, b) =>
+        b.recipe.expiring.length - a.recipe.expiring.length || a.index - b.index,
+    )
+    .map(({ recipe }) => recipe);
+}
+
 // US55 - Turn recipe ingredients into shopping list items, keeping the
 // recipe's name, quantity and unit. A unit the shopping list would reject
 // (no quantity, or not plain text) is dropped so the whole action still works.
