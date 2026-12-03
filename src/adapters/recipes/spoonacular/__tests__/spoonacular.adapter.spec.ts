@@ -54,6 +54,7 @@ describe("Spoonacular adapter", () => {
     expect(url.pathname).toBe("/recipes/complexSearch");
     expect(url.searchParams.get("includeIngredients")).toBe("Rice,Tomato");
     expect(url.searchParams.get("addRecipeInformation")).toBe("true");
+    expect(url.searchParams.get("ignorePantry")).toBe("false");
 
     expect(recipes).toEqual([
       {

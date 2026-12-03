@@ -27,6 +27,9 @@ export function createSpoonacularAdapter(
         fillIngredients: 'true',
         addRecipeInformation: 'true',
         sort: 'max-used-ingredients',
+        // Count staples (sugar, salt, oil...) as missing too, so the card
+        // matches the full ingredient list on the recipe page.
+        ignorePantry: 'false',
       };
 
       if (validatedFilters.ingredients.length) {
