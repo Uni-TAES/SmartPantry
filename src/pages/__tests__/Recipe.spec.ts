@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import type { Recipe as RecipeType } from "@/types/recipe";
 import type { RecipeProvider } from "@/adapters/recipes/recipe-provider";
 import { usePantryStore } from "@/stores/pantry";
+import { SpoonacularApiError } from "@/adapters/recipes/spoonacular/spoonacular.client";
 import { useShoppingListStore } from "@/stores/shoppingList";
 import Recipe from "../Recipe.vue";
 
@@ -325,6 +326,21 @@ describe("Recipe discovery page (US10)", () => {
 
     expect(wrapper.find('[data-testid="recipe-error"]').exists()).toBe(false);
     expect(wrapper.findAll('[data-testid="recipe-card"]')).toHaveLength(1);
+  });
+
+  it("explains when the daily API limit has been reached", async () => {
+    addPantryProducts("Rice");
+    searchMock.mockRejectedValue(
+      new SpoonacularApiError("Spoonacular request failed with status 402.", 402),
+    );
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="recipe-error"]').text()).toContain(
+      "The daily limit of recipe searches has been reached",
+    );
   });
 
   it("shows a configuration message when the API key is missing", async () => {

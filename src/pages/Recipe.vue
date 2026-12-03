@@ -18,6 +18,7 @@ import {
 } from 'lucide-vue-next';
 
 import {
+  getRecipeErrorMessage,
   getRecipeProvider,
   MISSING_API_KEY_MESSAGE,
 } from '@/adapters/recipes';
@@ -105,9 +106,12 @@ async function searchRecipes() {
         number: 12,
       }),
     );
-  } catch {
+  } catch (error) {
     recipeSearchStore.setError(
-      'We could not load recipes right now. Check your connection and try again.',
+      getRecipeErrorMessage(
+        error,
+        'We could not load recipes right now. Check your connection and try again.',
+      ),
     );
   }
 }

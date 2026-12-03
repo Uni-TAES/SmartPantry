@@ -18,6 +18,7 @@ import {
 } from 'lucide-vue-next';
 
 import {
+  getRecipeErrorMessage,
   getRecipeProvider,
   MISSING_API_KEY_MESSAGE,
 } from '@/adapters/recipes';
@@ -96,10 +97,12 @@ async function loadRecipe() {
   try {
     recipe.value = await provider.getById(recipeId.value);
     status.value = 'success';
-  } catch {
+  } catch (error) {
     status.value = 'error';
-    errorMessage.value =
-      'We could not load this recipe right now. Check your connection and try again.';
+    errorMessage.value = getRecipeErrorMessage(
+      error,
+      'We could not load this recipe right now. Check your connection and try again.',
+    );
   }
 }
 

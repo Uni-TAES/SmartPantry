@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import type { Recipe } from "@/types/recipe";
 import type { RecipeProvider } from "@/adapters/recipes/recipe-provider";
 import { usePantryStore } from "@/stores/pantry";
+import { SpoonacularApiError } from "@/adapters/recipes/spoonacular/spoonacular.client";
 import { useRecipeSearchStore } from "@/stores/recipeSearch";
 import { useShoppingListStore } from "@/stores/shoppingList";
 import RecipeDetails from "../RecipeDetails.vue";
@@ -221,6 +222,17 @@ describe("Recipe details page (US10)", () => {
 
     expect(getByIdMock).toHaveBeenCalledTimes(2);
     expect(wrapper.find('[data-testid="recipe-details"]').exists()).toBe(true);
+  });
+
+  it("explains when the daily API limit has been reached", async () => {
+    getByIdMock.mockRejectedValue(new SpoonacularApiError("402", 402));
+
+    const { wrapper } = await mountPage();
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="recipe-details-error"]').text()).toContain(
+      "The daily limit of recipe searches has been reached",
+    );
   });
 
   it("shows a configuration message when the API key is missing", async () => {
