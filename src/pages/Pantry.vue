@@ -198,71 +198,45 @@ function handleManualProductSuccess() {
 </script>
 
 <template>
-  <main class="container mx-auto w-full max-w-5xl px-4 py-6 pb-28 sm:px-6 sm:py-10">
+  <main class="container mx-auto w-full max-w-5xl px-4 pt-6 pb-32 sm:px-6 sm:pt-10">
     <!-- Page header -->
     <header class="mb-6 sm:mb-8">
-      <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
+      <p class="eyebrow">Shared household pantry</p>
+
+      <h1 class="display-title mt-2">
         Pantry
       </h1>
 
-      <p class="mt-1 text-sm text-muted-foreground sm:text-base">
-        Keep track of your household food inventory.
+      <p class="mt-2 text-sm text-muted-foreground sm:text-base">
+        {{ pantryStore.products.length }}
+        {{ pantryStore.products.length === 1 ? 'product' : 'products' }}
+        across all storage areas.
       </p>
     </header>
 
     <!-- Success notification -->
-    <Alert v-if="showSuccess" class="mb-6 border-green-500/50 text-green-700 dark:text-green-400"
+    <Alert v-if="showSuccess" class="mb-6 border-primary/30 bg-accent text-accent-foreground"
       data-testid="pantry-success">
       <CheckCircle2 class="size-4" />
 
-      <AlertDescription>
+      <AlertDescription class="text-accent-foreground">
         Product added to your pantry successfully.
       </AlertDescription>
     </Alert>
 
-    <!-- Pantry overview -->
-    <Card class="mb-6">
-      <CardContent class="flex items-center gap-4 p-5">
-        <div class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Package class="size-6" />
-        </div>
-
-        <div>
-          <p class="text-2xl font-bold tracking-tight">
-            {{ pantryStore.products.length }}
-          </p>
-
-          <p class="text-sm text-muted-foreground">
-            {{ pantryStore.products.length === 1 ? 'Product' : 'Products' }}
-            in your pantry
-          </p>
-        </div>
-      </CardContent>
-    </Card>
-
     <!-- Product list -->
-    <section>
-      <div class="mb-4">
-        <h2 class="text-lg font-semibold tracking-tight">
-          Your Products
-        </h2>
-
-        <p class="text-sm text-muted-foreground">
-          Products currently stored in your household.
-        </p>
-      </div>
-
-      <div v-if="pantryStore.products.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <section aria-label="Your products">
+      <div v-if="pantryStore.products.length" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <ProductCard v-for="item in pantryStore.products" :key="item.id" :product="item" />
       </div>
 
-      <Card v-else>
+      <Card v-else class="border-dashed bg-card/60">
         <CardContent class="flex flex-col items-center px-6 py-12 text-center">
-          <div class="mb-4 flex size-14 items-center justify-center rounded-2xl bg-muted">
-            <Package class="size-7 text-muted-foreground" />
+          <div class="mb-4 flex size-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+            <Package class="size-7" />
           </div>
 
-          <h3 class="text-lg font-semibold">
+          <h3 class="text-lg font-bold">
             Your pantry is empty
           </h3>
 
@@ -271,7 +245,7 @@ function handleManualProductSuccess() {
           </p>
 
           <Button class="mt-5" @click="openManualProductDialog">
-            <PackagePlus class="mr-2 size-4" />
+            <PackagePlus class="size-4" />
             Add your first product
           </Button>
         </CardContent>
@@ -298,7 +272,7 @@ function handleManualProductSuccess() {
     </BarcodeScanner>
 
     <!-- Product lookup loading -->
-    <Card v-if="isLoading" class="mt-6" data-testid="product-loading">
+    <Card v-if="isLoading" class="mt-6 gap-0 py-0" data-testid="product-loading">
       <CardContent class="flex items-center justify-center gap-3 py-8">
         <span class="size-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
 

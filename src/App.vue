@@ -12,10 +12,9 @@ useExpirationClock();
 </script>
 <template>
   <DesktopNavigation />
+  <MobileNavigation />
   <AppBar />
-  <div class="min-h-screen pb-20 md:pb-0">
+  <div class="min-h-dvh pb-[env(safe-area-inset-bottom)]">
     <RouterView />
   </div>
-
-  <MobileNavigation />
 </template>

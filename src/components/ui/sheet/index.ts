@@ -1,0 +1,6 @@
+export { default as Sheet } from "../dialog/Dialog.vue"
+export { default as SheetClose } from "../dialog/DialogClose.vue"
+export { default as SheetContent } from "./SheetContent.vue"
+export { default as SheetDescription } from "../dialog/DialogDescription.vue"
+export { default as SheetTitle } from "../dialog/DialogTitle.vue"
+export { default as SheetTrigger } from "../dialog/DialogTrigger.vue"
