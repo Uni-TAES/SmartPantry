@@ -157,6 +157,43 @@ describe("Spoonacular adapter", () => {
     expect(result.ingredients).toHaveLength(2);
   });
 
+  it("maps analyzed instructions and associates ingredients with each step", async () => {
+    mockFetch({
+      id: 42,
+      title: "Tomato rice",
+      extendedIngredients: [
+        { id: 1, name: "rice", amount: 200, unit: "g" },
+        { id: 2, name: "tomato", amount: 2, unit: "pcs" },
+      ],
+      analyzedInstructions: [{
+        steps: [
+          { number: 1, step: "Rinse the rice.", ingredients: [{ id: 1, name: "rice" }] },
+          { number: 2, step: "Add the tomatoes.", ingredients: [{ id: 1 }, { id: 2, name: "tomato" }] },
+        ],
+      }],
+    });
+
+    const result = await createSpoonacularAdapter("test-key").getById("42");
+
+    expect(result.steps).toEqual([
+      { number: 1, instruction: "Rinse the rice.", ingredients: [{ id: 1, name: "rice", amount: undefined, unit: undefined }] },
+      {
+        number: 2, instruction: "Add the tomatoes.", ingredients: [
+          { id: 1, name: "rice", amount: undefined, unit: undefined },
+          { id: 2, name: "tomato", amount: undefined, unit: undefined },
+        ]
+      },
+    ]);
+  });
+
+  it("returns an empty steps list when Spoonacular has no analyzed instructions", async () => {
+    mockFetch({ id: 42, title: "Tomato rice", extendedIngredients: [] });
+
+    const result = await createSpoonacularAdapter("test-key").getById("42");
+
+    expect(result.steps).toEqual([]);
+  });
+
   it("throws an API error when Spoonacular is unavailable", async () => {
     mockFetch({}, { ok: false, status: 503 });
 

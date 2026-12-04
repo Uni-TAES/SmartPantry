@@ -34,6 +34,9 @@ const recipe: Recipe = {
     { id: 2, name: "tomatoes", amount: 2 },
     { id: 3, name: "onion", amount: 0.5 },
   ],
+  steps: [
+    { number: 1, instruction: "Rinse the rice.", ingredients: [{ id: 1, name: "rice" }] },
+  ],
 };
 
 function addPantryProducts(...names: string[]) {
@@ -75,6 +78,22 @@ describe("Recipe details page (US10)", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it("provides a Start Cooking action when preparation steps exist", async () => {
+    getByIdMock.mockResolvedValue(recipe);
+    const { wrapper } = await mountPage();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="recipe-details-start-cooking"]').text()).toContain("Start Cooking");
+    expect(wrapper.find('[data-testid="recipe-details-no-cooking-steps"]').exists()).toBe(false);
+  });
+
+  it("explains why Cook Mode cannot start when no preparation steps exist", async () => {
+    getByIdMock.mockResolvedValue({ ...recipe, steps: [] });
+    const { wrapper } = await mountPage();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="recipe-details-start-cooking"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="recipe-details-no-cooking-steps"]').text()).toContain("does not include preparation steps");
   });
 
   it("loads the recipe from the id in the URL", async () => {
