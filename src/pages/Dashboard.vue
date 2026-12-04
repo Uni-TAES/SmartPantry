@@ -72,7 +72,9 @@ function openProductForm() {
       </div>
 
       <div class="flex w-full flex-col gap-2 sm:w-auto sm:shrink-0">
-        <Button variant="outline" class="w-full" as-child>
+        <Button variant="outline"
+          class="w-full border-primary/30 bg-accent text-accent-foreground hover:bg-accent/70 dark:bg-accent dark:hover:bg-accent/70"
+          as-child>
           <RouterLink :to="{ name: 'sous-chef' }" data-testid="dashboard-open-sous-chef">
             AI Sous-Chef
           </RouterLink>
