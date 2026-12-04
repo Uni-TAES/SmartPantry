@@ -7,6 +7,7 @@ import { storeToRefs } from 'pinia';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
   ArrowLeft,
+  Bookmark,
   Check,
   CheckCircle2,
   Clock,
@@ -24,9 +25,15 @@ import {
   MISSING_API_KEY_MESSAGE,
 } from '@/adapters/recipes';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAddMissingIngredients } from '@/composables/useAddMissingIngredients';
+import { useSaveRecipe } from '@/composables/useSaveRecipe';
+import {
+  CreateCollectionDialog,
+  RecipeCollectionSelector,
+} from '@/components/recipe-book';
 import {
   getPantryIngredients,
   hasIngredient,
@@ -80,6 +87,20 @@ const missingIngredients = computed(() =>
 // US55 - add the missing ingredients to the shopping list.
 const { addMissing, message, isError, isMessageVisible } =
   useAddMissingIngredients();
+
+const {
+  collections,
+  selectedRecipe,
+  saveDialogOpen,
+  createCollectionDialogOpen,
+  createCollectionError,
+  savedRecipeIds,
+  saveRecipe,
+  saveWithoutCollection,
+  saveToCollection,
+  openCreateCollectionDialog,
+  createCollectionForRecipe,
+} = useSaveRecipe();
 
 const provider = getRecipeProvider();
 
@@ -181,11 +202,26 @@ watch(recipeId, loadRecipe);
       </header>
 
       <div class="space-y-2">
-        <Button class="w-full sm:w-auto" :disabled="!recipe.steps?.length" data-testid="recipe-details-start-cooking"
-          @click="startCooking">
-          <ChefHat />
-          Start Cooking
-        </Button>
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Button class="w-full sm:w-auto" :disabled="!recipe.steps?.length" data-testid="recipe-details-start-cooking"
+            @click="startCooking">
+            <ChefHat />
+            Start Cooking
+          </Button>
+
+          <Button v-if="!savedRecipeIds.has(recipe.id)" variant="outline" class="w-full sm:w-auto"
+            data-testid="recipe-details-save" @click="saveRecipe(recipe)">
+            <Bookmark />
+            Save recipe
+          </Button>
+
+          <Badge v-else variant="secondary" class="h-11 w-full justify-center rounded-lg px-4 text-sm sm:w-auto md:h-9"
+            data-testid="recipe-details-saved">
+            <Check />
+            Saved in your recipe book
+          </Badge>
+        </div>
+
         <p v-if="!recipe.steps?.length" class="text-sm text-muted-foreground" data-testid="recipe-details-no-steps">
           Cooking instructions are not available for this recipe, so Cook Mode cannot be started.
         </p>
@@ -250,5 +286,12 @@ watch(recipeId, loadRecipe);
         </RouterLink>
       </AlertDescription>
     </Alert>
+
+    <RecipeCollectionSelector v-model:open="saveDialogOpen" :collections="collections"
+      :recipe-title="selectedRecipe?.title ?? ''" @select="saveToCollection"
+      @save-without-collection="saveWithoutCollection" @create="openCreateCollectionDialog" />
+
+    <CreateCollectionDialog v-model:open="createCollectionDialogOpen" :error-message="createCollectionError"
+      @create="createCollectionForRecipe" />
   </div>
 </template>
