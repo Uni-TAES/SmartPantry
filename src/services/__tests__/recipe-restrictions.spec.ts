@@ -25,7 +25,7 @@ it.each([
 
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({
         candidates: [{
-            content: { parts: [{ text: JSON.stringify(recipe) }] },
+            content: { parts: [{ text: JSON.stringify({ status: "generated", recipe }) }] },
         }],
     })));
 
@@ -62,4 +62,24 @@ it.each([
         allergies: [restriction],
         excludedIngredients: [],
     })).toBe(false);
+});
+
+it("returns no_recipe when Gemini explicitly reports no viable recipe", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({
+        candidates: [{
+            content: {
+                parts: [{
+                    text: JSON.stringify({ status: "no_recipe", recipe: null }),
+                }],
+            },
+        }],
+    })));
+
+    await expect(generateGeminiRecipe({
+        ingredients: ["rice"],
+        servings: 2,
+        dietaryLifestyle: "Vegan",
+        allergies: [],
+        excludedIngredients: ["rice"],
+    }, "fake-test-key")).resolves.toEqual({ status: "no_recipe" });
 });

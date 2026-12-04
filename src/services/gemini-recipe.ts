@@ -1,15 +1,22 @@
 import { z } from "zod";
 import {
     generatedRecipeSchema,
+    recipeGenerationResultSchema,
+    type RecipeGenerationResult,
     type RecipeGenerationRequest,
 } from "../schemas/recipe-generation.ts";
 
 import { hasExplicitIngredientConflict } from "./recipe-restrictions";
 
+const geminiRecipeResultSchema = z.object({
+    status: z.enum(["generated", "no_recipe"]),
+    recipe: generatedRecipeSchema.nullable(),
+});
+
 export async function generateGeminiRecipe(
     input: RecipeGenerationRequest,
     apiKey: string,
-) {
+): Promise<RecipeGenerationResult> {
     const key = apiKey.trim();
     const model = "gemini-flash-lite-latest";
 
@@ -35,6 +42,8 @@ export async function generateGeminiRecipe(
                             "Respect the dietary lifestyle, allergies and excluded ingredients.",
                             "Include all measured ingredients and ordered steps.",
                             "Express preparation and cooking times in minutes.",
+                            'If a viable recipe can be made within the constraints, return status "generated" and a complete recipe.',
+                            'If no viable recipe can be made within the constraints, return status "no_recipe" and recipe null. Do not relax the constraints.',
                             "Use the optional preferences field as a cooking preference when it is compatible with the selected ingredients, requested servings, and household restrictions.",
                         ].join(" "),
                     }],
@@ -45,7 +54,7 @@ export async function generateGeminiRecipe(
                 }],
                 generationConfig: {
                     responseMimeType: "application/json",
-                    responseJsonSchema: z.toJSONSchema(generatedRecipeSchema, {
+                    responseJsonSchema: z.toJSONSchema(geminiRecipeResultSchema, {
                         target: "draft-7",
                     }),
                 },
@@ -72,7 +81,19 @@ export async function generateGeminiRecipe(
         throw new Error("Gemini returned no recipe.");
     }
 
-    const recipe = generatedRecipeSchema.parse(JSON.parse(text));
+    const output = geminiRecipeResultSchema.parse(JSON.parse(text));
+
+    if (output.status === "no_recipe" && output.recipe !== null) {
+        throw new Error("Gemini returned an inconsistent recipe result.");
+    }
+
+    const result = recipeGenerationResultSchema.parse(output);
+
+    if (result.status === "no_recipe") {
+        return result;
+    }
+
+    const recipe = result.recipe;
 
     if (recipe.servings !== input.servings) {
         throw new Error("Gemini returned a different serving count.");
@@ -82,5 +103,5 @@ export async function generateGeminiRecipe(
         throw new Error("Generated recipe conflicts with the active profile.");
     }
 
-    return recipe;
+    return result;
 }

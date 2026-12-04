@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { Button } from "@/components/ui/button";
 import { usePantryStore } from "@/stores/pantry";
 import { useProfileStore } from "@/stores/profile";
@@ -17,7 +17,7 @@ import { useRecipeGeneration } from "@/composables/useRecipeGeneration";
 const pantryStore = usePantryStore();
 const profileStore = useProfileStore();
 const selectedProductIds = ref<string[]>([]);
-const { recipe, generationError, isGenerating, generateRecipe } = useRecipeGeneration();
+const { recipe, generationError, isGenerating, generateRecipe, canRetryGeneration } = useRecipeGeneration();
 const geminiApiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim() ?? "";
 
 const preferences = ref("");
@@ -35,6 +35,21 @@ const activeProfile = computed(() =>
     profileStore.profiles.find((profile) => profile.id === profileStore.activeProfileId),
 );
 
+const servings = ref<number | null>(null);
+
+watch(
+    () => activeProfile.value?.id,
+    () => {
+        servings.value = activeProfile.value?.servingCount ?? null;
+    },
+    { immediate: true },
+);
+
+const hasValidServings = computed(() => {
+    const value = servings.value;
+    return typeof value === "number" && Number.isInteger(value) && value > 0;
+});
+
 const selectedProducts = computed(() =>
     pantryStore.products.filter((product) => selectedProductIds.value.includes(product.id)),
 );
@@ -45,17 +60,19 @@ async function generate() {
         isGenerating.value ||
         !profile ||
         selectedProducts.value.length === 0 ||
+        !hasValidServings.value ||
         !geminiApiKey
     ) {
         return;
     }
 
     generationError.value = "";
+    canRetryGeneration.value = false;
     recipe.value = null;
 
     const result = recipeGenerationRequestSchema.safeParse({
         ingredients: selectedProducts.value.map((product) => product.name),
-        servings: profile.servingCount,
+        servings: servings.value,
         dietaryLifestyle: profile.dietaryLifestyle,
         allergies: profile.allergies,
         excludedIngredients: profile.excludedIngredients,
@@ -128,10 +145,20 @@ async function generate() {
                 class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
         </div>
 
+        <div v-if="activeProfile" class="mt-6">
+            <label for="sous-chef-servings" class="block text-sm font-medium">
+                Servings
+            </label>
+
+            <input id="sous-chef-servings" v-model.number="servings" type="number" min="1" step="1"
+                class="mt-2 w-24 rounded-md border bg-background px-3 py-2" data-testid="sous-chef-servings"
+                :disabled="isGenerating" />
+        </div>
+
         <Button class="mt-6" data-testid="sous-chef-generate"
-            :disabled="isGenerating || !geminiApiKey.trim() || !activeProfile || selectedProducts.length === 0"
+            :disabled="isGenerating || !activeProfile || selectedProducts.length === 0 || !hasValidServings || !geminiApiKey"
             @click="generate">
-            {{ isGenerating ? "Generating…" : "Generate recipe" }}
+            {{ isGenerating ? "Generating…" : canRetryGeneration ? "Try again" : "Generate recipe" }}
         </Button>
 
         <p v-if="generationError" class="mt-3 text-destructive" role="alert">
