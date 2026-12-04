@@ -2,6 +2,7 @@ import type { HouseholdProfile } from "@/stores/profile";
 import type { Category } from "@/stores/pantry";
 import type { ShoppingItem } from "@/stores/shoppingList";
 import type { Product } from "@/schemas/product";
+import type { RecipeBook } from "@/types/recipeBook";
 
 export const EXPORT_SCHEMA = "smartpantry-export";
 export const EXPORT_VERSION = 1;
@@ -12,6 +13,7 @@ export interface ExportSources {
   products: Product[];
   categories: Category[];
   shoppingItems: ShoppingItem[];
+  recipeBook: RecipeBook;
 }
 
 export function buildExport(sources: ExportSources, now = new Date()) {
@@ -23,6 +25,10 @@ export function buildExport(sources: ExportSources, now = new Date()) {
       profiles: { items: sources.profiles, activeProfileId: sources.activeProfileId },
       pantry: { products: sources.products, categories: sources.categories },
       shoppingList: { items: sources.shoppingItems },
+      recipeBook: {
+        recipes: sources.recipeBook.recipes,
+        collections: sources.recipeBook.collections,
+      },
     },
   };
 }

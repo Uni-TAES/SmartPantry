@@ -3,11 +3,13 @@ import { useProfileStore } from "@/stores/profile";
 import { usePantryStore } from "@/stores/pantry";
 import { useShoppingListStore } from "@/stores/shoppingList";
 import { buildExport, downloadJson, exportFileName } from "@/lib/dataExport";
+import { useRecipeBookStore } from "@/stores/recipeBook";
 
 export function useDataExport() {
   const profileStore = useProfileStore();
   const pantryStore = usePantryStore();
   const shoppingStore = useShoppingListStore();
+  const recipeBookStore = useRecipeBookStore();
 
   const status = ref<"idle" | "success" | "error">("idle");
   const message = ref("");
@@ -20,6 +22,10 @@ export function useDataExport() {
         products: pantryStore.products,
         categories: pantryStore.categories,
         shoppingItems: shoppingStore.items,
+        recipeBook: {
+          recipes: recipeBookStore.recipes,
+          collections: recipeBookStore.collections,
+        },
       });
       downloadJson(exportFileName(), payload);
       status.value = "success";
