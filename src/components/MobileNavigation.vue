@@ -68,34 +68,16 @@ function selectProfile(id: string) {
     class="sticky top-0 z-40 border-b bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md supports-[backdrop-filter]:bg-background/75 md:hidden"
     aria-label="Mobile navigation">
     <div class="mx-auto w-full max-w-lg px-4">
-      <div class="flex h-12 items-center">
+      <div class="flex h-14 items-center justify-between gap-3">
         <BrandMark />
-      </div>
-
-      <div class="flex items-center gap-2 pb-2">
-        <div class="grid flex-1 gap-1" :style="gridStyle">
-          <RouterLink v-for="item in mainNavigation" :key="item.path" :to="item.path"
-            :data-testid="`mobile-navigation-${item.path.slice(1)}`"
-            :aria-current="isActive(item.path) ? 'page' : undefined"
-            class="flex h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            :class="isActive(item.path)
-              ? 'bg-accent text-accent-foreground'
-              : 'text-muted-foreground active:bg-muted'">
-            <component :is="item.meta.navigation!.icon" class="size-5" aria-hidden="true" />
-
-            <span class="max-w-full truncate text-[11px] font-semibold">
-              {{ item.meta.navigation!.label }}
-            </span>
-          </RouterLink>
-        </div>
 
         <Sheet v-model:open="isProfileMenuOpen">
           <SheetTrigger as-child>
             <button type="button" data-testid="mobile-navigation-profile"
               :aria-current="isProfileActive ? 'page' : undefined" aria-label="Household profiles"
-              class="flex h-12 shrink-0 items-center gap-1 rounded-full border bg-card py-1 pr-2 pl-1 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              class="flex h-11 shrink-0 items-center gap-1 rounded-full border bg-card py-1 pr-2 pl-1 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               :class="isProfileActive ? 'border-primary/50 ring-2 ring-accent' : ''">
-              <ProfileAvatar :name="activeProfile?.name" />
+              <ProfileAvatar :name="activeProfile?.name" size="sm" />
 
               <span class="sr-only" data-testid="mobile-navigation-active-profile">
                 {{ activeProfile?.name ?? "Profile" }}
@@ -176,6 +158,22 @@ function selectProfile(id: string) {
           </SheetContent>
         </Sheet>
       </div>
+
+        <div class="grid gap-1 pb-2" :style="gridStyle">
+          <RouterLink v-for="item in mainNavigation" :key="item.path" :to="item.path"
+            :data-testid="`mobile-navigation-${item.path.slice(1)}`"
+            :aria-current="isActive(item.path) ? 'page' : undefined"
+            class="flex h-14 flex-col items-center justify-center gap-1 rounded-xl px-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            :class="isActive(item.path)
+              ? 'bg-accent text-accent-foreground'
+              : 'text-muted-foreground active:bg-muted'">
+            <component :is="item.meta.navigation!.icon" class="size-5" aria-hidden="true" />
+
+            <span class="max-w-full truncate text-[10px] font-semibold tracking-tight">
+              {{ item.meta.navigation!.label }}
+            </span>
+          </RouterLink>
+        </div>
     </div>
   </nav>
 </template>
