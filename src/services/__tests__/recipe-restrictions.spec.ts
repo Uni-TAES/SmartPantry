@@ -3,7 +3,6 @@ import { generateGeminiRecipe } from "../gemini-recipe.ts";
 import { hasExplicitIngredientConflict } from "../recipe-restrictions.ts";
 
 afterEach(() => {
-    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
 });
 
@@ -15,8 +14,6 @@ it.each([
     { field: "excludedIngredients", restriction: "Onions", ingredient: "Red onion" },
     { field: "allergies", restriction: "TREE NUTS", ingredient: "Tree nut butter" },
 ] as const)("rejects $ingredient for $field containing $restriction", async ({ field, restriction, ingredient }) => {
-    vi.stubEnv("GEMINI_API_KEY", "fake-test-key");
-
     const recipe = {
         title: "Test recipe",
         servings: 2,
@@ -39,7 +36,7 @@ it.each([
         allergies: [],
         excludedIngredients: [],
         [field]: [restriction],
-    })).rejects.toThrow("Generated recipe conflicts with the active profile.");
+    }, "fake-test-key")).rejects.toThrow("Generated recipe conflicts with the active profile.");
 });
 
 it.each([

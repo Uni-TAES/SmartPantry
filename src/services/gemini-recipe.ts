@@ -2,16 +2,19 @@ import { z } from "zod";
 import {
     generatedRecipeSchema,
     type RecipeGenerationRequest,
-} from "../src/schemas/recipe-generation.ts";
+} from "../schemas/recipe-generation.ts";
 
-import { hasExplicitIngredientConflict } from "./recipe-restrictions.ts";
+import { hasExplicitIngredientConflict } from "./recipe-restrictions";
 
-export async function generateGeminiRecipe(input: RecipeGenerationRequest) {
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
-    const model = process.env.GEMINI_MODEL?.trim() || "gemini-flash-lite-latest";
+export async function generateGeminiRecipe(
+    input: RecipeGenerationRequest,
+    apiKey: string,
+) {
+    const key = apiKey.trim();
+    const model = "gemini-flash-lite-latest";
 
-    if (!apiKey) {
-        throw new Error("GEMINI_API_KEY is missing.");
+    if (!key) {
+        throw new Error("Enter your Gemini API key to generate a recipe.");
     }
 
     const response = await fetch(
@@ -20,7 +23,7 @@ export async function generateGeminiRecipe(input: RecipeGenerationRequest) {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
-                "x-goog-api-key": apiKey,
+                "x-goog-api-key": key,
             },
             signal: AbortSignal.timeout(20_000),
             body: JSON.stringify({

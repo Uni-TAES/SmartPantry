@@ -5,10 +5,10 @@ import { createPinia, setActivePinia } from "pinia";
 import SousChef from "../SousChef.vue";
 import { usePantryStore } from "@/stores/pantry";
 import { useProfileStore } from "@/stores/profile";
-import { generateRecipe } from "@/services/recipe-generation.service";
+import { generateGeminiRecipe } from "@/services/gemini-recipe";
 
-vi.mock("@/services/recipe-generation.service", () => ({
-    generateRecipe: vi.fn<typeof generateRecipe>(),
+vi.mock("@/services/gemini-recipe", () => ({
+    generateGeminiRecipe: vi.fn<typeof generateGeminiRecipe>(),
 }));
 
 it("generates and displays a recipe from the selected ingredients and active profile", async () => {
@@ -37,7 +37,7 @@ it("generates and displays a recipe from the selected ingredients and active pro
         });
     }
 
-    vi.mocked(generateRecipe).mockResolvedValueOnce({
+    vi.mocked(generateGeminiRecipe).mockResolvedValueOnce({
         title: "Lemon rice",
         servings: 2,
         preparationTime: 5,
@@ -45,6 +45,8 @@ it("generates and displays a recipe from the selected ingredients and active pro
         ingredients: [{ name: "Rice", quantity: 150, unit: "g" }],
         instructions: ["Cook the rice."],
     });
+
+    vi.stubEnv("VITE_GEMINI_API_KEY", "fake-test-key");
 
     const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
 
@@ -57,13 +59,13 @@ it("generates and displays a recipe from the selected ingredients and active pro
         await button.trigger("click");
         await flushPromises();
 
-        expect(generateRecipe).toHaveBeenCalledExactlyOnceWith({
+        expect(generateGeminiRecipe).toHaveBeenCalledExactlyOnceWith({
             ingredients: ["Rice"],
             servings: 2,
             dietaryLifestyle: "Vegan",
             allergies: ["Peanuts"],
             excludedIngredients: ["Onion"],
-        });
+        }, "fake-test-key");
 
         const result = wrapper.get('[data-testid="sous-chef-result"]');
         expect(result.text()).toContain("Lemon rice");
@@ -71,5 +73,6 @@ it("generates and displays a recipe from the selected ingredients and active pro
         expect(result.text()).toContain("Cook the rice.");
     } finally {
         wrapper.unmount();
+        vi.unstubAllEnvs();
     }
 });

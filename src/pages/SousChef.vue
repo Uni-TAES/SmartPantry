@@ -6,23 +6,19 @@ import { useProfileStore } from "@/stores/profile";
 
 import {
     recipeGenerationRequestSchema,
-    type GeneratedRecipe,
 } from "@/schemas/recipe-generation";
-
-import { generateRecipe } from "@/services/recipe-generation.service";
 
 import { Badge } from "@/components/ui/badge";
 import { expirationNow } from "@/composables/useExpirationClock";
 import { getExpirationStatus } from "@/lib/expiration";
 
+import { useRecipeGeneration } from "@/composables/useRecipeGeneration";
+
 const pantryStore = usePantryStore();
 const profileStore = useProfileStore();
 const selectedProductIds = ref<string[]>([]);
-const recipe = ref<GeneratedRecipe | null>(null);
-
-const generationError = ref("");
-
-const isGenerating = ref(false);
+const { recipe, generationError, isGenerating, generateRecipe } = useRecipeGeneration();
+const geminiApiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim() ?? "";
 
 const preferences = ref("");
 
@@ -45,7 +41,14 @@ const selectedProducts = computed(() =>
 
 async function generate() {
     const profile = activeProfile.value;
-    if (isGenerating.value || !profile || selectedProducts.value.length === 0) return;
+    if (
+        isGenerating.value ||
+        !profile ||
+        selectedProducts.value.length === 0 ||
+        !geminiApiKey
+    ) {
+        return;
+    }
 
     generationError.value = "";
     recipe.value = null;
@@ -65,15 +68,7 @@ async function generate() {
         return;
     }
 
-    isGenerating.value = true;
-
-    try {
-        recipe.value = await generateRecipe(result.data);
-    } catch {
-        generationError.value = "Could not generate the recipe. Please try again.";
-    } finally {
-        isGenerating.value = false;
-    }
+    await generateRecipe(result.data, geminiApiKey);
 }
 </script>
 
@@ -134,7 +129,8 @@ async function generate() {
         </div>
 
         <Button class="mt-6" data-testid="sous-chef-generate"
-            :disabled="isGenerating || !activeProfile || selectedProducts.length === 0" @click="generate">
+            :disabled="isGenerating || !geminiApiKey.trim() || !activeProfile || selectedProducts.length === 0"
+            @click="generate">
             {{ isGenerating ? "Generating…" : "Generate recipe" }}
         </Button>
 

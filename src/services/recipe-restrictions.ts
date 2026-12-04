@@ -1,7 +1,7 @@
 import type {
     GeneratedRecipe,
     RecipeGenerationRequest,
-} from "../src/schemas/recipe-generation.ts";
+} from "../schemas/recipe-generation.ts";
 
 function normalizeWord(word: string) {
     // Match regular English plurals in both directions (peanuts/peanut,

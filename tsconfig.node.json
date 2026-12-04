@@ -2,13 +2,12 @@
 {
   "extends": "@tsconfig/node24/tsconfig.json",
   "include": [
-  "server/**/*.ts",
-  "vite.config.*",
-  "vitest.config.*",
-  "cypress.config.*",
-  "playwright.config.*",
-  "eslint.config.*"
-],
+    "vite.config.*",
+    "vitest.config.*",
+    "cypress.config.*",
+    "playwright.config.*",
+    "eslint.config.*"
+  ],
   "compilerOptions": {
     // Most tools use transpilation instead of Node.js's native type-stripping.
     // Bundler mode provides a smoother developer experience.
