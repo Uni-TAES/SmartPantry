@@ -2,16 +2,17 @@ import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
 import Onboarding from "../pages/Onboarding.vue";
 import Dashboard from "../pages/Dashboard.vue";
 import Profile from "../pages/Profile.vue";
-import { useProfileStore } from "../stores/profile";
+import { useProfileStore } from "../stores/profile.ts";
 import EditProfile from "../pages/EditProfile.vue";
 import Pantry from "@/pages/Pantry.vue";
 import CreateProfile from "../pages/CreateProfile.vue";
 import Profiles from "../pages/Profiles.vue";
-import ShoppingList from "@/pages/ShoppingList.vue";
 import { House, Package, User, ShoppingCart, ChefHat, Settings } from "lucide-vue-next";
+import ShoppingList from "@/pages/ShoppingList.vue";
 import Recipe from "@/pages/Recipe.vue";
 import RecipeDetails from "@/pages/RecipeDetails.vue";
 import RecipeBook from "@/pages/RecipeBook.vue";
+import CookMode from "@/pages/CookMode.vue";
 import SettingsPage from "@/pages/Settings.vue";
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
@@ -130,12 +131,13 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         },
       },
       {
-        path: "/recipes/:id",
-        name: "recipe-details",
-        component: RecipeDetails,
+        path: "/recipes/:id/cook",
+        name: "recipe-cook-mode",
+        component: CookMode,
         meta: {
           requiresProfile: true,
           hideAppBar: true,
+          hideNavigation: true,
           navigationParent: "/recipes",
         },
       },
@@ -148,7 +150,17 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           hideAppBar: true,
           navigation: { label: "Settings", icon: Settings, order: 6 },
         },
-      }, 
+      },
+      {
+        path: "/recipes/:id",
+        name: "recipe-details",
+        component: RecipeDetails,
+        meta: {
+          requiresProfile: true,
+          hideAppBar: true,
+          navigationParent: "/recipes",
+        },
+      },
     ],
   });
 
