@@ -6,6 +6,7 @@ export const recipeGenerationRequestSchema = z.object({
     dietaryLifestyle: z.enum(["None", "Vegetarian", "Vegan"]),
     allergies: z.array(z.string().trim().min(1)),
     excludedIngredients: z.array(z.string().trim().min(1)),
+    preferences: z.string().trim().min(1).max(300).optional(),
 });
 
 export type RecipeGenerationRequest = z.infer<

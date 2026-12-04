@@ -32,6 +32,7 @@ export async function generateGeminiRecipe(input: RecipeGenerationRequest) {
                             "Respect the dietary lifestyle, allergies and excluded ingredients.",
                             "Include all measured ingredients and ordered steps.",
                             "Express preparation and cooking times in minutes.",
+                            "Use the optional preferences field as a cooking preference when it is compatible with the selected ingredients, requested servings, and household restrictions.",
                         ].join(" "),
                     }],
                 },

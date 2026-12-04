@@ -24,6 +24,8 @@ const generationError = ref("");
 
 const isGenerating = ref(false);
 
+const preferences = ref("");
+
 const pantryEntries = computed(() => {
     const now = expirationNow.value ?? new Date();
 
@@ -54,6 +56,7 @@ async function generate() {
         dietaryLifestyle: profile.dietaryLifestyle,
         allergies: profile.allergies,
         excludedIngredients: profile.excludedIngredients,
+        preferences: preferences.value.trim() || undefined,
     });
 
     if (!result.success) {
@@ -118,6 +121,17 @@ async function generate() {
                 </ul>
             </template>
         </fieldset>
+
+        <div class="mt-6 space-y-2">
+            <label for="sous-chef-preferences" class="block text-sm font-medium">
+                Cooking preferences (optional)
+            </label>
+
+            <textarea id="sous-chef-preferences" v-model="preferences" rows="2" maxlength="300"
+                placeholder="For example: I'd prefer the eggs not to be scrambled." data-testid="sous-chef-preferences"
+                :disabled="isGenerating"
+                class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+        </div>
 
         <Button class="mt-6" data-testid="sous-chef-generate"
             :disabled="isGenerating || !activeProfile || selectedProducts.length === 0" @click="generate">
