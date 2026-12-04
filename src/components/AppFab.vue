@@ -34,8 +34,8 @@ const emit = defineEmits<{
 const isOpen = ref(false)
 
 const positionClasses = {
-  'bottom-right': 'bottom-24 right-4 md:bottom-6 md:right-6',
-  'bottom-left': 'bottom-24 left-4 md:bottom-6 md:left-6',
+  'bottom-right': 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-4 md:bottom-6 md:right-6',
+  'bottom-left': 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-4 md:bottom-6 md:left-6',
   'top-right': 'top-6 right-4',
   'top-left': 'top-6 left-4',
 }
@@ -54,7 +54,7 @@ function selectAction(action: FabAction) {
     <div v-if="isOpen" :data-testid="props.menuTestId" class="flex flex-col items-end gap-3">
       <button v-for="action in props.actions" :key="action.id" type="button" :disabled="action.disabled"
         :data-testid="action.testId"
-        class="flex h-12 items-center gap-2 rounded-full bg-secondary px-5 text-sm font-medium text-secondary-foreground shadow-lg transition-all hover:bg-secondary/80 disabled:pointer-events-none disabled:opacity-50"
+        class="flex h-12 items-center gap-2 rounded-full border bg-card px-5 text-sm font-semibold text-foreground shadow-lg transition-all hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
         @click="selectAction(action)">
         <component :is="action.icon" v-if="action.icon" class="size-4" />
 
@@ -64,7 +64,7 @@ function selectAction(action: FabAction) {
 
     <button type="button" :aria-label="isOpen ? 'Close actions' : props.label" :aria-expanded="isOpen"
       :data-testid="props.triggerTestId"
-      class="flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 active:scale-95"
+      class="flex size-15 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-xl shadow-primary/25 transition-transform hover:scale-105 active:scale-95"
       @click="isOpen = !isOpen">
       <Transition name="fab-icon" mode="out-in">
         <Plus v-if="!isOpen" key="open" class="size-6" />

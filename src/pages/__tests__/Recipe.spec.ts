@@ -7,6 +7,7 @@ import { usePantryStore } from "@/stores/pantry";
 import { SpoonacularApiError } from "@/adapters/recipes/spoonacular/spoonacular.client";
 import { useShoppingListStore } from "@/stores/shoppingList";
 import { useRecipeBookStore } from "@/stores/recipeBook";
+import { useProfileStore } from "@/stores/profile";
 import Recipe from "../Recipe.vue";
 
 const { searchMock } = vi.hoisted(() => ({
@@ -64,6 +65,27 @@ function addPantryProductsExpiring(products: { name: string; expiresInDays: numb
   });
 }
 
+function setActiveProfile(dietaryLifestyle: string, allergies: string[] = []) {
+  useProfileStore().$patch({
+    profiles: [
+      {
+        id: "p1",
+        name: "Home",
+        servingCount: 2,
+        dietaryLifestyle,
+        allergies,
+        noAllergies: allergies.length === 0,
+        excludedIngredients: [],
+        noExcludedIngredients: true,
+        isDefault: true,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    ],
+    activeProfileId: "p1",
+  });
+}
+
 function mountPage() {
   return mount(Recipe, {
     global: {
@@ -114,6 +136,39 @@ describe("Recipe discovery page (US10)", () => {
     expect(searchMock).toHaveBeenCalledWith(
       expect.objectContaining({ ingredients: ["Rice", "Tomato"] }),
     );
+  });
+
+  describe("profile dietary lifestyle", () => {
+    it.each([
+      ["Vegetarian", ["vegetarian"]],
+      ["Vegan", ["vegan"]],
+    ])("only searches %s recipes for a %s profile", async (lifestyle, diets) => {
+      addPantryProducts("Rice");
+      setActiveProfile(lifestyle, ["Peanut"]);
+      searchMock.mockResolvedValue([recipe]);
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      expect(searchMock).toHaveBeenCalledWith(
+        expect.objectContaining({ diets, intolerances: ["Peanut"] }),
+      );
+      expect(wrapper.get('[data-testid="recipe-diet"]').text()).toBe(`Diet: ${lifestyle}`);
+    });
+
+    it("does not filter by diet when the profile has no dietary lifestyle", async () => {
+      addPantryProducts("Rice");
+      setActiveProfile("None");
+      searchMock.mockResolvedValue([recipe]);
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      expect(searchMock).toHaveBeenCalledWith(expect.objectContaining({ diets: [] }));
+      expect(wrapper.find('[data-testid="recipe-diet"]').exists()).toBe(false);
+    });
   });
 
   it("shows a loading state while recipes are being fetched", async () => {
@@ -692,6 +747,85 @@ describe("Recipe discovery page (US10)", () => {
         .map((title) => title.text());
 
       expect(titles).toEqual(["Milk pudding", "Plain rice", "Rice bowl"]);
+    });
+
+    it("marks an expiring product even when Spoonacular did not match it", async () => {
+      addPantryProductsExpiring([{ name: "Chicken", expiresInDays: 1 }]);
+      searchMock.mockResolvedValue([
+        {
+          ...recipe,
+          title: "Easy Chicken Pot Pie",
+          ingredients: [
+            { id: 5006, name: "boned chicken", inPantry: false },
+            { id: 6016, name: "cream of chicken", inPantry: false },
+          ],
+        },
+      ]);
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      const card = wrapper.get('[data-testid="recipe-card"]');
+      expect(card.get('[data-testid="recipe-card-used"]').text()).toBe(
+        "Uses 1 of your ingredients",
+      );
+      expect(card.get('[data-testid="recipe-card-missing"]').text()).toBe(
+        "Missing 1: cream of chicken",
+      );
+      expect(card.get('[data-testid="recipe-card-expiring"]').text()).toContain(
+        "Uses expiring: boned chicken",
+      );
+    });
+
+    it("also searches recipes for the expiring products and shows them first", async () => {
+      addPantryProductsExpiring([
+        { name: "Rice", expiresInDays: 30 },
+        { name: "Chicken breast", expiresInDays: 1 },
+      ]);
+      const chickenRecipe: RecipeType = {
+        ...recipe,
+        id: "9",
+        title: "Chicken curry",
+        ingredients: [{ id: 5062, name: "chicken breasts", inPantry: true }],
+      };
+      searchMock.mockImplementation(async ({ ingredients }) =>
+        ingredients.length === 1 ? [chickenRecipe] : [withoutExpiring],
+      );
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      expect(searchMock).toHaveBeenCalledWith(
+        expect.objectContaining({ ingredients: ["Chicken breast"], number: 6 }),
+      );
+      expect(searchMock).toHaveBeenCalledWith(
+        expect.objectContaining({ ingredients: ["Rice", "Chicken breast"], number: 12 }),
+      );
+
+      const titles = wrapper
+        .findAll('[data-testid="recipe-card-title"]')
+        .map((title) => title.text());
+      expect(titles).toEqual(["Chicken curry", "Plain rice"]);
+    });
+
+    it("does not repeat a recipe returned by both searches", async () => {
+      const wrapper = await searchWith([withExpiring, withoutExpiring]);
+
+      expect(searchMock).toHaveBeenCalledTimes(2);
+      expect(wrapper.findAll('[data-testid="recipe-card"]')).toHaveLength(2);
+    });
+
+    it("makes a single search when nothing is about to expire", async () => {
+      addPantryProductsExpiring([{ name: "Milk", expiresInDays: 5 }]);
+      searchMock.mockResolvedValue([withExpiring]);
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      expect(searchMock).toHaveBeenCalledTimes(1);
     });
 
     it("does not mark products that expire later than 48 hours", async () => {

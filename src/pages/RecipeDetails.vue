@@ -28,7 +28,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useAddMissingIngredients } from '@/composables/useAddMissingIngredients';
 import {
   getPantryIngredients,
-  isInPantry,
+  hasIngredient,
   withSearchPantryMatch,
 } from '@/lib/pantry-ingredients';
 import { usePantryStore } from '@/stores/pantry';
@@ -51,8 +51,8 @@ const pantryIngredients = computed(() =>
   getPantryIngredients(products.value),
 );
 
-// Use the pantry match Spoonacular gave for this recipe in the search; if the
-// page was opened directly (no search results), compare names instead.
+// Use the pantry match Spoonacular gave for this recipe in the search, plus
+// the same name comparison as the recipe cards, so both always agree.
 const ingredients = computed(() => {
   const searched = searchResults.value.find(
     (result) => result.id === recipe.value?.id,
@@ -63,8 +63,7 @@ const ingredients = computed(() => {
     searched?.ingredients ?? [],
   ).map((ingredient) => ({
     ...ingredient,
-    inPantry:
-      ingredient.inPantry ?? isInPantry(ingredient.name, pantryIngredients.value),
+    inPantry: hasIngredient(ingredient, pantryIngredients.value),
   }));
 });
 

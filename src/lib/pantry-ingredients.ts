@@ -39,28 +39,56 @@ function containsAllWords(words: string[], required: string[]): boolean {
   return required.length > 0 && required.every((word) => words.includes(word));
 }
 
-// US10 - Fallback used when Spoonacular did not tell us whether the user has
-// an ingredient. Compares whole words, ignoring case and plurals, so "Egg"
-// matches "large eggs" and "Milk" matches "whole milk", but "Egg" does not
-// match "eggplant".
+function matchesWords(ingredient: string[], pantry: string[]): boolean {
+  return containsAllWords(ingredient, pantry) || containsAllWords(pantry, ingredient);
+}
+
+// US10 - Compares whole words, ignoring case and plurals, so "Egg" matches
+// "large eggs" and "Milk" matches "whole milk", but "Egg" does not match
+// "eggplant".
 export function isInPantry(
   ingredientName: string,
   pantryIngredients: string[],
 ): boolean {
   const ingredient = toWords(ingredientName);
 
+  return pantryIngredients.some((pantryName) =>
+    matchesWords(ingredient, toWords(pantryName)),
+  );
+}
+
+// Words that turn an ingredient into a different product: having "Chicken"
+// does not mean having "chicken broth", nor "Milk" "coconut milk".
+const DERIVED_PRODUCT_WORDS = toWords(
+  "broth stock bouillon soup gravy sauce powder cream butter extract flavoring coconut",
+);
+
+// US10 - Whether the user has a recipe ingredient. Spoonacular's match
+// (`inPantry`) is trusted when it says the user has it. Spoonacular only
+// matches identical ingredients, so "Chicken" does not match "boned chicken";
+// the name comparison catches those, unless the ingredient is a derived
+// product the pantry product does not name.
+export function hasIngredient(
+  ingredient: Pick<RecipeIngredient, "name" | "inPantry">,
+  pantryIngredients: string[],
+): boolean {
+  if (ingredient.inPantry) return true;
+
+  const words = toWords(ingredient.name);
+
   return pantryIngredients.some((pantryName) => {
     const pantry = toWords(pantryName);
 
     return (
-      containsAllWords(ingredient, pantry) || containsAllWords(pantry, ingredient)
+      matchesWords(words, pantry) &&
+      !words.some((word) => DERIVED_PRODUCT_WORDS.includes(word) && !pantry.includes(word))
     );
   });
 }
 
-// US10 - Whether the user has each ingredient. Uses Spoonacular's own match
-// (`inPantry`, from the search) when there is one, and the name comparison
-// otherwise. Cards and the recipe page both use this, so they always agree.
+// US10 - Splits a recipe's ingredients into the ones the user has and the
+// ones missing. Cards and the recipe page both use hasIngredient, so they
+// always agree.
 export function splitIngredientsByPantry<
   T extends Pick<RecipeIngredient, "name" | "inPantry">,
 >(ingredients: T[], pantryIngredients: string[]): { inPantry: T[]; missing: T[] } {
@@ -68,9 +96,7 @@ export function splitIngredientsByPantry<
   const missing: T[] = [];
 
   for (const ingredient of ingredients) {
-    const has = ingredient.inPantry ?? isInPantry(ingredient.name, pantryIngredients);
-
-    (has ? inPantry : missing).push(ingredient);
+    (hasIngredient(ingredient, pantryIngredients) ? inPantry : missing).push(ingredient);
   }
 
   return { inPantry, missing };
@@ -101,6 +127,25 @@ export function rankByExpiringIngredients<T extends { expiring: unknown[] }>(
         b.recipe.expiring.length - a.recipe.expiring.length || a.index - b.index,
     )
     .map(({ recipe }) => recipe);
+}
+
+// US23 - Recipes for the expiring products first, then the pantry search,
+// without repeating a recipe that came back from both.
+export function mergeRecipeResults<T extends { id: string }>(
+  first: T[],
+  second: T[],
+  limit: number,
+): T[] {
+  const seen = new Set<string>();
+
+  return [...first, ...second]
+    .filter((recipe) => {
+      if (seen.has(recipe.id)) return false;
+
+      seen.add(recipe.id);
+      return true;
+    })
+    .slice(0, limit);
 }
 
 // US55 - Turn recipe ingredients into shopping list items, keeping the

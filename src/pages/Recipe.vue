@@ -32,6 +32,7 @@ import { useAddMissingIngredients } from '@/composables/useAddMissingIngredients
 import {
   findExpiringIngredients,
   getPantryIngredients,
+  mergeRecipeResults,
   rankByExpiringIngredients,
   splitIngredientsByPantry,
 } from '@/lib/pantry-ingredients';
@@ -65,6 +66,14 @@ const activeProfile = computed(
       (profile) => profile.id === activeProfileId.value,
     ) ?? null,
 );
+
+// Spoonacular's diet names are the profile lifestyles in lower case
+// (vegetarian, vegan); "None" means no diet filter.
+const dietaryLifestyle = computed(() => {
+  const lifestyle = activeProfile.value?.dietaryLifestyle;
+
+  return lifestyle && lifestyle !== 'None' ? lifestyle : null;
+});
 
 const allergies = computed(
   () => activeProfile.value?.allergies ?? [],
@@ -174,6 +183,9 @@ const { addMissing, message, isError, isMessageVisible } =
 
 const provider = getRecipeProvider();
 
+const RECIPES_LIMIT = 12;
+const EXPIRING_RECIPES_LIMIT = 6;
+
 async function searchRecipes() {
   if (isLoading.value) return;
 
@@ -189,14 +201,32 @@ async function searchRecipes() {
 
   recipeSearchStore.startSearch();
 
+  const filters = {
+    diets: dietaryLifestyle.value ? [dietaryLifestyle.value.toLowerCase()] : [],
+    intolerances: allergies.value,
+    excludeIngredients: excludedIngredients.value,
+  };
+
   try {
-    recipeSearchStore.setResults(
-      await provider.search({
+    // US23 - when products are about to expire, also ask for recipes that use
+    // them, so those recipes are always in the results (not only reordered).
+    const [expiringRecipes, pantryRecipes] = await Promise.all([
+      expiringPantryIngredients.value.length
+        ? provider.search({
+            ...filters,
+            ingredients: expiringPantryIngredients.value,
+            number: EXPIRING_RECIPES_LIMIT,
+          })
+        : Promise.resolve([]),
+      provider.search({
+        ...filters,
         ingredients: pantryIngredients.value,
-        intolerances: allergies.value,
-        excludeIngredients: excludedIngredients.value,
-        number: 12,
+        number: RECIPES_LIMIT,
       }),
+    ]);
+
+    recipeSearchStore.setResults(
+      mergeRecipeResults(expiringRecipes, pantryRecipes, RECIPES_LIMIT),
     );
   } catch (error) {
     recipeSearchStore.setError(
@@ -256,8 +286,15 @@ async function searchRecipes() {
           </RouterLink>
         </p>
 
-        <div v-if="allergies.length || excludedIngredients.length" class="space-y-1 text-sm text-muted-foreground"
-          data-testid="recipe-restrictions">
+         <div
+          v-if="dietaryLifestyle || allergies.length || excludedIngredients.length"
+          class="space-y-1 text-sm text-muted-foreground"
+          data-testid="recipe-restrictions"
+        >
+          <p v-if="dietaryLifestyle" data-testid="recipe-diet">
+            Diet: {{ dietaryLifestyle }}
+          </p>
+
           <p v-if="allergies.length">
             Avoiding allergies: {{ allergies.join(', ') }}
           </p>
@@ -266,7 +303,6 @@ async function searchRecipes() {
             Excluding: {{ excludedIngredients.join(', ') }}
           </p>
         </div>
-
         <Button :disabled="isLoading || !pantryIngredients.length" data-testid="recipe-search" @click="searchRecipes">
           <Loader2 v-if="isLoading" class="animate-spin" />
 
