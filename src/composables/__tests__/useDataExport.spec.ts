@@ -16,6 +16,9 @@ describe("useDataExport", () => {
     exportData();
 
     expect(download).toHaveBeenCalledOnce();
+    
+    const payload = download.mock.calls[0]?.[1] as { data: { recipeBook: unknown } };
+    expect(payload.data.recipeBook).toBeDefined();
     expect(status.value).toBe("success");
     expect(message.value).toMatch(/exported/i);
   });

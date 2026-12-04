@@ -7,6 +7,10 @@ const sources = {
   products: [{ id: "x", name: "Milk", expirationDate: new Date("2026-12-10") }] as never,
   categories: [{ id: "storage-fridge", name: "Fridge" }],
   shoppingItems: [{ id: "s1", name: "Oat milk", quantity: 2, unit: "cartons", checked: false }],
+    recipeBook: {
+    recipes: [{ id: "r1", title: "Pesto pasta", preparationCount: 2 }] as never,
+    collections: [{ id: "c1", name: "Dinners", recipeIds: ["r1"] }],
+  },
 };
 
 describe("buildExport", () => {
@@ -34,5 +38,12 @@ describe("buildExport", () => {
 
   it("names the file with the export date", () => {
     expect(exportFileName(now)).toBe("smartpantry-export-2026-12-03.json");
+  });
+  
+  it("includes the recipe book with its collections", () => {
+    const { data } = buildExport(sources, now);
+
+    expect(data.recipeBook.recipes).toHaveLength(1);
+    expect(data.recipeBook.collections[0]?.recipeIds).toEqual(["r1"]);
   });
 });
