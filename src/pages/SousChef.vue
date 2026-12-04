@@ -6,27 +6,21 @@ import { useProfileStore } from "@/stores/profile";
 
 import {
     recipeGenerationRequestSchema,
-    type GeneratedRecipe,
 } from "@/schemas/recipe-generation";
-
-import {
-    generateRecipe,
-    RecipeGenerationError,
-} from "@/services/recipe-generation.service";
 
 import { Badge } from "@/components/ui/badge";
 import { expirationNow } from "@/composables/useExpirationClock";
 import { getExpirationStatus } from "@/lib/expiration";
 
+import { useRecipeGeneration } from "@/composables/useRecipeGeneration";
+
 const pantryStore = usePantryStore();
 const profileStore = useProfileStore();
 const selectedProductIds = ref<string[]>([]);
-const recipe = ref<GeneratedRecipe | null>(null);
+const { recipe, generationError, isGenerating, generateRecipe, canRetryGeneration } = useRecipeGeneration();
+const geminiApiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim() ?? "";
 
-const generationError = ref("");
-const canRetryGeneration = ref(false);
-
-const isGenerating = ref(false);
+const preferences = ref("");
 
 const pantryEntries = computed(() => {
     const now = expirationNow.value ?? new Date();
@@ -66,7 +60,8 @@ async function generate() {
         isGenerating.value ||
         !profile ||
         selectedProducts.value.length === 0 ||
-        !hasValidServings.value
+        !hasValidServings.value ||
+        !geminiApiKey
     ) {
         return;
     }
@@ -81,6 +76,7 @@ async function generate() {
         dietaryLifestyle: profile.dietaryLifestyle,
         allergies: profile.allergies,
         excludedIngredients: profile.excludedIngredients,
+        preferences: preferences.value.trim() || undefined,
     });
 
     if (!result.success) {
@@ -89,29 +85,7 @@ async function generate() {
         return;
     }
 
-    isGenerating.value = true;
-
-    try {
-        const generation = await generateRecipe(result.data);
-
-        if (generation.status === "no_recipe") {
-            generationError.value =
-                "No recipe could be made with these ingredients and restrictions. Try adding or changing ingredients.";
-            return;
-        }
-
-        recipe.value = generation.recipe;
-    } catch (error) {
-        canRetryGeneration.value = true;
-
-        if (error instanceof RecipeGenerationError && error.status === 504) {
-            generationError.value = "Recipe generation timed out. Please try again.";
-        } else {
-            generationError.value = "Could not generate the recipe. Please try again.";
-        }
-    } finally {
-        isGenerating.value = false;
-    }
+    await generateRecipe(result.data, geminiApiKey);
 }
 </script>
 
@@ -160,6 +134,17 @@ async function generate() {
             </template>
         </fieldset>
 
+        <div class="mt-6 space-y-2">
+            <label for="sous-chef-preferences" class="block text-sm font-medium">
+                Cooking preferences (optional)
+            </label>
+
+            <textarea id="sous-chef-preferences" v-model="preferences" rows="2" maxlength="300"
+                placeholder="For example: I'd prefer the eggs not to be scrambled." data-testid="sous-chef-preferences"
+                :disabled="isGenerating"
+                class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+        </div>
+
         <div v-if="activeProfile" class="mt-6">
             <label for="sous-chef-servings" class="block text-sm font-medium">
                 Servings
@@ -171,7 +156,7 @@ async function generate() {
         </div>
 
         <Button class="mt-6" data-testid="sous-chef-generate"
-            :disabled="isGenerating || !activeProfile || selectedProducts.length === 0 || !hasValidServings"
+            :disabled="isGenerating || !activeProfile || selectedProducts.length === 0 || !hasValidServings || !geminiApiKey"
             @click="generate">
             {{ isGenerating ? "Generating…" : canRetryGeneration ? "Try again" : "Generate recipe" }}
         </Button>

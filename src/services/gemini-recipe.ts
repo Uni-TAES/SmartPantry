@@ -4,21 +4,24 @@ import {
     recipeGenerationResultSchema,
     type RecipeGenerationResult,
     type RecipeGenerationRequest,
-} from "../src/schemas/recipe-generation.ts";
+} from "../schemas/recipe-generation.ts";
 
-import { hasExplicitIngredientConflict } from "./recipe-restrictions.ts";
+import { hasExplicitIngredientConflict } from "./recipe-restrictions";
 
 const geminiRecipeResultSchema = z.object({
     status: z.enum(["generated", "no_recipe"]),
     recipe: generatedRecipeSchema.nullable(),
 });
 
-export async function generateGeminiRecipe(input: RecipeGenerationRequest,): Promise<RecipeGenerationResult> {
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
-    const model = process.env.GEMINI_MODEL?.trim() || "gemini-flash-lite-latest";
+export async function generateGeminiRecipe(
+    input: RecipeGenerationRequest,
+    apiKey: string,
+): Promise<RecipeGenerationResult> {
+    const key = apiKey.trim();
+    const model = "gemini-flash-lite-latest";
 
-    if (!apiKey) {
-        throw new Error("GEMINI_API_KEY is missing.");
+    if (!key) {
+        throw new Error("Enter your Gemini API key to generate a recipe.");
     }
 
     const response = await fetch(
@@ -27,7 +30,7 @@ export async function generateGeminiRecipe(input: RecipeGenerationRequest,): Pro
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
-                "x-goog-api-key": apiKey,
+                "x-goog-api-key": key,
             },
             signal: AbortSignal.timeout(20_000),
             body: JSON.stringify({
@@ -41,6 +44,7 @@ export async function generateGeminiRecipe(input: RecipeGenerationRequest,): Pro
                             "Express preparation and cooking times in minutes.",
                             'If a viable recipe can be made within the constraints, return status "generated" and a complete recipe.',
                             'If no viable recipe can be made within the constraints, return status "no_recipe" and recipe null. Do not relax the constraints.',
+                            "Use the optional preferences field as a cooking preference when it is compatible with the selected ingredients, requested servings, and household restrictions.",
                         ].join(" "),
                     }],
                 },

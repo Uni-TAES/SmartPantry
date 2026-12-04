@@ -1,22 +1,22 @@
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 
 import SousChef from "../SousChef.vue";
 import { usePantryStore } from "@/stores/pantry";
 import { useProfileStore } from "@/stores/profile";
-import { generateRecipe, RecipeGenerationError } from "@/services/recipe-generation.service";
+import { generateGeminiRecipe } from "@/services/gemini-recipe";
 
-vi.mock("@/services/recipe-generation.service", async (importOriginal) => {
-    const actual = await importOriginal<
-        typeof import("@/services/recipe-generation.service")
-    >();
+vi.mock("@/services/gemini-recipe", () => ({
+    generateGeminiRecipe: vi.fn<typeof generateGeminiRecipe>(),
+}));
 
-    return {
-        ...actual,
-        generateRecipe: vi.fn(),
-    };
+beforeEach(() => {
+    vi.mocked(generateGeminiRecipe).mockReset();
+    vi.stubEnv("VITE_GEMINI_API_KEY", "fake-test-key");
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 it("generates and displays a recipe from the selected ingredients and active profile", async () => {
     const pinia = createPinia();
@@ -44,7 +44,7 @@ it("generates and displays a recipe from the selected ingredients and active pro
         });
     }
 
-    vi.mocked(generateRecipe).mockResolvedValueOnce({
+    vi.mocked(generateGeminiRecipe).mockResolvedValueOnce({
         status: "generated",
         recipe: {
             title: "Lemon rice",
@@ -77,13 +77,13 @@ it("generates and displays a recipe from the selected ingredients and active pro
         await button.trigger("click");
         await flushPromises();
 
-        expect(generateRecipe).toHaveBeenCalledExactlyOnceWith({
+        expect(generateGeminiRecipe).toHaveBeenCalledExactlyOnceWith({
             ingredients: ["Rice"],
             servings: 2,
             dietaryLifestyle: "Vegan",
             allergies: ["Peanuts"],
             excludedIngredients: ["Onion"],
-        });
+        }, "fake-test-key");
 
         expect(profileStore.profiles[0]?.servingCount).toBe(4);
 
@@ -101,12 +101,12 @@ it("generates and displays a recipe from the selected ingredients and active pro
 it.each([
     {
         label: "a timeout",
-        error: new RecipeGenerationError(504),
+        error: new DOMException("The operation timed out.", "TimeoutError"),
         message: "Recipe generation timed out.",
     },
     {
         label: "a provider failure",
-        error: new RecipeGenerationError(502),
+        error: new Error("Gemini request failed (502)."),
         message: "Could not generate the recipe.",
     },
 ])("retries after $label with the same ingredients and servings", async ({ error, message }) => {
@@ -135,10 +135,10 @@ it.each([
         });
     }
 
-    vi.mocked(generateRecipe).mockClear();
-    vi.mocked(generateRecipe).mockRejectedValueOnce(error);
+    vi.mocked(generateGeminiRecipe).mockClear();
+    vi.mocked(generateGeminiRecipe).mockRejectedValueOnce(error);
 
-    vi.mocked(generateRecipe).mockResolvedValueOnce({
+    vi.mocked(generateGeminiRecipe).mockResolvedValueOnce({
         status: "generated",
         recipe: {
             title: "Lemon rice",
@@ -178,9 +178,9 @@ it.each([
         await button.trigger("click");
         await flushPromises();
 
-        expect(generateRecipe).toHaveBeenCalledTimes(2);
-        expect(vi.mocked(generateRecipe).mock.calls[1]).toEqual(
-            vi.mocked(generateRecipe).mock.calls[0],
+        expect(generateGeminiRecipe).toHaveBeenCalledTimes(2);
+        expect(vi.mocked(generateGeminiRecipe).mock.calls[1]).toEqual(
+            vi.mocked(generateGeminiRecipe).mock.calls[0],
         );
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
 
@@ -220,8 +220,8 @@ it("suggests changing ingredients when no recipe can be made", async () => {
         expirationDate: null,
     });
 
-    vi.mocked(generateRecipe).mockReset();
-    vi.mocked(generateRecipe).mockResolvedValueOnce({ status: "no_recipe" });
+    vi.mocked(generateGeminiRecipe).mockReset();
+    vi.mocked(generateGeminiRecipe).mockResolvedValueOnce({ status: "no_recipe" });
 
     const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
 
@@ -239,13 +239,13 @@ it("suggests changing ingredients when no recipe can be made", async () => {
         await button.trigger("click");
         await flushPromises();
 
-        expect(generateRecipe).toHaveBeenCalledExactlyOnceWith({
+        expect(generateGeminiRecipe).toHaveBeenCalledExactlyOnceWith({
             ingredients: ["Rice"],
             servings: 2,
             dietaryLifestyle: "Vegan",
             allergies: ["Peanuts"],
             excludedIngredients: ["Onion"],
-        });
+        }, "fake-test-key");
         expect(wrapper.get('[role="alert"]').text()).toContain(
             "Try adding or changing ingredients.",
         );
