@@ -8,6 +8,7 @@ import Pantry from "@/pages/Pantry.vue";
 import CreateProfile from "../pages/CreateProfile.vue";
 import Profiles from "../pages/Profiles.vue";
 import ShoppingList from "@/pages/ShoppingList.vue";
+import SousChef from "@/pages/SousChef.vue";
 import { House, Package, User, ShoppingCart, ChefHat, Settings } from "lucide-vue-next";
 import Recipe from "@/pages/Recipe.vue";
 import RecipeDetails from "@/pages/RecipeDetails.vue";
@@ -105,6 +106,19 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           },
         },
       },
+
+
+      {
+        path: "/sous-chef",
+        name: "sous-chef",
+        component: SousChef,
+        meta: {
+          requiresProfile: true,
+          hideAppBar: true,
+          navigationParent: "/dashboard",
+        },
+      },
+
       {
         path: "/recipes",
         name: "recipes",
@@ -148,7 +162,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           hideAppBar: true,
           navigation: { label: "Settings", icon: Settings, order: 6 },
         },
-      }, 
+      },
     ],
   });
 
@@ -178,6 +192,13 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         to.meta.requiresProfile)
     ) {
       return "/onboarding";
+    }
+
+    if (
+      to.name === "sous-chef" &&
+      !profileStore.profiles.some((profile) => profile.id === profileStore.activeProfileId)
+    ) {
+      return { name: "profiles" };
     }
   });
 
