@@ -3,129 +3,257 @@
   lang="ts"
 >
 import { computed, onMounted, ref, watch } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
-import { ArrowLeft, ArrowRight, ChefHat, Loader2 } from 'lucide-vue-next';
-import { getRecipeErrorMessage, getRecipeProvider, MISSING_API_KEY_MESSAGE } from '@/adapters/recipes';
+import { useRoute, useRouter } from 'vue-router';
+import {
+  Award,
+  ChefHat,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CircleCheck,
+  Loader2,
+  Trophy,
+} from 'lucide-vue-next';
+
+import {
+  getRecipeErrorMessage,
+  getRecipeProvider,
+  MISSING_API_KEY_MESSAGE,
+} from '@/adapters/recipes';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { Recipe, RecipeStepIngredient } from '@/types/recipe';
+import { useRecipeBookStore } from '@/stores/recipeBook';
 
 type PageStatus = 'loading' | 'success' | 'error';
+
 const route = useRoute();
+const router = useRouter();
+
+const provider = getRecipeProvider();
+const recipeStore = useRecipeBookStore();
+
 const recipe = ref<Recipe | null>(null);
 const status = ref<PageStatus>('loading');
 const errorMessage = ref('');
 const currentStepIndex = ref(0);
+const isCompleted = ref(false);
+const completedCount = ref(0);
+
 const recipeId = computed(() => String(route.params.id ?? ''));
 const steps = computed(() => recipe.value?.steps ?? []);
 const currentStep = computed(() => steps.value[currentStepIndex.value]);
 const isFirstStep = computed(() => currentStepIndex.value === 0);
-const isLastStep = computed(() => currentStepIndex.value >= steps.value.length - 1);
-const provider = getRecipeProvider();
+const isLastStep = computed(
+  () => steps.value.length > 0 && currentStepIndex.value === steps.value.length - 1,
+);
+const progress = computed(() =>
+  steps.value.length ? ((currentStepIndex.value + 1) / steps.value.length) * 100 : 0,
+);
+const earnedBadges = computed(() => {
+  const badges = [
+    { threshold: 1, label: 'First dish', description: 'Completed your first recipe.' },
+    { threshold: 5, label: 'Home cook', description: 'Completed five recipes.' },
+    { threshold: 10, label: 'Kitchen regular', description: 'Completed ten recipes.' },
+  ];
+
+  return badges.filter((badge) => completedCount.value >= badge.threshold);
+});
+
+function exitCookMode() {
+  void router.push(`/recipes/${recipeId.value}`);
+}
+
+function previousStep() {
+  if (currentStepIndex.value > 0) currentStepIndex.value -= 1;
+}
+
+function nextStep() {
+  if (currentStepIndex.value < steps.value.length - 1) {
+    currentStepIndex.value += 1;
+  }
+}
+
+function finishRecipe() {
+  recipeStore.markAsPrepared(recipeId as unknown as string)
+  isCompleted.value = true;
+}
+
+function formatAmount(ingredient: RecipeStepIngredient): string {
+  if (ingredient.amount === undefined) return '';
+
+  const amount = Number.isInteger(ingredient.amount)
+    ? String(ingredient.amount)
+    : String(Math.round(ingredient.amount * 100) / 100);
+
+  return [amount, ingredient.unit].filter(Boolean).join(' ');
+}
 
 async function loadRecipe() {
   recipe.value = null;
-  currentStepIndex.value = 0;
   errorMessage.value = '';
+  currentStepIndex.value = 0;
+  isCompleted.value = false;
+
   if (!provider) {
     status.value = 'error';
     errorMessage.value = MISSING_API_KEY_MESSAGE;
     return;
   }
+
   status.value = 'loading';
+
   try {
     recipe.value = await provider.getById(recipeId.value);
     status.value = 'success';
   } catch (error) {
     status.value = 'error';
-    errorMessage.value = getRecipeErrorMessage(error, 'We could not load this recipe right now. Check your connection and try again.');
+    errorMessage.value = getRecipeErrorMessage(
+      error,
+      'We could not load this recipe right now. Check your connection and try again.',
+    );
   }
 }
-function previousStep() {
-  if (!isFirstStep.value) currentStepIndex.value -= 1;
-}
-function nextStep() {
-  if (!isLastStep.value) currentStepIndex.value += 1;
-}
-function formatAmount(ingredient: RecipeStepIngredient): string {
-  if (ingredient.amount === undefined) return '';
-  const amount = Number.isInteger(ingredient.amount) ? String(ingredient.amount) : String(Math.round(ingredient.amount * 100) / 100);
-  return [amount, ingredient.unit].filter(Boolean).join(' ');
-}
+
 onMounted(loadRecipe);
 watch(recipeId, loadRecipe);
 </script>
 
 <template>
-  <main class="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-6 p-4 pb-8 sm:p-6" data-testid="cook-mode">
-    <RouterLink :to="`/recipes/${recipeId}`"
-      class="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-      data-testid="cook-mode-back">
-      <ArrowLeft class="size-4" /> Exit Cook Mode
-    </RouterLink>
-    <div v-if="status === 'loading'" class="flex items-center gap-2 text-muted-foreground" role="status"
-      data-testid="cook-mode-loading">
-      <Loader2 class="size-4 animate-spin" /> Loading recipe...
+  <main class="mx-auto flex min-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col px-4 py-5 sm:px-6 sm:py-8"
+    data-testid="cook-mode">
+    <header class="mb-6 flex items-center justify-between gap-4">
+      <div class="flex min-w-0 items-center gap-2">
+        <ChefHat class="size-6 shrink-0 text-primary" />
+        <div class="min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cook Mode</p>
+          <h1 class="truncate text-lg font-bold" data-testid="cook-mode-recipe-title">
+            {{ recipe?.title ?? 'Preparing recipe' }}
+          </h1>
+        </div>
+      </div>
+      <Button variant="ghost" size="sm" data-testid="cook-mode-exit" @click="exitCookMode">
+        Exit
+      </Button>
+    </header>
+
+    <div v-if="status === 'loading'" class="flex flex-1 items-center justify-center gap-2 text-muted-foreground"
+      role="status" data-testid="cook-mode-loading">
+      <Loader2 class="size-5 animate-spin" />
+      Loading cooking instructions...
     </div>
+
     <Alert v-else-if="status === 'error'" variant="destructive" data-testid="cook-mode-error">
       <AlertTitle>Recipe unavailable</AlertTitle>
       <AlertDescription>{{ errorMessage }}</AlertDescription>
+      <Button class="mt-3" variant="outline" size="sm" @click="loadRecipe">Try again</Button>
     </Alert>
-    <template v-else-if="recipe && steps.length">
-      <header class="space-y-2">
-        <div class="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-          <ChefHat class="size-4" /> Cook Mode
+
+    <template v-else-if="recipe">
+      <Alert v-if="!steps.length" data-testid="cook-mode-no-steps">
+        <AlertTitle>No cooking instructions</AlertTitle>
+        <AlertDescription>This recipe does not include preparation steps, so Cook Mode cannot be started.
+        </AlertDescription>
+      </Alert>
+
+      <section v-else-if="isCompleted" class="flex flex-1 flex-col items-center justify-center py-10 text-center"
+        data-testid="cook-mode-completion">
+        <div class="mb-5 flex size-20 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <Trophy class="size-10" />
         </div>
-        <h1 class="text-2xl font-bold" data-testid="cook-mode-recipe-title">{{ recipe.title }}</h1>
-        <p class="text-sm text-muted-foreground" data-testid="cook-mode-step-counter" aria-live="polite">Step {{
-          currentStepIndex + 1 }} of {{ steps.length }}</p>
-        <div class="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar"
-          :aria-valuenow="currentStepIndex + 1" :aria-valuemin="1" :aria-valuemax="steps.length"
-          :aria-label="`Step ${currentStepIndex + 1} of ${steps.length}`">
-          <div class="h-full rounded-full bg-primary transition-all"
-            :style="{ width: `${((currentStepIndex + 1) / steps.length) * 100}%` }" />
+        <p class="eyebrow">Recipe completed</p>
+        <h2 class="mt-2 text-3xl font-bold">Well done!</h2>
+        <p class="mt-3 max-w-md text-muted-foreground">
+          You made {{ recipe.title }}. Every recipe you complete is another win for your household.
+        </p>
+
+        <Card class="mt-7 w-full max-w-sm">
+          <CardContent class="space-y-2 py-6">
+            <p class="text-sm text-muted-foreground">Recipes completed by this household</p>
+            <p class="text-4xl font-bold tabular-nums" data-testid="cook-mode-completed-count">{{ completedCount }}</p>
+          </CardContent>
+        </Card>
+
+        <div v-if="earnedBadges.length" class="mt-6 w-full max-w-sm space-y-3" data-testid="cook-mode-earned-badges">
+          <h3 class="font-semibold">Achievements unlocked</h3>
+          <div v-for="badge in earnedBadges" :key="badge.threshold"
+            class="flex items-center gap-3 rounded-lg border bg-card p-3 text-left">
+            <div
+              class="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+              <Award class="size-5" />
+            </div>
+            <div>
+              <p class="font-semibold">{{ badge.label }}</p>
+              <p class="text-sm text-muted-foreground">{{ badge.description }}</p>
+            </div>
+          </div>
         </div>
-      </header>
-      <Card class="flex-1">
-        <CardContent class="space-y-6 p-5 sm:p-8">
-          <section class="space-y-3" aria-live="polite">
-            <p class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Instruction {{
-              currentStep?.number ?? currentStepIndex + 1 }}</p>
-            <p class="text-xl leading-relaxed sm:text-2xl" data-testid="cook-mode-instruction">{{
-              currentStep?.instruction }}</p>
-          </section>
-          <section class="space-y-3" data-testid="cook-mode-ingredients">
-            <h2 class="font-semibold">Ingredients for this step</h2>
-            <p v-if="!currentStep?.ingredients.length" class="text-sm text-muted-foreground"
-              data-testid="cook-mode-no-step-ingredients">No specific ingredients are listed for this step.</p>
-            <ul v-else class="divide-y">
-              <li v-for="(ingredient, index) in currentStep.ingredients"
-                :key="`${ingredient.id ?? ingredient.name}-${index}`"
-                class="flex items-center justify-between gap-4 py-3 text-sm" data-testid="cook-mode-ingredient">
-                <span>{{ ingredient.name }}</span><span v-if="formatAmount(ingredient)"
-                  class="shrink-0 font-medium tabular-nums">{{ formatAmount(ingredient) }}</span>
-              </li>
-            </ul>
-          </section>
-        </CardContent>
-      </Card>
-      <nav class="grid grid-cols-2 gap-3" aria-label="Recipe steps">
-        <Button variant="outline" :disabled="isFirstStep" data-testid="cook-mode-previous" @click="previousStep">
-          <ArrowLeft /> Previous
+
+        <Button class="mt-8 w-full max-w-sm" data-testid="cook-mode-finish-exit" @click="exitCookMode">
+          <CheckCircle2 />
+          Back to recipe
         </Button>
-        <Button :disabled="isLastStep" data-testid="cook-mode-next" @click="nextStep">Next
-          <ArrowRight />
-        </Button>
-      </nav>
+      </section>
+
+      <template v-else>
+        <section class="mb-6 space-y-2" aria-label="Cooking progress">
+          <div class="flex items-center justify-between text-sm">
+            <span class="font-medium" data-testid="cook-mode-step-counter">Step {{ currentStepIndex + 1 }} of {{
+              steps.length }}</span>
+            <span class="text-muted-foreground">{{ Math.round(progress) }}%</span>
+          </div>
+          <div class="h-2 overflow-hidden rounded-full bg-muted">
+            <div class="h-full rounded-full bg-primary transition-all" :style="{ width: `${progress}%` }"
+              data-testid="cook-mode-progress" />
+          </div>
+        </section>
+
+        <Card class="flex flex-1 flex-col">
+          <CardContent class="flex flex-1 flex-col gap-7 p-5 sm:p-8">
+            <div>
+              <p class="eyebrow">Step {{ currentStep?.number ?? currentStepIndex + 1 }}</p>
+              <p class="mt-4 text-2xl font-semibold leading-relaxed sm:text-3xl" data-testid="cook-mode-instruction">
+                {{ currentStep?.instruction }}
+              </p>
+            </div>
+
+            <section class="mt-auto border-t pt-5" data-testid="cook-mode-step-ingredients">
+              <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Ingredients for this
+                step</h2>
+              <ul v-if="currentStep?.ingredients.length" class="space-y-3">
+                <li v-for="(ingredient, index) in currentStep.ingredients"
+                  :key="`${ingredient.id ?? ingredient.name}-${index}`" class="flex items-center gap-3 text-base"
+                  data-testid="cook-mode-step-ingredient">
+                  <CircleCheck class="size-4 shrink-0 text-primary" />
+                  <span>
+                    <span v-if="formatAmount(ingredient)" class="font-semibold">{{ formatAmount(ingredient) }} </span>
+                    {{ ingredient.name }}
+                  </span>
+                </li>
+              </ul>
+              <p v-else class="text-sm text-muted-foreground" data-testid="cook-mode-no-step-ingredients">
+                No specific ingredients are listed for this step. Follow the instruction above.
+              </p>
+            </section>
+          </CardContent>
+        </Card>
+
+        <footer class="mt-5 grid grid-cols-2 gap-3">
+          <Button variant="outline" :disabled="isFirstStep" data-testid="cook-mode-previous" @click="previousStep">
+            <ChevronLeft />
+            Previous
+          </Button>
+          <Button v-if="!isLastStep" data-testid="cook-mode-next" @click="nextStep">
+            Next
+            <ChevronRight />
+          </Button>
+          <Button v-else data-testid="cook-mode-finish" @click="finishRecipe">
+            <Trophy />
+            Finish recipe
+          </Button>
+        </footer>
+      </template>
     </template>
-    <Alert v-else-if="recipe" data-testid="cook-mode-no-steps">
-      <AlertTitle>Cooking steps unavailable</AlertTitle>
-      <AlertDescription>This recipe does not include preparation steps, so Cook Mode cannot be started.
-      </AlertDescription>
-      <Button as-child variant="outline" class="mt-3">
-        <RouterLink :to="`/recipes/${recipeId}`">Back to recipe</RouterLink>
-      </Button>
-    </Alert>
   </main>
 </template>

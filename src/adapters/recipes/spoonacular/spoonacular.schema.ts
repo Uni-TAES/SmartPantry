@@ -33,23 +33,6 @@ export type SpoonacularRecipe = z.infer<
   typeof spoonacularRecipeSchema
 >;
 
-const spoonacularStepIngredientSchema = z.object({
-  id: z.number().optional(),
-  name: z.string().optional(),
-  amount: z.number().optional(),
-  unit: z.string().optional(),
-});
-
-const spoonacularInstructionStepSchema = z.object({
-  number: z.number(),
-  step: z.string(),
-  ingredients: z.array(spoonacularStepIngredientSchema).default([]),
-});
-
-const spoonacularInstructionSchema = z.object({
-  steps: z.array(spoonacularInstructionStepSchema).default([]),
-});
-
 // GET /recipes/{id}/information - full recipe with every ingredient.
 const spoonacularExtendedIngredientSchema = z.object({
   id: z.number().optional(),
@@ -57,6 +40,25 @@ const spoonacularExtendedIngredientSchema = z.object({
   amount: z.number().optional(),
   unit: z.string().optional(),
   image: z.string().nullable().optional(),
+});
+
+const spoonacularInstructionIngredientSchema = z.object({
+  id: z.number().optional(),
+  name: z.string(),
+  // Spoonacular commonly omits per-step quantities. Keep them optional rather
+  // than incorrectly copying the recipe-wide ingredient quantity.
+  amount: z.number().optional(),
+  unit: z.string().optional(),
+});
+
+const spoonacularInstructionStepSchema = z.object({
+  number: z.number(),
+  step: z.string(),
+  ingredients: z.array(spoonacularInstructionIngredientSchema).default([]),
+});
+
+const spoonacularAnalyzedInstructionSchema = z.object({
+  steps: z.array(spoonacularInstructionStepSchema).default([]),
 });
 
 export const spoonacularRecipeInformationSchema = z.object({
@@ -68,7 +70,7 @@ export const spoonacularRecipeInformationSchema = z.object({
   readyInMinutes: z.number().optional(),
   servings: z.number().optional(),
   extendedIngredients: z.array(spoonacularExtendedIngredientSchema).default([]),
-  analyzedInstructions: z.array(spoonacularInstructionSchema).default([]),
+  analyzedInstructions: z.array(spoonacularAnalyzedInstructionSchema).default([]),
 });
 
 export type SpoonacularRecipeInformation = z.infer<

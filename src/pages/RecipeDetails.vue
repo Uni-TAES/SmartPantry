@@ -10,12 +10,12 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  ChefHat,
   ListPlus,
   Loader2,
   RotateCcw,
   ShoppingCart,
   Users,
-  ChefHat,
 } from 'lucide-vue-next';
 
 import {
@@ -48,7 +48,6 @@ const status = ref<DetailsStatus>('loading');
 const errorMessage = ref('');
 
 const recipeId = computed(() => String(route.params.id ?? ''));
-const hasCookingSteps = computed(() => Boolean(recipe.value?.steps?.length));
 
 const pantryIngredients = computed(() =>
   getPantryIngredients(products.value),
@@ -106,6 +105,11 @@ async function loadRecipe() {
       'We could not load this recipe right now. Check your connection and try again.',
     );
   }
+}
+
+function startCooking() {
+  if (!recipe.value?.steps?.length) return;
+  void router.push(`/recipes/${recipe.value.id}/cook`);
 }
 
 function formatAmount(ingredient: RecipeIngredient): string {
@@ -177,17 +181,14 @@ watch(recipeId, loadRecipe);
       </header>
 
       <div class="space-y-2">
-        <Button v-if="hasCookingSteps" class="w-full sm:w-auto" data-testid="recipe-details-start-cooking"
-          @click="router.push(`/recipes/${recipe.id}/cook`)">
+        <Button class="w-full sm:w-auto" :disabled="!recipe.steps?.length" data-testid="recipe-details-start-cooking"
+          @click="startCooking">
           <ChefHat />
           Start Cooking
         </Button>
-        <Alert v-else data-testid="recipe-details-no-cooking-steps">
-          <AlertTitle>Cooking steps unavailable</AlertTitle>
-          <AlertDescription>
-            This recipe does not include preparation steps, so Cook Mode cannot be started.
-          </AlertDescription>
-        </Alert>
+        <p v-if="!recipe.steps?.length" class="text-sm text-muted-foreground" data-testid="recipe-details-no-steps">
+          Cooking instructions are not available for this recipe, so Cook Mode cannot be started.
+        </p>
       </div>
 
       <Card>

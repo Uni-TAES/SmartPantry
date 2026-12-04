@@ -34,7 +34,8 @@ export const recipeSchema = z.object({
   readyInMinutes: z.number().optional(),
   servings: z.number().optional(),
   ingredients: z.array(recipeIngredientSchema),
-  steps: z.array(recipeStepSchema).default([]),
+  // Optional to keep older persisted recipes valid; adapters normalize to [].
+  steps: z.array(recipeStepSchema).optional(),
 });
 
 export const recipeSearchFiltersSchema = z.object({

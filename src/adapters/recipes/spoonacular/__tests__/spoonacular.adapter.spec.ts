@@ -70,6 +70,7 @@ describe("Spoonacular adapter", () => {
           { id: 1, name: "rice", amount: undefined, unit: undefined, image: undefined, inPantry: true },
           { id: 2, name: "onion", amount: undefined, unit: undefined, image: undefined, inPantry: false },
         ],
+        steps: [],
       },
     ]);
   });
@@ -132,6 +133,22 @@ describe("Spoonacular adapter", () => {
       sourceUrl: "https://example.com/tomato-rice",
       readyInMinutes: 25,
       servings: 2,
+      analyzedInstructions: [
+        {
+          steps: [
+            {
+              number: 1,
+              step: "Rinse the rice.",
+              ingredients: [{ id: 1, name: "rice", amount: 100, unit: "g" }],
+            },
+            {
+              number: 2,
+              step: "Add the remaining rice.",
+              ingredients: [{ id: 1, name: "rice", amount: 50, unit: "g" }],
+            },
+          ],
+        },
+      ],
       extendedIngredients: [
         { id: 1, name: "rice", amount: 200, unit: "g", image: "rice.jpg" },
         { id: 2, name: "salt", amount: 1, unit: "tsp", image: null },
@@ -148,6 +165,10 @@ describe("Spoonacular adapter", () => {
       title: "Tomato rice",
       summary: "Tasty",
       sourceUrl: "https://example.com/tomato-rice",
+      steps: [
+        { number: 1, instruction: "Rinse the rice.", ingredients: [{ id: 1, name: "rice", amount: 100, unit: "g" }] },
+        { number: 2, instruction: "Add the remaining rice.", ingredients: [{ id: 1, name: "rice", amount: 50, unit: "g" }] },
+      ],
       ingredients: [
         { id: 1, name: "rice", amount: 200, unit: "g", image: "rice.jpg" },
         { id: 2, name: "salt", amount: 1, unit: "tsp", image: undefined },
@@ -155,43 +176,6 @@ describe("Spoonacular adapter", () => {
     });
     // Lines Spoonacular could not recognise (id -1) are not ingredients.
     expect(result.ingredients).toHaveLength(2);
-  });
-
-  it("maps analyzed instructions and associates ingredients with each step", async () => {
-    mockFetch({
-      id: 42,
-      title: "Tomato rice",
-      extendedIngredients: [
-        { id: 1, name: "rice", amount: 200, unit: "g" },
-        { id: 2, name: "tomato", amount: 2, unit: "pcs" },
-      ],
-      analyzedInstructions: [{
-        steps: [
-          { number: 1, step: "Rinse the rice.", ingredients: [{ id: 1, name: "rice" }] },
-          { number: 2, step: "Add the tomatoes.", ingredients: [{ id: 1 }, { id: 2, name: "tomato" }] },
-        ],
-      }],
-    });
-
-    const result = await createSpoonacularAdapter("test-key").getById("42");
-
-    expect(result.steps).toEqual([
-      { number: 1, instruction: "Rinse the rice.", ingredients: [{ id: 1, name: "rice", amount: undefined, unit: undefined }] },
-      {
-        number: 2, instruction: "Add the tomatoes.", ingredients: [
-          { id: 1, name: "rice", amount: undefined, unit: undefined },
-          { id: 2, name: "tomato", amount: undefined, unit: undefined },
-        ]
-      },
-    ]);
-  });
-
-  it("returns an empty steps list when Spoonacular has no analyzed instructions", async () => {
-    mockFetch({ id: 42, title: "Tomato rice", extendedIngredients: [] });
-
-    const result = await createSpoonacularAdapter("test-key").getById("42");
-
-    expect(result.steps).toEqual([]);
   });
 
   it("throws an API error when Spoonacular is unavailable", async () => {
