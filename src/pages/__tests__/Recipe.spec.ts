@@ -6,6 +6,7 @@ import type { RecipeProvider } from "@/adapters/recipes/recipe-provider";
 import { usePantryStore } from "@/stores/pantry";
 import { SpoonacularApiError } from "@/adapters/recipes/spoonacular/spoonacular.client";
 import { useShoppingListStore } from "@/stores/shoppingList";
+import { useRecipeBookStore } from "@/stores/recipeBook";
 import { useProfileStore } from "@/stores/profile";
 import Recipe from "../Recipe.vue";
 
@@ -172,7 +173,7 @@ describe("Recipe discovery page (US10)", () => {
 
   it("shows a loading state while recipes are being fetched", async () => {
     addPantryProducts("Rice");
-    let resolveSearch: (value: RecipeType[]) => void = () => {};
+    let resolveSearch: (value: RecipeType[]) => void = () => { };
     searchMock.mockReturnValue(
       new Promise<RecipeType[]>((resolve) => {
         resolveSearch = resolve;
@@ -273,6 +274,326 @@ describe("Recipe discovery page (US10)", () => {
     expect(card.get('[data-testid="recipe-card-nothing-missing"]').text()).toBe(
       "Nothing to buy",
     );
+  });
+
+  it("asks where to save a recipe before adding it to the recipe book", async () => {
+    addPantryProducts("Rice");
+    searchMock.mockResolvedValue([recipe]);
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="recipe-card-save"]').trigger("click");
+    await flushPromises();
+
+    expect(document.body.textContent).toContain("Save recipe");
+    expect(useRecipeBookStore().recipes).toHaveLength(0);
+    expect(document.body.querySelector('[data-testid="save-without-collection"]')).not.toBeNull();
+    wrapper.unmount();
+  });
+
+  it("saves a recipe without a collection when requested", async () => {
+    addPantryProducts("Rice");
+    searchMock.mockResolvedValue([recipe]);
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="recipe-card-save"]').trigger("click");
+    await flushPromises();
+    document.body.querySelector<HTMLButtonElement>('[data-testid="save-without-collection"]')!.click();
+    await flushPromises();
+
+    expect(useRecipeBookStore().recipes.map(({ id }) => id)).toEqual([recipe.id]);
+    expect(useRecipeBookStore().collections).toHaveLength(0);
+    expect(wrapper.find('[data-testid="recipe-card-saved"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it("saves a recipe directly into an existing collection", async () => {
+    addPantryProducts("Rice");
+    searchMock.mockResolvedValue([recipe]);
+    const collection = useRecipeBookStore().createCollection("Weeknight meals");
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="recipe-card-save"]').trigger("click");
+    await flushPromises();
+    document.body.querySelector<HTMLButtonElement>(`[data-testid="select-collection-${collection.id}"]`)!.click();
+    await flushPromises();
+
+    expect(useRecipeBookStore().recipes.map(({ id }) => id)).toEqual([recipe.id]);
+    expect(collection.recipeIds).toContain(recipe.id);
+    wrapper.unmount();
+  });
+
+  it("creates a collection and saves the recipe into it in one flow", async () => {
+    addPantryProducts("Rice");
+    searchMock.mockResolvedValue([recipe]);
+
+    const wrapper = mountPage();
+    await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="recipe-card-save"]').trigger("click");
+    await flushPromises();
+    document.body.querySelector<HTMLButtonElement>('[data-testid="create-collection-from-save"]')!.click();
+    await flushPromises();
+
+    const nameInput = document.body.querySelector<HTMLInputElement>('[data-testid="collection-name-input"]')!;
+    nameInput.value = "Meal prep";
+    nameInput.dispatchEvent(new Event("input"));
+    await flushPromises();
+    document.body.querySelector<HTMLButtonElement>('[data-testid="create-collection-dialog"] button[type="submit"]')!.click();
+    await flushPromises();
+
+    const store = useRecipeBookStore();
+    expect(store.recipes.map(({ id }) => id)).toEqual([recipe.id]);
+    expect(store.collections).toHaveLength(1);
+    expect(store.collections[0]!.name).toBe("Meal prep");
+    expect(store.collections[0]!.recipeIds).toContain(recipe.id);
+    wrapper.unmount();
+  });
+
+  describe("save recipe destination flow", () => {
+    async function openSaveDialog() {
+      addPantryProducts("Rice");
+      searchMock.mockResolvedValue([recipe]);
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+      await wrapper.get('[data-testid="recipe-card-save"]').trigger("click");
+      await flushPromises();
+
+      return wrapper;
+    }
+
+    function clickDialogElement(selector: string) {
+      const element = document.body.querySelector<HTMLButtonElement>(selector);
+      expect(element, `Expected ${selector} to exist`).not.toBeNull();
+      element!.click();
+    }
+
+    function enterCollectionName(name: string) {
+      const input = document.body.querySelector<HTMLInputElement>(
+        '[data-testid="collection-name-input"]',
+      );
+      expect(input).not.toBeNull();
+      input!.value = name;
+      input!.dispatchEvent(new Event("input"));
+    }
+
+    it("does not save the recipe just by opening the destination dialog", async () => {
+      const wrapper = await openSaveDialog();
+
+      expect(useRecipeBookStore().recipes).toHaveLength(0);
+      expect(wrapper.find('[data-testid="recipe-card-save"]').exists()).toBe(true);
+      wrapper.unmount();
+    });
+
+    it("does not save the recipe when the destination dialog is dismissed", async () => {
+      const wrapper = await openSaveDialog();
+
+      clickDialogElement('[data-testid="collection-selector-dialog"] [data-slot="dialog-close"]');
+      await flushPromises();
+
+      expect(useRecipeBookStore().recipes).toHaveLength(0);
+      expect(wrapper.find('[data-testid="recipe-card-save"]').exists()).toBe(true);
+      wrapper.unmount();
+    });
+
+    it("shows all existing collections as save destinations", async () => {
+      const store = useRecipeBookStore();
+      const first = store.createCollection("Weeknight meals");
+      const second = store.createCollection("Meal prep");
+      const wrapper = await openSaveDialog();
+
+      expect(document.body.querySelector(`[data-testid="select-collection-${first.id}"]`)).not.toBeNull();
+      expect(document.body.querySelector(`[data-testid="select-collection-${second.id}"]`)).not.toBeNull();
+      expect(document.body.textContent).toContain("Tomato rice");
+      wrapper.unmount();
+    });
+
+    it("saves the recipe only in the selected collection", async () => {
+      const store = useRecipeBookStore();
+      const selected = store.createCollection("Weeknight meals");
+      const other = store.createCollection("Desserts");
+      const wrapper = await openSaveDialog();
+
+      clickDialogElement(`[data-testid="select-collection-${selected.id}"]`);
+      await flushPromises();
+
+      expect(store.recipes.map(({ id }) => id)).toEqual([recipe.id]);
+      expect(selected.recipeIds).toEqual([recipe.id]);
+      expect(other.recipeIds).toEqual([]);
+      wrapper.unmount();
+    });
+
+    it("saves a recipe without assigning it to any collection", async () => {
+      const store = useRecipeBookStore();
+      store.createCollection("Weeknight meals");
+      const wrapper = await openSaveDialog();
+
+      clickDialogElement('[data-testid="save-without-collection"]');
+      await flushPromises();
+
+      expect(store.recipes.map(({ id }) => id)).toEqual([recipe.id]);
+      expect(store.collections.every((collection) => collection.recipeIds.length === 0)).toBe(true);
+      wrapper.unmount();
+    });
+
+    it("creates a collection and saves the recipe into the new collection", async () => {
+      const wrapper = await openSaveDialog();
+      const store = useRecipeBookStore();
+
+      clickDialogElement('[data-testid="create-collection-from-save"]');
+      await flushPromises();
+      enterCollectionName("  Meal prep  ");
+      await flushPromises();
+      clickDialogElement('[data-testid="create-collection-dialog"] button[type="submit"]');
+      await flushPromises();
+
+      expect(store.recipes.map(({ id }) => id)).toEqual([recipe.id]);
+      expect(store.collections).toHaveLength(1);
+      expect(store.collections[0]!.name).toBe("Meal prep");
+      expect(store.collections[0]!.recipeIds).toEqual([recipe.id]);
+      expect(wrapper.find('[data-testid="recipe-card-saved"]').exists()).toBe(true);
+      wrapper.unmount();
+    });
+
+    it("does not save a recipe when creating a collection is cancelled", async () => {
+      const wrapper = await openSaveDialog();
+
+      clickDialogElement('[data-testid="create-collection-from-save"]');
+      await flushPromises();
+      const cancelButton = [...document.body.querySelectorAll("button")]
+        .find((button) => button.textContent?.includes("Cancel"));
+      expect(cancelButton).toBeDefined();
+      (cancelButton as HTMLButtonElement).click();
+      await flushPromises();
+
+      expect(useRecipeBookStore().recipes).toHaveLength(0);
+      expect(useRecipeBookStore().collections).toHaveLength(0);
+      expect(wrapper.find('[data-testid="recipe-card-save"]').exists()).toBe(true);
+      wrapper.unmount();
+    });
+
+    it("does not save a recipe when the collection name is blank", async () => {
+      const wrapper = await openSaveDialog();
+
+      clickDialogElement('[data-testid="create-collection-from-save"]');
+      await flushPromises();
+      clickDialogElement('[data-testid="create-collection-dialog"] button[type="submit"]');
+      await flushPromises();
+
+      expect(document.body.textContent).toContain("Enter a collection name.");
+      expect(useRecipeBookStore().recipes).toHaveLength(0);
+      expect(useRecipeBookStore().collections).toHaveLength(0);
+      wrapper.unmount();
+    });
+
+    it("does not save the recipe when the collection name already exists", async () => {
+      const store = useRecipeBookStore();
+      store.createCollection("Meal prep");
+      const wrapper = await openSaveDialog();
+
+      clickDialogElement('[data-testid="create-collection-from-save"]');
+      await flushPromises();
+      enterCollectionName("meal prep");
+      await flushPromises();
+      clickDialogElement('[data-testid="create-collection-dialog"] button[type="submit"]');
+      await flushPromises();
+
+      expect(document.body.textContent).toContain("A collection with this name already exists.");
+      expect(store.recipes).toHaveLength(0);
+      expect(store.collections).toHaveLength(1);
+      expect(wrapper.find('[data-testid="recipe-card-save"]').exists()).toBe(true);
+      wrapper.unmount();
+    });
+
+    it("keeps the creation dialog open after a duplicate-name error", async () => {
+      useRecipeBookStore().createCollection("Meal prep");
+      const wrapper = await openSaveDialog();
+
+      clickDialogElement('[data-testid="create-collection-from-save"]');
+      await flushPromises();
+      enterCollectionName("Meal prep");
+      await flushPromises();
+      clickDialogElement('[data-testid="create-collection-dialog"] button[type="submit"]');
+      await flushPromises();
+
+      expect(document.body.querySelector('[data-testid="create-collection-dialog"]')).not.toBeNull();
+      expect(document.body.textContent).toContain("A collection with this name already exists.");
+      wrapper.unmount();
+    });
+
+    it("does not show the save action again after a recipe is saved", async () => {
+      const wrapper = await openSaveDialog();
+
+      clickDialogElement('[data-testid="save-without-collection"]');
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="recipe-card-save"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="recipe-card-saved"]').exists()).toBe(true);
+      wrapper.unmount();
+    });
+
+    it('does not duplicate a recipe when it is already saved', async () => {
+      const store = useRecipeBookStore();
+      store.saveRecipe(recipe);
+      addPantryProducts("Rice");
+      searchMock.mockResolvedValue([recipe]);
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="recipe-card-save"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="recipe-card-saved"]').exists()).toBe(true);
+      expect(store.recipes).toHaveLength(1);
+      wrapper.unmount();
+    });
+
+    it("updates the recipe book count after saving", async () => {
+      const wrapper = await openSaveDialog();
+
+      clickDialogElement('[data-testid="save-without-collection"]');
+      await flushPromises();
+
+      expect(wrapper.get('[data-testid="recipe-book-link"]').text()).toContain("My Recipe Book (1)");
+      wrapper.unmount();
+    });
+
+    it("allows different recipes to be saved into the same collection", async () => {
+      const store = useRecipeBookStore();
+      const collection = store.createCollection("Weeknight meals");
+      const secondRecipe: RecipeType = {
+        ...recipe,
+        id: "43",
+        title: "Vegetable soup",
+      };
+      searchMock.mockResolvedValue([recipe, secondRecipe]);
+      addPantryProducts("Rice");
+
+      const wrapper = mountPage();
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      await wrapper.findAll('[data-testid="recipe-card-save"]')[0]!.trigger("click");
+      await flushPromises();
+      clickDialogElement(`[data-testid="select-collection-${collection.id}"]`);
+      await flushPromises();
+
+      await wrapper.findAll('[data-testid="recipe-card-save"]')[0]!.trigger("click");
+      await flushPromises();
+      clickDialogElement(`[data-testid="select-collection-${collection.id}"]`);
+      await flushPromises();
+
+      expect(store.recipes.map(({ id }) => id)).toEqual([recipe.id, secondRecipe.id]);
+      expect(collection.recipeIds).toEqual([recipe.id, secondRecipe.id]);
+      wrapper.unmount();
+    });
   });
 
   it("links each card to the recipe details page", async () => {

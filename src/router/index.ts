@@ -7,17 +7,18 @@ import EditProfile from "../pages/EditProfile.vue";
 import Pantry from "@/pages/Pantry.vue";
 import CreateProfile from "../pages/CreateProfile.vue";
 import Profiles from "../pages/Profiles.vue";
-import { House, Package, User, ShoppingCart, ChefHat } from "lucide-vue-next";
 import ShoppingList from "@/pages/ShoppingList.vue";
 import SousChef from "@/pages/SousChef.vue";
+import { House, Package, User, ShoppingCart, ChefHat, Settings } from "lucide-vue-next";
 import Recipe from "@/pages/Recipe.vue";
 import RecipeDetails from "@/pages/RecipeDetails.vue";
+import RecipeBook from "@/pages/RecipeBook.vue";
+import SettingsPage from "@/pages/Settings.vue";
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
     history,
     routes: [
-
       {
         path: "/dashboard",
         component: Dashboard,
@@ -133,6 +134,16 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         },
       },
       {
+        path: "/recipes/book",
+        name: "recipe-book",
+        component: RecipeBook,
+        meta: {
+          requiresProfile: true,
+          hideAppBar: true,
+          navigationParent: "/recipes",
+        },
+      },
+      {
         path: "/recipes/:id",
         name: "recipe-details",
         component: RecipeDetails,
@@ -140,6 +151,16 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           requiresProfile: true,
           hideAppBar: true,
           navigationParent: "/recipes",
+        },
+      },
+      {
+        path: "/settings",
+        name: "settings",
+        component: SettingsPage,
+        meta: {
+          requiresProfile: true,
+          hideAppBar: true,
+          navigation: { label: "Settings", icon: Settings, order: 6 },
         },
       },
     ],
