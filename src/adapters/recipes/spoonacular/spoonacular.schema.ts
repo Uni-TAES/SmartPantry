@@ -42,6 +42,25 @@ const spoonacularExtendedIngredientSchema = z.object({
   image: z.string().nullable().optional(),
 });
 
+const spoonacularInstructionIngredientSchema = z.object({
+  id: z.number().optional(),
+  name: z.string(),
+  // Spoonacular commonly omits per-step quantities. Keep them optional rather
+  // than incorrectly copying the recipe-wide ingredient quantity.
+  amount: z.number().optional(),
+  unit: z.string().optional(),
+});
+
+const spoonacularInstructionStepSchema = z.object({
+  number: z.number(),
+  step: z.string(),
+  ingredients: z.array(spoonacularInstructionIngredientSchema).default([]),
+});
+
+const spoonacularAnalyzedInstructionSchema = z.object({
+  steps: z.array(spoonacularInstructionStepSchema).default([]),
+});
+
 export const spoonacularRecipeInformationSchema = z.object({
   id: z.number(),
   title: z.string(),
@@ -51,6 +70,7 @@ export const spoonacularRecipeInformationSchema = z.object({
   readyInMinutes: z.number().optional(),
   servings: z.number().optional(),
   extendedIngredients: z.array(spoonacularExtendedIngredientSchema).default([]),
+  analyzedInstructions: z.array(spoonacularAnalyzedInstructionSchema).default([]),
 });
 
 export type SpoonacularRecipeInformation = z.infer<

@@ -72,6 +72,7 @@ export function mapSpoonacularRecipe(
     readyInMinutes: recipe.readyInMinutes,
     servings: recipe.servings,
     ingredients: cleanIngredients(ingredients).map(mapIngredient),
+    steps: [],
   };
 }
 
@@ -87,5 +88,15 @@ export function mapSpoonacularRecipeInformation(
     readyInMinutes: recipe.readyInMinutes,
     servings: recipe.servings,
     ingredients: cleanIngredients(recipe.extendedIngredients).map(mapIngredient),
+    steps: recipe.analyzedInstructions.flatMap((instruction) => instruction.steps).map((step) => ({
+      number: step.number,
+      instruction: step.step,
+      ingredients: step.ingredients.map((ingredient) => ({
+        id: ingredient.id,
+        name: ingredient.name,
+        amount: ingredient.amount,
+        unit: ingredient.unit,
+      })),
+    })),
   };
 }

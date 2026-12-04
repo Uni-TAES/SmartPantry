@@ -12,6 +12,19 @@ export const recipeIngredientSchema = z.object({
   inPantry: z.boolean().optional(),
 });
 
+export const recipeStepIngredientSchema = z.object({
+  id: z.number().optional(),
+  name: z.string(),
+  amount: z.number().optional(),
+  unit: z.string().optional(),
+});
+
+export const recipeStepSchema = z.object({
+  number: z.number().int().positive(),
+  instruction: z.string(),
+  ingredients: z.array(recipeStepIngredientSchema).default([]),
+});
+
 export const recipeSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -21,6 +34,8 @@ export const recipeSchema = z.object({
   readyInMinutes: z.number().optional(),
   servings: z.number().optional(),
   ingredients: z.array(recipeIngredientSchema),
+  // Optional to keep older persisted recipes valid; adapters normalize to [].
+  steps: z.array(recipeStepSchema).optional(),
 });
 
 export const recipeSearchFiltersSchema = z.object({

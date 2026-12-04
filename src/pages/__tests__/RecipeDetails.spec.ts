@@ -34,6 +34,7 @@ const recipe: Recipe = {
     { id: 2, name: "tomatoes", amount: 2 },
     { id: 3, name: "onion", amount: 0.5 },
   ],
+  steps: [{ number: 1, instruction: "Cook the rice.", ingredients: [] }],
 };
 
 function addPantryProducts(...names: string[]) {
@@ -54,6 +55,7 @@ async function mountPage(id = "42") {
     history: createMemoryHistory(),
     routes: [
       { path: "/recipes", component: { template: "<div />" } },
+      { path: "/recipes/:id/cook", component: { template: "<div />" } },
       { path: "/recipes/:id", component: RecipeDetails },
     ],
   });
@@ -87,7 +89,7 @@ describe("Recipe details page (US10)", () => {
   });
 
   it("shows a loading state while the recipe is being fetched", async () => {
-    let resolveRecipe: (value: Recipe) => void = () => {};
+    let resolveRecipe: (value: Recipe) => void = () => { };
     getByIdMock.mockReturnValue(
       new Promise<Recipe>((resolve) => {
         resolveRecipe = resolve;
@@ -205,6 +207,29 @@ describe("Recipe details page (US10)", () => {
     expect(wrapper.get('[data-testid="recipe-details-back"]').attributes("href")).toBe(
       "/recipes",
     );
+  });
+
+
+  it("offers Cook Mode when the recipe has preparation steps", async () => {
+    getByIdMock.mockResolvedValue(recipe);
+
+    const { wrapper, router } = await mountPage();
+    await flushPromises();
+
+    await wrapper.get('[data-testid="recipe-details-start-cooking"]').trigger("click");
+    await flushPromises();
+
+    expect(router.currentRoute.value.path).toBe("/recipes/42/cook");
+  });
+
+  it("explains why Cook Mode is unavailable when the recipe has no steps", async () => {
+    getByIdMock.mockResolvedValue({ ...recipe, steps: [] });
+
+    const { wrapper } = await mountPage();
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="recipe-details-start-cooking"]').attributes("disabled")).toBeDefined();
+    expect(wrapper.get('[data-testid="recipe-details-no-steps"]').text()).toContain("Cooking instructions are not available");
   });
 
   it("shows a message and lets the user retry when the API is unavailable", async () => {

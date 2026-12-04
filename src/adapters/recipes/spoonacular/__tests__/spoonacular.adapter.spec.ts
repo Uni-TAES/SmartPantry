@@ -70,6 +70,7 @@ describe("Spoonacular adapter", () => {
           { id: 1, name: "rice", amount: undefined, unit: undefined, image: undefined, inPantry: true },
           { id: 2, name: "onion", amount: undefined, unit: undefined, image: undefined, inPantry: false },
         ],
+        steps: [],
       },
     ]);
   });
@@ -132,6 +133,22 @@ describe("Spoonacular adapter", () => {
       sourceUrl: "https://example.com/tomato-rice",
       readyInMinutes: 25,
       servings: 2,
+      analyzedInstructions: [
+        {
+          steps: [
+            {
+              number: 1,
+              step: "Rinse the rice.",
+              ingredients: [{ id: 1, name: "rice", amount: 100, unit: "g" }],
+            },
+            {
+              number: 2,
+              step: "Add the remaining rice.",
+              ingredients: [{ id: 1, name: "rice", amount: 50, unit: "g" }],
+            },
+          ],
+        },
+      ],
       extendedIngredients: [
         { id: 1, name: "rice", amount: 200, unit: "g", image: "rice.jpg" },
         { id: 2, name: "salt", amount: 1, unit: "tsp", image: null },
@@ -148,6 +165,10 @@ describe("Spoonacular adapter", () => {
       title: "Tomato rice",
       summary: "Tasty",
       sourceUrl: "https://example.com/tomato-rice",
+      steps: [
+        { number: 1, instruction: "Rinse the rice.", ingredients: [{ id: 1, name: "rice", amount: 100, unit: "g" }] },
+        { number: 2, instruction: "Add the remaining rice.", ingredients: [{ id: 1, name: "rice", amount: 50, unit: "g" }] },
+      ],
       ingredients: [
         { id: 1, name: "rice", amount: 200, unit: "g", image: "rice.jpg" },
         { id: 2, name: "salt", amount: 1, unit: "tsp", image: undefined },
