@@ -76,7 +76,7 @@ function nextStep() {
 }
 
 function finishRecipe() {
-  recipeStore.markAsPrepared(recipeId as unknown as string)
+  recipeStore.markAsPrepared(recipeId.value)
   isCompleted.value = true;
 }
 
@@ -168,12 +168,7 @@ watch(recipeId, loadRecipe);
           You made {{ recipe.title }}. Every recipe you complete is another win for your household.
         </p>
 
-        <Card class="mt-7 w-full max-w-sm">
-          <CardContent class="space-y-2 py-6">
-            <p class="text-sm text-muted-foreground">Recipes completed by this household</p>
-            <p class="text-4xl font-bold tabular-nums" data-testid="cook-mode-completed-count">{{ completedCount }}</p>
-          </CardContent>
-        </Card>
+
 
         <div v-if="earnedBadges.length" class="mt-6 w-full max-w-sm space-y-3" data-testid="cook-mode-earned-badges">
           <h3 class="font-semibold">Achievements unlocked</h3>
