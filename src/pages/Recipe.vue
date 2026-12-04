@@ -2,7 +2,7 @@
   setup
   lang="ts"
 >
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { RouterLink } from 'vue-router';
 import {
@@ -10,6 +10,8 @@ import {
   CheckCircle2,
   ChefHat,
   BookOpen,
+  Bookmark,
+  ChevronRight,
   Clock,
   Hourglass,
   ListPlus,
@@ -29,6 +31,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAddMissingIngredients } from '@/composables/useAddMissingIngredients';
+import { useSaveRecipe } from '@/composables/useSaveRecipe';
 import {
   findExpiringIngredients,
   getPantryIngredients,
@@ -39,7 +42,6 @@ import {
 import { usePantryStore } from '@/stores/pantry';
 import { useProfileStore } from '@/stores/profile';
 import { useRecipeSearchStore } from '@/stores/recipeSearch';
-import { useRecipeBookStore } from '@/stores/recipeBook';
 import {
   CreateCollectionDialog,
   RecipeCollectionSelector,
@@ -48,17 +50,24 @@ import {
 const profileStore = useProfileStore();
 const pantryStore = usePantryStore();
 const recipeSearchStore = useRecipeSearchStore();
-const recipeBookStore = useRecipeBookStore();
 
 const { profiles, activeProfileId } = storeToRefs(profileStore);
 const { products } = storeToRefs(pantryStore);
 const { recipes, status, errorMessage } = storeToRefs(recipeSearchStore);
-const { recipes: savedRecipes, collections } = storeToRefs(recipeBookStore);
-
-const selectedRecipe = ref<(typeof recipes.value)[number] | null>(null);
-const saveDialogOpen = ref(false);
-const createCollectionDialogOpen = ref(false);
-const createCollectionError = ref('');
+const {
+  savedRecipes,
+  collections,
+  selectedRecipe,
+  saveDialogOpen,
+  createCollectionDialogOpen,
+  createCollectionError,
+  savedRecipeIds,
+  saveRecipe,
+  saveWithoutCollection,
+  saveToCollection,
+  openCreateCollectionDialog,
+  createCollectionForRecipe,
+} = useSaveRecipe();
 
 const activeProfile = computed(
   () =>
@@ -115,63 +124,6 @@ const recipeCards = computed(() =>
 );
 
 const isLoading = computed(() => status.value === 'loading');
-
-const savedRecipeIds = computed(
-  () => new Set(savedRecipes.value.map((recipe) => recipe.id)),
-);
-
-function saveRecipe(recipe: (typeof recipes.value)[number]) {
-  selectedRecipe.value = recipe;
-  saveDialogOpen.value = true;
-}
-
-function saveWithoutCollection() {
-  if (!selectedRecipe.value) return;
-
-  recipeBookStore.saveRecipe(selectedRecipe.value);
-
-  saveDialogOpen.value = false;
-  selectedRecipe.value = null;
-}
-
-function saveToCollection(collectionId: string) {
-  if (!selectedRecipe.value) return;
-
-  recipeBookStore.saveRecipe(selectedRecipe.value);
-  recipeBookStore.addRecipeToCollection(
-    collectionId,
-    selectedRecipe.value.id,
-  );
-
-  saveDialogOpen.value = false;
-  selectedRecipe.value = null;
-}
-
-function openCreateCollectionDialog() {
-  saveDialogOpen.value = false;
-  createCollectionError.value = '';
-  createCollectionDialogOpen.value = true;
-}
-function createCollectionForRecipe(name: string) {
-  if (!selectedRecipe.value) return;
-
-  try {
-    const collection = recipeBookStore.createCollection(name);
-
-    recipeBookStore.saveRecipe(selectedRecipe.value);
-    recipeBookStore.addRecipeToCollection(
-      collection.id,
-      selectedRecipe.value.id,
-    );
-
-    createCollectionDialogOpen.value = false;
-    selectedRecipe.value = null;
-  } catch (error) {
-    createCollectionError.value = error instanceof Error
-      ? error.message
-      : 'Could not create collection.';
-  }
-}
 
 const hasNoResults = computed(
   () => status.value === 'success' && recipes.value.length === 0,
@@ -241,20 +193,32 @@ async function searchRecipes() {
 
 <template>
   <div class="mx-auto max-w-5xl space-y-8 p-6">
-    <header class="space-y-1">
-      <h1 class="text-2xl font-bold">
-        Recipe discovery
-      </h1>
+    <header class="space-y-4">
+      <div class="space-y-1">
+        <p class="eyebrow">Recipes</p>
 
-      <p class="text-muted-foreground">
-        Find meals you can cook with what you already have in your pantry.
-      </p>
+        <h1 class="text-2xl font-bold">
+          Recipe discovery
+        </h1>
+
+        <p class="text-muted-foreground">
+          Find meals you can cook with what you already have in your pantry.
+        </p>
+      </div>
 
       <RouterLink to="/recipes/book"
-        class="inline-flex items-center gap-2 text-sm font-medium text-primary underline underline-offset-4"
+        class="flex items-center gap-3 rounded-2xl border border-primary/30 bg-accent p-3 text-accent-foreground transition-colors hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-sm"
         data-testid="recipe-book-link">
-        <BookOpen class="size-4" />
-        My Recipe Book ({{ savedRecipes.length }})
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <BookOpen class="size-5" aria-hidden="true" />
+        </span>
+
+        <span class="min-w-0 flex-1">
+          <span class="block font-heading font-bold">My Recipe Book ({{ savedRecipes.length }})</span>
+          <span class="block text-sm opacity-80">Saved recipes and collections</span>
+        </span>
+
+        <ChevronRight class="size-5 shrink-0" aria-hidden="true" />
       </RouterLink>
     </header>
 
@@ -362,12 +326,23 @@ async function searchRecipes() {
 
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Card v-for="{ recipe, inPantry, missing, expiring } in recipeCards" :key="recipe.id"
-          class="gap-0 overflow-hidden py-0" data-testid="recipe-card">
+          class="relative gap-0 overflow-hidden py-0" data-testid="recipe-card">
           <img v-if="recipe.image" :src="recipe.image" :alt="recipe.title" class="h-48 w-full object-cover"
             data-testid="recipe-card-image" />
 
-          <CardContent class="space-y-3 p-4">
-            <h3 class="font-semibold" data-testid="recipe-card-title">
+          <Button v-if="!savedRecipeIds.has(recipe.id)" variant="outline" size="icon"
+            class="absolute top-3 right-3 rounded-full bg-card/95 shadow-sm" aria-label="Save recipe"
+            title="Save recipe" data-testid="recipe-card-save" @click="saveRecipe(recipe)">
+            <Bookmark />
+          </Button>
+
+          <Badge v-else class="absolute top-3 right-3 h-9 rounded-full px-3 shadow-sm" data-testid="recipe-card-saved">
+            <Check />
+            Saved
+          </Badge>
+
+          <CardContent class="flex flex-1 flex-col gap-3 p-4">
+            <h3 class="font-semibold" :class="recipe.image ? '' : 'pr-24'" data-testid="recipe-card-title">
               {{ recipe.title }}
             </h3>
 
@@ -423,24 +398,14 @@ async function searchRecipes() {
               </p>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <RouterLink :to="`/recipes/${recipe.id}`" class="text-sm text-primary underline"
-                data-testid="recipe-card-link">
-                View recipe
-              </RouterLink>
-
-              <Button v-if="!savedRecipeIds.has(recipe.id)" variant="outline" size="sm" data-testid="recipe-card-save"
-                @click="saveRecipe(recipe)">
-                <BookOpen />
-                Save recipe
+            <div class="mt-auto grid gap-2">
+              <Button class="w-full text-base" as-child>
+                <RouterLink :to="`/recipes/${recipe.id}`" data-testid="recipe-card-link">
+                  View recipe
+                </RouterLink>
               </Button>
 
-              <Badge v-else variant="secondary" data-testid="recipe-card-saved">
-                <Check />
-                Saved
-              </Badge>
-
-              <Button variant="outline" size="sm" :disabled="!missing.length"
+              <Button variant="outline" class="w-full" :disabled="!missing.length"
                 :title="missing.length ? undefined : 'You already have every ingredient'"
                 data-testid="recipe-card-add-missing" @click="addMissing(missing)">
                 <ListPlus />
