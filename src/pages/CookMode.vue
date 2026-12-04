@@ -13,6 +13,7 @@ import {
   CircleCheck,
   Loader2,
   Trophy,
+  X,
 } from 'lucide-vue-next';
 
 import {
@@ -123,17 +124,21 @@ watch(recipeId, loadRecipe);
 <template>
   <main class="mx-auto flex min-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col px-4 py-5 sm:px-6 sm:py-8"
     data-testid="cook-mode">
-    <header class="mb-6 flex items-center justify-between gap-4">
-      <div class="flex min-w-0 items-center gap-2">
-        <ChefHat class="size-6 shrink-0 text-primary" />
+    <header class="mb-6 flex items-center justify-between gap-4 border-b pb-4">
+      <div class="flex min-w-0 items-center gap-3">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+          <ChefHat class="size-5" />
+        </span>
         <div class="min-w-0">
-          <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cook Mode</p>
+          <p class="eyebrow">Cook Mode</p>
           <h1 class="truncate text-lg font-bold" data-testid="cook-mode-recipe-title">
             {{ recipe?.title ?? 'Preparing recipe' }}
           </h1>
         </div>
       </div>
-      <Button variant="ghost" size="sm" data-testid="cook-mode-exit" @click="exitCookMode">
+      <Button class="shrink-0 bg-sun text-sun-foreground hover:bg-sun/80" data-testid="cook-mode-exit"
+        @click="exitCookMode">
+        <X />
         Exit
       </Button>
     </header>
@@ -204,46 +209,53 @@ watch(recipeId, loadRecipe);
           </div>
         </section>
 
-        <Card class="flex flex-1 flex-col">
-          <CardContent class="flex flex-1 flex-col gap-7 p-5 sm:p-8">
-            <div>
+        <Card>
+          <CardContent class="p-5 sm:p-8">
+            <div class="flex items-center gap-3">
+              <span
+                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-heading font-bold text-primary-foreground">
+                {{ currentStep?.number ?? currentStepIndex + 1 }}
+              </span>
               <p class="eyebrow">Step {{ currentStep?.number ?? currentStepIndex + 1 }}</p>
-              <p class="mt-4 text-2xl font-semibold leading-relaxed sm:text-3xl" data-testid="cook-mode-instruction">
-                {{ currentStep?.instruction }}
-              </p>
             </div>
-
-            <section class="mt-auto border-t pt-5" data-testid="cook-mode-step-ingredients">
-              <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Ingredients for this
-                step</h2>
-              <ul v-if="currentStep?.ingredients.length" class="space-y-3">
-                <li v-for="(ingredient, index) in currentStep.ingredients"
-                  :key="`${ingredient.id ?? ingredient.name}-${index}`" class="flex items-center gap-3 text-base"
-                  data-testid="cook-mode-step-ingredient">
-                  <CircleCheck class="size-4 shrink-0 text-primary" />
-                  <span>
-                    <span v-if="formatAmount(ingredient)" class="font-semibold">{{ formatAmount(ingredient) }} </span>
-                    {{ ingredient.name }}
-                  </span>
-                </li>
-              </ul>
-              <p v-else class="text-sm text-muted-foreground" data-testid="cook-mode-no-step-ingredients">
-                No specific ingredients are listed for this step. Follow the instruction above.
-              </p>
-            </section>
+            <p class="mt-4 text-2xl font-semibold leading-relaxed sm:text-3xl" data-testid="cook-mode-instruction">
+              {{ currentStep?.instruction }}
+            </p>
           </CardContent>
         </Card>
 
-        <footer class="mt-5 grid grid-cols-2 gap-3">
-          <Button variant="outline" :disabled="isFirstStep" data-testid="cook-mode-previous" @click="previousStep">
+        <section class="mt-4 rounded-2xl border border-primary/20 bg-accent/60 p-4 sm:p-5"
+          data-testid="cook-mode-step-ingredients">
+          <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-accent-foreground">Ingredients for this
+            step</h2>
+          <ul v-if="currentStep?.ingredients.length" class="flex flex-wrap gap-2">
+            <li v-for="(ingredient, index) in currentStep.ingredients"
+              :key="`${ingredient.id ?? ingredient.name}-${index}`"
+              class="flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-base"
+              data-testid="cook-mode-step-ingredient">
+              <CircleCheck class="size-4 shrink-0 text-primary" />
+              <span>
+                <span v-if="formatAmount(ingredient)" class="font-semibold">{{ formatAmount(ingredient) }} </span>
+                {{ ingredient.name }}
+              </span>
+            </li>
+          </ul>
+          <p v-else class="text-sm text-muted-foreground" data-testid="cook-mode-no-step-ingredients">
+            No specific ingredients are listed for this step. Follow the instruction above.
+          </p>
+        </section>
+
+        <footer class="mt-auto grid grid-cols-2 gap-3 pt-6">
+          <Button variant="outline" size="lg" :disabled="isFirstStep" data-testid="cook-mode-previous"
+            @click="previousStep">
             <ChevronLeft />
             Previous
           </Button>
-          <Button v-if="!isLastStep" data-testid="cook-mode-next" @click="nextStep">
+          <Button v-if="!isLastStep" size="lg" data-testid="cook-mode-next" @click="nextStep">
             Next
             <ChevronRight />
           </Button>
-          <Button v-else data-testid="cook-mode-finish" @click="finishRecipe">
+          <Button v-else size="lg" data-testid="cook-mode-finish" @click="finishRecipe">
             <Trophy />
             Finish recipe
           </Button>
