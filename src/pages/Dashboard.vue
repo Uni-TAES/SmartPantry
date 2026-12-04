@@ -71,10 +71,20 @@ function openProductForm() {
         </span>
       </div>
 
-      <Button class="w-full sm:w-auto" data-testid="dashboard-add-product" @click="openProductForm">
-        <Plus class="size-4" aria-hidden="true" />
-        Add Product
-      </Button>
+      <div class="flex w-full flex-col gap-2 sm:w-auto sm:shrink-0">
+        <Button variant="outline"
+          class="w-full border-primary/30 bg-accent text-accent-foreground hover:bg-accent/70 dark:bg-accent dark:hover:bg-accent/70"
+          as-child>
+          <RouterLink :to="{ name: 'sous-chef' }" data-testid="dashboard-open-sous-chef">
+            AI Sous-Chef
+          </RouterLink>
+        </Button>
+
+        <Button class="w-full" data-testid="dashboard-add-product" @click="openProductForm">
+          <Plus class="size-4" aria-hidden="true" />
+          Add Product
+        </Button>
+      </div>
     </div>
 
     <Alert v-if="showSuccess" class="mt-6 border-primary/30 bg-accent text-accent-foreground"

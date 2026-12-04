@@ -1,21 +1,42 @@
-import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
+
+import {
+  createRouter,
+  createWebHistory,
+  type RouterHistory,
+} from "vue-router";
+
 import Onboarding from "../pages/Onboarding.vue";
 import Dashboard from "../pages/Dashboard.vue";
 import Profile from "../pages/Profile.vue";
-import { useProfileStore } from "../stores/profile.ts";
 import EditProfile from "../pages/EditProfile.vue";
-import Pantry from "@/pages/Pantry.vue";
 import CreateProfile from "../pages/CreateProfile.vue";
 import Profiles from "../pages/Profiles.vue";
-import { House, Package, User, ShoppingCart, ChefHat, Settings } from "lucide-vue-next";
+
+import Pantry from "@/pages/Pantry.vue";
 import ShoppingList from "@/pages/ShoppingList.vue";
+import SousChef from "@/pages/SousChef.vue";
+
 import Recipe from "@/pages/Recipe.vue";
 import RecipeDetails from "@/pages/RecipeDetails.vue";
 import RecipeBook from "@/pages/RecipeBook.vue";
 import CookMode from "@/pages/CookMode.vue";
+
 import SettingsPage from "@/pages/Settings.vue";
 
-export function createAppRouter(history: RouterHistory = createWebHistory()) {
+import {
+  House,
+  Package,
+  User,
+  ShoppingCart,
+  ChefHat,
+  Settings,
+} from "lucide-vue-next";
+
+import { useProfileStore } from "../stores/profile.ts";
+
+export function createAppRouter(
+  history: RouterHistory = createWebHistory(),
+) {
   const router = createRouter({
     history,
     routes: [
@@ -107,6 +128,16 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         },
       },
       {
+        path: "/sous-chef",
+        name: "sous-chef",
+        component: SousChef,
+        meta: {
+          requiresProfile: true,
+          hideAppBar: true,
+          navigationParent: "/dashboard",
+        },
+      },
+      {
         path: "/recipes",
         name: "recipes",
         component: Recipe,
@@ -142,16 +173,6 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         },
       },
       {
-        path: "/settings",
-        name: "settings",
-        component: SettingsPage,
-        meta: {
-          requiresProfile: true,
-          hideAppBar: true,
-          navigation: { label: "Settings", icon: Settings, order: 6 },
-        },
-      },
-      {
         path: "/recipes/:id",
         name: "recipe-details",
         component: RecipeDetails,
@@ -159,6 +180,20 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           requiresProfile: true,
           hideAppBar: true,
           navigationParent: "/recipes",
+        },
+      },
+      {
+        path: "/settings",
+        name: "settings",
+        component: SettingsPage,
+        meta: {
+          requiresProfile: true,
+          hideAppBar: true,
+          navigation: {
+            label: "Settings",
+            icon: Settings,
+            order: 6,
+          },
         },
       },
     ],
@@ -178,18 +213,20 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
 
     if (
       !onboardingCompleted &&
-      (to.path === "/dashboard" || to.path === "/profile")
-    ) {
-      return "/onboarding";
-    }
-
-    if (
-      !onboardingCompleted &&
       (to.path === "/dashboard" ||
         to.path === "/profile" ||
         to.meta.requiresProfile)
     ) {
       return "/onboarding";
+    }
+
+    if (
+      to.name === "sous-chef" &&
+      !profileStore.profiles.some(
+        (profile) => profile.id === profileStore.activeProfileId,
+      )
+    ) {
+      return { name: "profiles" };
     }
   });
 
