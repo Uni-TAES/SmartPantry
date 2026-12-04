@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import ImportDataSection from "@/components/settings/ImportDataSection.vue";
 
 const profileStore = useProfileStore();
 const profiles = computed(() => profileStore.profiles);
@@ -52,7 +53,7 @@ const { status, message, exportData } = useDataExport();
         </Alert>
         <div class="flex flex-wrap gap-2">
           <Button data-testid="export-button" @click="exportData"><Download class="mr-2 size-4" /> Export data</Button>
-          <Button variant="outline" disabled data-testid="import-button"><Upload class="mr-2 size-4" /> Import data (soon)</Button>
+          <ImportDataSection />
         </div>
       </CardContent>
     </Card>
