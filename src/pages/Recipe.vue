@@ -44,6 +44,7 @@ import {
   CreateCollectionDialog,
   RecipeCollectionSelector,
 } from '@/components/recipe-book';
+import RecipeMetadata from '@/components/recipe/RecipeMetadata.vue';
 
 const profileStore = useProfileStore();
 const pantryStore = usePantryStore();
@@ -213,10 +214,10 @@ async function searchRecipes() {
     const [expiringRecipes, pantryRecipes] = await Promise.all([
       expiringPantryIngredients.value.length
         ? provider.search({
-            ...filters,
-            ingredients: expiringPantryIngredients.value,
-            number: EXPIRING_RECIPES_LIMIT,
-          })
+          ...filters,
+          ingredients: expiringPantryIngredients.value,
+          number: EXPIRING_RECIPES_LIMIT,
+        })
         : Promise.resolve([]),
       provider.search({
         ...filters,
@@ -286,11 +287,8 @@ async function searchRecipes() {
           </RouterLink>
         </p>
 
-         <div
-          v-if="dietaryLifestyle || allergies.length || excludedIngredients.length"
-          class="space-y-1 text-sm text-muted-foreground"
-          data-testid="recipe-restrictions"
-        >
+        <div v-if="dietaryLifestyle || allergies.length || excludedIngredients.length"
+          class="space-y-1 text-sm text-muted-foreground" data-testid="recipe-restrictions">
           <p v-if="dietaryLifestyle" data-testid="recipe-diet">
             Diet: {{ dietaryLifestyle }}
           </p>
@@ -389,18 +387,7 @@ async function searchRecipes() {
               data-testid="recipe-card-summary">
               {{ recipe.summary }}
             </p>
-
-            <div class="flex gap-4 text-sm text-muted-foreground">
-              <span v-if="recipe.readyInMinutes" class="flex items-center gap-1">
-                <Clock class="size-4" />
-                {{ recipe.readyInMinutes }} min
-              </span>
-
-              <span v-if="recipe.servings" class="flex items-center gap-1">
-                <Users class="size-4" />
-                {{ recipe.servings }} servings
-              </span>
-            </div>
+            <RecipeMetadata :ready-in-minutes="recipe.readyInMinutes" :servings="recipe.servings" />
 
             <div class="space-y-1 border-t pt-3 text-sm" data-testid="recipe-card-pantry-match">
               <p class="flex items-center gap-1 font-medium" data-testid="recipe-card-used">
