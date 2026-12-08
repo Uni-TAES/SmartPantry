@@ -257,3 +257,69 @@ it("suggests changing ingredients when no recipe can be made", async () => {
         wrapper.unmount();
     }
 });
+
+it("filters pantry ingredients without removing hidden selections", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    useProfileStore().createProfile({
+        name: "Test household",
+        servingCount: 2,
+        dietaryLifestyle: "None",
+        allergies: [],
+        noAllergies: true,
+        excludedIngredients: [],
+        noExcludedIngredients: true,
+    });
+
+    const pantryStore = usePantryStore();
+    for (const name of ["Rice", "Eggs"]) {
+        pantryStore.addProduct({
+            name,
+            storage: "Pantry",
+            quantity: "1",
+            measurementUnit: "unit",
+            expirationDate: null,
+        });
+    }
+
+    vi.mocked(generateGeminiRecipe).mockResolvedValueOnce({ status: "no_recipe" });
+
+    const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
+
+    try {
+        const rice = pantryStore.products.find((product) => product.name === "Rice")!;
+        const eggs = pantryStore.products.find((product) => product.name === "Eggs")!;
+        const riceSelector = `[data-testid="sous-chef-ingredient-${rice.id}"]`;
+        const eggsSelector = `[data-testid="sous-chef-ingredient-${eggs.id}"]`;
+        const search = wrapper.get<HTMLInputElement>('[data-testid="sous-chef-pantry-search"]');
+        const generateButton = wrapper.get<HTMLButtonElement>('[data-testid="sous-chef-generate"]');
+
+        await wrapper.get<HTMLInputElement>(riceSelector).setValue(true);
+        await search.setValue("  EGG  ");
+
+        expect(wrapper.find(riceSelector).exists()).toBe(false);
+        expect(wrapper.find(eggsSelector).exists()).toBe(true);
+        expect(generateButton.element.disabled).toBe(false);
+
+        await generateButton.trigger("click");
+        await flushPromises();
+
+        expect(generateGeminiRecipe).toHaveBeenCalledExactlyOnceWith({
+            ingredients: ["Rice"],
+            servings: 2,
+            dietaryLifestyle: "None",
+            allergies: [],
+            excludedIngredients: [],
+        }, "fake-test-key");
+
+        await search.setValue("banana");
+        expect(wrapper.text()).toContain("No pantry ingredients match your search.");
+
+        await search.setValue("");
+        expect(wrapper.get<HTMLInputElement>(riceSelector).element.checked).toBe(true);
+        expect(wrapper.find(eggsSelector).exists()).toBe(true);
+    } finally {
+        wrapper.unmount();
+    }
+});

@@ -31,6 +31,16 @@ const pantryEntries = computed(() => {
     }));
 });
 
+const ingredientSearch = ref("");
+
+const visiblePantryEntries = computed(() => {
+    const query = ingredientSearch.value.trim().toLowerCase();
+
+    return pantryEntries.value.filter(({ product }) =>
+        product.name.toLowerCase().includes(query),
+    );
+});
+
 const activeProfile = computed(() =>
     profileStore.profiles.find((profile) => profile.id === profileStore.activeProfileId),
 );
@@ -109,12 +119,22 @@ async function generate() {
             </p>
 
             <template v-else>
+                <label for="sous-chef-ingredient-search" class="mt-3 block text-sm font-medium">
+                    Search pantry ingredients
+                </label>
+                <input id="sous-chef-ingredient-search" v-model="ingredientSearch" type="search"
+                    class="mt-1 w-full rounded-md border bg-background px-3 py-2"
+                    data-testid="sous-chef-pantry-search" />
+                <p v-if="visiblePantryEntries.length === 0" class="mt-3 text-sm text-muted-foreground">
+                    No pantry ingredients match your search.
+                </p>
+
                 <p class="mt-1 text-sm text-muted-foreground">
                     {{ selectedProducts.length }} selected
                 </p>
 
                 <ul class="mt-4 grid gap-2 sm:grid-cols-2">
-                    <li v-for="{ product, status } in pantryEntries" :key="product.id">
+                    <li v-for="{ product, status } in visiblePantryEntries" :key="product.id">
                         <label
                             class="flex h-full cursor-pointer items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:bg-accent/50 has-[:checked]:border-primary has-[:checked]:bg-accent">
                             <input v-model="selectedProductIds" type="checkbox" class="size-4 shrink-0 accent-primary"
