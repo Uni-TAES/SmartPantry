@@ -668,7 +668,7 @@ describe("Recipe discovery page (US10)", () => {
       expect(items).toHaveLength(2);
       expect(items[1]).toMatchObject({ name: "garlic", quantity: 4 });
       expect(wrapper.get('[data-testid="recipe-shopping-list-message"]').text()).toContain(
-        "2 already on the list updated",
+        "Shopping list updated: 0 ingredients added, 2 already on the list updated.",
       );
     });
 

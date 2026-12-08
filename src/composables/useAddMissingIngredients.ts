@@ -23,8 +23,7 @@ export function useAddMissingIngredients() {
         toShoppingItems(missing),
       );
 
-      const parts = [];
-      if (added) parts.push(`${added} ${added === 1 ? "ingredient" : "ingredients"} added`);
+      const parts = [`${added} ${added === 1 ? "ingredient" : "ingredients"} added`];
       if (merged) parts.push(`${merged} already on the list updated`);
 
       message.value = `Shopping list updated: ${parts.join(", ")}.`;
