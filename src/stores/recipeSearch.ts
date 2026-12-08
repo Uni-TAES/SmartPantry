@@ -8,6 +8,8 @@ interface RecipeSearchState {
   status: RecipeSearchStatus;
   errorMessage: string;
   searchedPantryIngredients: string[];
+  searchContext: string | null;
+  searchRequestId: number;
 }
 
 // US10 - Keeps the last recipe search so the results are still there when
@@ -18,6 +20,8 @@ export const useRecipeSearchStore = defineStore("recipeSearch", {
     status: "idle",
     errorMessage: "",
     searchedPantryIngredients: [],
+    searchContext: null,
+    searchRequestId: 0,
   }),
 
   getters: {
@@ -28,11 +32,14 @@ export const useRecipeSearchStore = defineStore("recipeSearch", {
   },
 
   actions: {
-    startSearch() {
+    startSearch(context: string) {
+      this.searchContext = context;
+      this.searchRequestId += 1;
       this.recipes = [];
       this.searchedPantryIngredients = [];
       this.errorMessage = "";
       this.status = "loading";
+      return this.searchRequestId;
     },
 
     setResults(recipes: Recipe[], searchedPantryIngredients: string[] = []) {
@@ -49,6 +56,8 @@ export const useRecipeSearchStore = defineStore("recipeSearch", {
     },
 
     reset() {
+      this.searchContext = null;
+      this.searchRequestId += 1;
       this.recipes = [];
       this.searchedPantryIngredients = [];
       this.errorMessage = "";

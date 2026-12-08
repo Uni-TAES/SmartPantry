@@ -169,6 +169,59 @@ describe("Recipe discovery page (US10)", () => {
       expect(searchMock).toHaveBeenCalledWith(expect.objectContaining({ diets: [] }));
       expect(wrapper.find('[data-testid="recipe-diet"]').exists()).toBe(false);
     });
+
+    it("keeps the active profile's results when the previous search fails late", async () => {
+      addPantryProducts("Rice");
+      setActiveProfile("None");
+
+      const profileStore = useProfileStore();
+      const veganProfile = profileStore.createProfile({
+        name: "Vegan household",
+        servingCount: 2,
+        dietaryLifestyle: "Vegan",
+        allergies: ["Peanuts"],
+        noAllergies: false,
+        excludedIngredients: ["Onion"],
+        noExcludedIngredients: false,
+      });
+
+      let rejectPreviousSearch: (error: Error) => void = () => { };
+      const previousSearch = new Promise<RecipeType[]>((_, reject) => {
+        rejectPreviousSearch = reject;
+      });
+
+      searchMock
+        .mockReturnValueOnce(previousSearch)
+        .mockResolvedValueOnce([{ ...recipe, title: "Vegan rice" }]);
+
+      const wrapper = mountPage();
+
+      try {
+        await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+        expect(searchMock).toHaveBeenCalledTimes(1);
+
+        profileStore.setActiveProfile(veganProfile.id);
+        await flushPromises();
+
+        expect(searchMock).toHaveBeenCalledTimes(2);
+        expect(searchMock).toHaveBeenNthCalledWith(2, expect.objectContaining({
+          diets: ["vegan"],
+          intolerances: ["Peanuts"],
+          excludeIngredients: ["Onion"],
+        }));
+        expect(wrapper.get('[data-testid="recipe-card-title"]').text())
+          .toBe("Vegan rice");
+
+        rejectPreviousSearch(new Error("Previous search failed"));
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="recipe-error"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="recipe-card-title"]').text())
+          .toBe("Vegan rice");
+      } finally {
+        wrapper.unmount();
+      }
+    });
   });
 
   it("shows a loading state while recipes are being fetched", async () => {

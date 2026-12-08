@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { RouterLink } from 'vue-router';
 import {
@@ -78,6 +78,15 @@ const allergies = computed(
 
 const excludedIngredients = computed(
   () => activeProfile.value?.excludedIngredients ?? [],
+);
+
+const searchContext = computed(() =>
+  JSON.stringify([
+    activeProfileId.value,
+    dietaryLifestyle.value,
+    allergies.value,
+    excludedIngredients.value,
+  ]),
 );
 
 // US10 - the search is based on what is currently in the pantry.
@@ -202,19 +211,17 @@ const RECIPES_LIMIT = 12;
 const EXPIRING_RECIPES_LIMIT = 6;
 
 async function searchRecipes() {
-  if (isLoading.value) return;
-
   if (!pantryIngredients.value.length) {
     recipeSearchStore.reset();
     return;
   }
 
+  const requestId = recipeSearchStore.startSearch(searchContext.value);
+
   if (!provider) {
     recipeSearchStore.setError(MISSING_API_KEY_MESSAGE);
     return;
   }
-
-  recipeSearchStore.startSearch();
 
   const filters = {
     diets: dietaryLifestyle.value ? [dietaryLifestyle.value.toLowerCase()] : [],
@@ -242,11 +249,15 @@ async function searchRecipes() {
       }),
     ]);
 
+    if (requestId !== recipeSearchStore.searchRequestId) return;
+
     recipeSearchStore.setResults(
       mergeRecipeResults(expiringRecipes, pantryRecipes, RECIPES_LIMIT),
       searchedPantryIngredients,
     );
   } catch (error) {
+    if (requestId !== recipeSearchStore.searchRequestId) return;
+
     recipeSearchStore.setError(
       getRecipeErrorMessage(
         error,
@@ -255,6 +266,19 @@ async function searchRecipes() {
     );
   }
 }
+
+watch(
+  searchContext,
+  (context) => {
+    if (
+      recipeSearchStore.searchContext !== null &&
+      recipeSearchStore.searchContext !== context
+    ) {
+      void searchRecipes();
+    }
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
