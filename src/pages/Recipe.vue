@@ -94,10 +94,12 @@ const expiringPantryIngredients = computed(() =>
 const recipeCards = computed(() =>
   rankByExpiringIngredients(
     recipes.value.map((recipe) => {
-      const split = splitIngredientsByPantry(
-        recipe.ingredients,
-        pantryIngredients.value,
-      );
+      const currentIngredients = pantryIngredients.value;
+      const ingredients = recipeSearchStore.canReusePantryMatches(currentIngredients)
+        ? recipe.ingredients
+        : recipe.ingredients.map((ingredient) => ({ ...ingredient, inPantry: undefined }));
+
+      const split = splitIngredientsByPantry(ingredients, currentIngredients);
 
       return {
         recipe,
@@ -220,6 +222,8 @@ async function searchRecipes() {
     excludeIngredients: excludedIngredients.value,
   };
 
+  const searchedPantryIngredients = [...pantryIngredients.value];
+
   try {
     // US23 - when products are about to expire, also ask for recipes that use
     // them, so those recipes are always in the results (not only reordered).
@@ -233,13 +237,14 @@ async function searchRecipes() {
         : Promise.resolve([]),
       provider.search({
         ...filters,
-        ingredients: pantryIngredients.value,
+        ingredients: searchedPantryIngredients,
         number: RECIPES_LIMIT,
       }),
     ]);
 
     recipeSearchStore.setResults(
       mergeRecipeResults(expiringRecipes, pantryRecipes, RECIPES_LIMIT),
+      searchedPantryIngredients,
     );
   } catch (error) {
     recipeSearchStore.setError(

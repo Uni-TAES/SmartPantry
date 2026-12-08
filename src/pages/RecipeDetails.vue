@@ -1,7 +1,4 @@
-<script
-  setup
-  lang="ts"
->
+<script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
@@ -41,7 +38,8 @@ type DetailsStatus = 'loading' | 'success' | 'error';
 const route = useRoute();
 const router = useRouter();
 const { products } = storeToRefs(usePantryStore());
-const { recipes: searchResults } = storeToRefs(useRecipeSearchStore());
+const recipeSearchStore = useRecipeSearchStore();
+const { recipes: searchResults } = storeToRefs(recipeSearchStore);
 
 const recipe = ref<Recipe | null>(null);
 const status = ref<DetailsStatus>('loading');
@@ -60,12 +58,18 @@ const ingredients = computed(() => {
     (result) => result.id === recipe.value?.id,
   );
 
+  const currentIngredients = pantryIngredients.value;
+  const canReuseMatches = recipeSearchStore.canReusePantryMatches(currentIngredients);
+
   return withSearchPantryMatch(
     recipe.value?.ingredients ?? [],
-    searched?.ingredients ?? [],
+    canReuseMatches ? searched?.ingredients ?? [] : [],
   ).map((ingredient) => ({
     ...ingredient,
-    inPantry: hasIngredient(ingredient, pantryIngredients.value),
+    inPantry: hasIngredient(
+      canReuseMatches ? ingredient : { ...ingredient, inPantry: undefined },
+      currentIngredients,
+    ),
   }));
 });
 

@@ -958,4 +958,31 @@ describe("Recipe discovery page (US10)", () => {
       "not configured",
     );
   });
+
+  it("recalculates the pantry match when a matched ingredient is removed", async () => {
+    addPantryProducts("Rice", "Tomato");
+    searchMock.mockResolvedValue([recipe]);
+
+    const wrapper = mountPage();
+
+    try {
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      const card = wrapper.get('[data-testid="recipe-card"]');
+      expect(card.get('[data-testid="recipe-card-overlap"]').text())
+        .toBe("50% pantry match");
+
+      addPantryProducts("Rice");
+      await flushPromises();
+
+      expect(card.get('[data-testid="recipe-card-overlap"]').text())
+        .toBe("25% pantry match");
+      expect(card.get('[data-testid="recipe-card-missing"]').text())
+        .toContain("tomatoes");
+      expect(searchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      wrapper.unmount();
+    }
+  });
 });
