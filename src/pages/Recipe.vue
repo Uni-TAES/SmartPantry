@@ -1,7 +1,4 @@
-<script
-  setup
-  lang="ts"
->
+<script setup lang="ts">
 import { computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { RouterLink } from 'vue-router';
@@ -105,6 +102,9 @@ const recipeCards = computed(() =>
       return {
         recipe,
         ...split,
+        overlapPercentage: recipe.ingredients.length
+          ? Math.round((split.inPantry.length / recipe.ingredients.length) * 100)
+          : null,
         expiring: findExpiringIngredients(
           split.inPantry,
           expiringPantryIngredients.value,
@@ -213,10 +213,10 @@ async function searchRecipes() {
     const [expiringRecipes, pantryRecipes] = await Promise.all([
       expiringPantryIngredients.value.length
         ? provider.search({
-            ...filters,
-            ingredients: expiringPantryIngredients.value,
-            number: EXPIRING_RECIPES_LIMIT,
-          })
+          ...filters,
+          ingredients: expiringPantryIngredients.value,
+          number: EXPIRING_RECIPES_LIMIT,
+        })
         : Promise.resolve([]),
       provider.search({
         ...filters,
@@ -286,11 +286,8 @@ async function searchRecipes() {
           </RouterLink>
         </p>
 
-         <div
-          v-if="dietaryLifestyle || allergies.length || excludedIngredients.length"
-          class="space-y-1 text-sm text-muted-foreground"
-          data-testid="recipe-restrictions"
-        >
+        <div v-if="dietaryLifestyle || allergies.length || excludedIngredients.length"
+          class="space-y-1 text-sm text-muted-foreground" data-testid="recipe-restrictions">
           <p v-if="dietaryLifestyle" data-testid="recipe-diet">
             Diet: {{ dietaryLifestyle }}
           </p>
@@ -361,7 +358,7 @@ async function searchRecipes() {
       </h2>
 
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card v-for="{ recipe, inPantry, missing, expiring } in recipeCards" :key="recipe.id"
+        <Card v-for="{ recipe, inPantry, missing, expiring, overlapPercentage } in recipeCards" :key="recipe.id"
           class="gap-0 overflow-hidden py-0" data-testid="recipe-card">
           <img v-if="recipe.image" :src="recipe.image" :alt="recipe.title" class="h-48 w-full object-cover"
             data-testid="recipe-card-image" />
@@ -406,6 +403,10 @@ async function searchRecipes() {
               <p class="flex items-center gap-1 font-medium" data-testid="recipe-card-used">
                 <Check class="size-4 text-green-600" />
                 Uses {{ inPantry.length }} of your ingredients
+              </p>
+
+              <p class="text-muted-foreground" data-testid="recipe-card-overlap">
+                {{ overlapPercentage === null ? "Pantry match unavailable" : `${overlapPercentage}% pantry match` }}
               </p>
 
               <p v-if="missing.length" class="flex items-start gap-1 text-muted-foreground"

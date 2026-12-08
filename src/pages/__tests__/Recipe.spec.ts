@@ -228,6 +228,28 @@ describe("Recipe discovery page (US10)", () => {
     expect(card.find('[data-testid="recipe-card-nothing-missing"]').exists()).toBe(false);
   });
 
+  it("shows the pantry match percentage and updates it when an ingredient is added", async () => {
+    addPantryProducts("Rice", "Tomato");
+    searchMock.mockResolvedValue([recipe]);
+
+    const wrapper = mountPage();
+
+    try {
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      const overlap = wrapper.get('[data-testid="recipe-card-overlap"]');
+      expect(overlap.text()).toBe("50% pantry match");
+
+      addPantryProducts("Rice", "Tomato", "Onion");
+      await flushPromises();
+
+      expect(overlap.text()).toBe("75% pantry match");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("trusts Spoonacular's match over the ingredient name", async () => {
     addPantryProducts("Egg");
     searchMock.mockResolvedValue([
