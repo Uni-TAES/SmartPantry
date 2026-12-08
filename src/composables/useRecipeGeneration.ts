@@ -28,6 +28,7 @@ export function useRecipeGeneration() {
             }
 
             recipe.value = result.recipe;
+            return result.recipe;
         } catch (error) {
             canRetryGeneration.value = true;
             generationError.value =

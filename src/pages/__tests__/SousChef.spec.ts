@@ -322,3 +322,80 @@ it("keeps the previous recipe when another generation fails", async () => {
         wrapper.unmount();
     }
 });
+
+it("generates an alternative using the request that produced the previous recipe", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    useProfileStore().createProfile({
+        name: "Test household",
+        servingCount: 2,
+        dietaryLifestyle: "Vegan",
+        allergies: ["Peanuts"],
+        noAllergies: false,
+        excludedIngredients: ["Onion"],
+        noExcludedIngredients: false,
+    });
+
+    usePantryStore().addProduct({
+        name: "Rice",
+        storage: "Pantry",
+        quantity: "1",
+        measurementUnit: "unit",
+        expirationDate: null,
+    });
+
+    const firstRecipe = {
+        title: "Lemon rice",
+        servings: 2,
+        preparationTime: 5,
+        cookingTime: 15,
+        ingredients: [{ name: "Rice", quantity: 150, unit: "g" }],
+        instructions: ["Cook the rice with lemon."],
+    };
+
+    vi.mocked(generateGeminiRecipe)
+        .mockResolvedValueOnce({ status: "generated", recipe: firstRecipe })
+        .mockResolvedValueOnce({
+            status: "generated",
+            recipe: { ...firstRecipe, title: "Herb rice" },
+        });
+
+    const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
+
+    try {
+        await wrapper.get<HTMLInputElement>(
+            '[data-testid^="sous-chef-ingredient-"]',
+        ).setValue(true);
+        await wrapper.get('[data-testid="sous-chef-preferences"]')
+            .setValue("Keep it mild.");
+        await wrapper.get('[data-testid="sous-chef-generate"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="sous-chef-result"]').text())
+            .toContain("Lemon rice");
+
+        await wrapper.get('[data-testid="sous-chef-servings"]').setValue("4");
+        await wrapper.get('[data-testid="sous-chef-preferences"]')
+            .setValue("Make it spicy.");
+
+        await wrapper.get('[data-testid="sous-chef-generate-another"]')
+            .trigger("click");
+        await flushPromises();
+
+        expect(generateGeminiRecipe).toHaveBeenNthCalledWith(2, {
+            ingredients: ["Rice"],
+            servings: 2,
+            dietaryLifestyle: "Vegan",
+            allergies: ["Peanuts"],
+            excludedIngredients: ["Onion"],
+            preferences: "Keep it mild.",
+            previousRecipeTitle: "Lemon rice",
+        }, "fake-test-key");
+
+        expect(wrapper.get('[data-testid="sous-chef-result"]').text())
+            .toContain("Herb rice");
+    } finally {
+        wrapper.unmount();
+    }
+});

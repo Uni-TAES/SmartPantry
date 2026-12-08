@@ -6,6 +6,7 @@ import { useProfileStore } from "@/stores/profile";
 
 import {
     recipeGenerationRequestSchema,
+    type RecipeGenerationRequest,
 } from "@/schemas/recipe-generation";
 
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,7 @@ const { recipe, generationError, isGenerating, generateRecipe, canRetryGeneratio
 const geminiApiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim() ?? "";
 
 const preferences = ref("");
+const lastSuccessfulRequest = ref<RecipeGenerationRequest | null>(null);
 
 const pantryEntries = computed(() => {
     const now = expirationNow.value ?? new Date();
@@ -41,6 +43,7 @@ watch(
     () => activeProfile.value?.id,
     () => {
         servings.value = activeProfile.value?.servingCount ?? null;
+        lastSuccessfulRequest.value = null;
     },
     { immediate: true },
 );
@@ -84,7 +87,25 @@ async function generate() {
         return;
     }
 
-    await generateRecipe(result.data, geminiApiKey);
+    const generated = await generateRecipe(result.data, geminiApiKey);
+
+    if (generated && activeProfile.value?.id === profile.id) {
+        lastSuccessfulRequest.value = result.data;
+    }
+}
+
+async function generateAnotherRecipe() {
+    const request = lastSuccessfulRequest.value;
+    const previousRecipe = recipe.value;
+
+    if (!request || !previousRecipe || isGenerating.value || !geminiApiKey) {
+        return;
+    }
+
+    await generateRecipe({
+        ...request,
+        previousRecipeTitle: previousRecipe.title,
+    }, geminiApiKey);
 }
 </script>
 
@@ -188,6 +209,11 @@ async function generate() {
                     {{ instruction }}
                 </li>
             </ol>
+
+            <Button v-if="lastSuccessfulRequest" variant="outline" data-testid="sous-chef-generate-another"
+                :disabled="isGenerating" @click="generateAnotherRecipe">
+                Generate another recipe
+            </Button>
         </section>
     </main>
 </template>
