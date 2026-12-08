@@ -9,18 +9,17 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
-  Clock,
   ChefHat,
   ListPlus,
   Loader2,
   RotateCcw,
   ShoppingCart,
-  Users,
+  Info,
+  AlertCircle,
 } from 'lucide-vue-next';
 
 import {
   getRecipeErrorMessage,
-  getRecipeProvider,
   MISSING_API_KEY_MESSAGE,
 } from '@/adapters/recipes';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -34,6 +33,7 @@ import {
 } from '@/lib/pantry-ingredients';
 import { usePantryStore } from '@/stores/pantry';
 import { useRecipeSearchStore } from '@/stores/recipeSearch';
+import { getRecipeById } from '@/services/recipe-repository';
 import type { Recipe, RecipeIngredient } from '@/types/recipe';
 import RecipeMetadata from '@/components/recipe/RecipeMetadata.vue';
 
@@ -82,22 +82,13 @@ const missingIngredients = computed(() =>
 const { addMissing, message, isError, isMessageVisible } =
   useAddMissingIngredients();
 
-const provider = getRecipeProvider();
-
 async function loadRecipe() {
   recipe.value = null;
   errorMessage.value = '';
-
-  if (!provider) {
-    status.value = 'error';
-    errorMessage.value = MISSING_API_KEY_MESSAGE;
-    return;
-  }
-
   status.value = 'loading';
 
   try {
-    recipe.value = await provider.getById(recipeId.value);
+    recipe.value = await getRecipeById(recipeId.value);
     status.value = 'success';
   } catch (error) {
     status.value = 'error';
@@ -203,6 +194,7 @@ watch(recipeId, loadRecipe);
           </div>
         </div>
       </div>
+
       <Card>
         <CardContent class="space-y-4">
           <div class="space-y-1">

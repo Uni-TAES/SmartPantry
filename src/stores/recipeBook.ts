@@ -5,6 +5,8 @@ import type {
   RecipeCollection,
 } from '@/types/recipeBook';
 import type { Recipe } from '@/types/recipe';
+import { useOfflineRecipeStore } from './offlineRecipe';
+import { getRecipeById } from '@/services/recipe-repository';
 
 export const useRecipeBookStore = defineStore('recipeBook', {
   state: (): RecipeBook => ({
@@ -19,14 +21,21 @@ export const useRecipeBookStore = defineStore('recipeBook', {
   },
 
   actions: {
-    saveRecipe(recipe: Recipe): void {
+    async saveRecipe(recipe: Recipe): Promise<void> {
       const exists = this.recipes.some(
         (savedRecipe) => savedRecipe.id === recipe.id,
       );
 
-      if (!exists) {
-        this.recipes.push({ ...recipe, preparationCount: 0 });
-      }
+      if (exists) return;
+
+      const completeRecipe = await getRecipeById(recipe.id);
+
+      this.recipes.push({
+        ...completeRecipe,
+        preparationCount: 0,
+      });
+
+      useOfflineRecipeStore().saveRecipe(completeRecipe);
     },
 
     removeRecipe(id: string): void {

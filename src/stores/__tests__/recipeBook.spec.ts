@@ -1,10 +1,21 @@
-
 import { nextTick, createApp } from 'vue';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate';
-import { useRecipeBookStore } from '../recipeBook';
+import type { RecipeProvider } from '@/adapters/recipes/recipe-provider';
 import type { Recipe } from '@/types/recipe';
+import { useRecipeBookStore } from '../recipeBook';
+
+const { getByIdMock } = vi.hoisted(() => ({
+  getByIdMock: vi.fn<RecipeProvider["getById"]>(),
+}));
+
+vi.mock("@/adapters/recipes/spoonacular/spoonacular.adapter", () => ({
+  createSpoonacularAdapter: () => ({
+    getById: getByIdMock,
+    search: vi.fn<() => void>(),
+  }),
+}));
 
 const createTestPinia = () => {
   const pinia = createPinia();
@@ -19,22 +30,31 @@ const createTestPinia = () => {
   return pinia;
 };
 
-const createRecipe = (overrides: Partial<Recipe> = {}): Recipe => ({
-  id: '716429',
-  title: 'Pasta with Garlic, Scallions, Cauliflower & Breadcrumbs',
-  image: 'https://example.com/recipe.jpg',
-  summary: 'A delicious pasta recipe.',
-  instructions: 'Cook the pasta and prepare the sauce.',
-  preparationCount: 0,
-  extendedIngredients: [
-    {
-      id: 1001,
-      name: 'butter',
-      original: '1 tbsp butter',
-    },
-  ],
-  ...overrides,
-});
+const recipeFixtures = new Map<string, Recipe>();
+
+
+const createRecipe = (overrides: Partial<Recipe> = {}): Recipe => {
+  const recipe: Recipe = {
+    id: '716429',
+    title: 'Pasta with Garlic, Scallions, Cauliflower & Breadcrumbs',
+    image: 'https://example.com/recipe.jpg',
+    summary: 'A delicious pasta recipe.',
+    instructions: 'Cook the pasta and prepare the sauce.',
+    preparationCount: 0,
+    extendedIngredients: [
+      {
+        id: 1001,
+        name: 'butter',
+        original: '1 tbsp butter',
+      },
+    ],
+    ...overrides,
+  };
+
+  recipeFixtures.set(recipe.id, recipe);
+
+  return recipe;
+};
 
 describe('Recipe Book Store', () => {
   let pinia: ReturnType<typeof createTestPinia>;
@@ -42,6 +62,19 @@ describe('Recipe Book Store', () => {
   beforeEach(() => {
     localStorage.clear();
     pinia = createTestPinia();
+
+    recipeFixtures.clear();
+
+    getByIdMock.mockReset();
+    getByIdMock.mockImplementation(async (id: string) => {
+      const recipe = recipeFixtures.get(id);
+
+      if (!recipe) {
+        throw new Error(`Unexpected recipe ID: ${id}`);
+      }
+
+      return recipe;
+    });
   });
 
   describe('initial state', () => {
@@ -53,17 +86,17 @@ describe('Recipe Book Store', () => {
   });
 
   describe('saving recipes', () => {
-    it('should save a recipe using its Spoonacular ID', () => {
+    it('should save a recipe using its Spoonacular ID', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
 
       expect(store.recipes).toHaveLength(1);
       expect(store.recipes[0]).toEqual(recipe);
     });
 
-    it('should allow saving multiple recipes', () => {
+    it('should allow saving multiple recipes', async () => {
       const store = useRecipeBookStore(pinia);
 
       const firstRecipe = createRecipe();
@@ -72,31 +105,31 @@ describe('Recipe Book Store', () => {
         title: 'Bruschetta Style Pork Chops',
       });
 
-      store.saveRecipe(firstRecipe);
-      store.saveRecipe(secondRecipe);
+      await store.saveRecipe(firstRecipe);
+      await store.saveRecipe(secondRecipe);
 
       expect(store.recipes).toHaveLength(2);
       expect(store.recipes).toContainEqual(firstRecipe);
       expect(store.recipes).toContainEqual(secondRecipe);
     });
 
-    it('should not save duplicate recipes', () => {
+    it('should not save duplicate recipes', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
 
-      store.saveRecipe(recipe);
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
 
       expect(store.recipes).toHaveLength(1);
     });
   });
 
   describe('retrieving recipes', () => {
-    it('should retrieve a saved recipe by its Spoonacular ID', () => {
+    it('should retrieve a saved recipe by its Spoonacular ID', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
 
       expect(store.getRecipeById(recipe.id)).toEqual(recipe);
     });
@@ -109,17 +142,17 @@ describe('Recipe Book Store', () => {
   });
 
   describe('removing recipes', () => {
-    it('should remove a saved recipe by its Spoonacular ID', () => {
+    it('should remove a saved recipe by its Spoonacular ID', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
       store.removeRecipe(recipe.id);
 
       expect(store.recipes).toHaveLength(0);
     });
 
-    it('should not affect other recipes when removing one', () => {
+    it('should not affect other recipes when removing one', async () => {
       const store = useRecipeBookStore(pinia);
 
       const firstRecipe = createRecipe();
@@ -128,8 +161,8 @@ describe('Recipe Book Store', () => {
         title: 'Bruschetta Style Pork Chops',
       });
 
-      store.saveRecipe(firstRecipe);
-      store.saveRecipe(secondRecipe);
+      await store.saveRecipe(firstRecipe);
+      await store.saveRecipe(secondRecipe);
 
       store.removeRecipe(firstRecipe.id);
 
@@ -150,7 +183,7 @@ describe('Recipe Book Store', () => {
       const recipe = createRecipe();
 
       const firstStore = useRecipeBookStore(pinia);
-      firstStore.saveRecipe(recipe);
+      await firstStore.saveRecipe(recipe);
 
       await nextTick();
 
@@ -169,8 +202,8 @@ describe('Recipe Book Store', () => {
         title: 'Bruschetta Style Pork Chops',
       });
 
-      firstStore.saveRecipe(firstRecipe);
-      firstStore.saveRecipe(secondRecipe);
+      await firstStore.saveRecipe(firstRecipe);
+      await firstStore.saveRecipe(secondRecipe);
 
       await nextTick();
 
@@ -182,12 +215,13 @@ describe('Recipe Book Store', () => {
       expect(restoredStore.recipes).toContainEqual(secondRecipe);
     });
 
-    it('should persist recipe removals across store recreation', () => {
+    it('should persist recipe removals across store recreation', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
       store.removeRecipe(recipe.id);
+      await nextTick();
 
       const secondPinia = createTestPinia();
       const restoredStore = useRecipeBookStore(secondPinia);
@@ -205,7 +239,7 @@ describe('Recipe Book Store', () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
       store.markAsPrepared(recipe.id);
       store.markAsPrepared(recipe.id);
 
@@ -219,30 +253,30 @@ describe('Recipe Book Store', () => {
   });
 
   describe('preparation tracking', () => {
-    it('should initialize preparation count to zero when saving a recipe', () => {
+    it('should initialize preparation count to zero when saving a recipe', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
 
       expect(store.recipes[0].preparationCount).toBe(0);
     });
 
-    it('should increment preparation count when marking a recipe as prepared', () => {
+    it('should increment preparation count when marking a recipe as prepared', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
       store.markAsPrepared(recipe.id);
 
       expect(store.recipes[0].preparationCount).toBe(1);
     });
 
-    it('should increment preparation count multiple times', () => {
+    it('should increment preparation count multiple times', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
       store.markAsPrepared(recipe.id);
       store.markAsPrepared(recipe.id);
       store.markAsPrepared(recipe.id);
@@ -257,15 +291,15 @@ describe('Recipe Book Store', () => {
       expect(store.recipes).toHaveLength(0);
     });
 
-    it('should preserve preparation count when saving an existing recipe again', () => {
+    it('should preserve preparation count when saving an existing recipe again', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
       store.markAsPrepared(recipe.id);
       store.markAsPrepared(recipe.id);
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
 
       expect(store.recipes).toHaveLength(1);
       expect(store.recipes[0].preparationCount).toBe(2);

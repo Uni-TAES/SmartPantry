@@ -14,6 +14,10 @@ export const MISSING_API_KEY_MESSAGE =
 
 // Spoonacular answers 402 when the daily points limit of the plan is used up.
 export function getRecipeErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message === MISSING_API_KEY_MESSAGE) {
+    return MISSING_API_KEY_MESSAGE;
+  }
+
   if (error instanceof SpoonacularApiError && error.status === 402) {
     return 'The daily limit of recipe searches has been reached. Please try again tomorrow.';
   }

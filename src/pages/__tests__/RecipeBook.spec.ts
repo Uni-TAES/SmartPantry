@@ -1,9 +1,22 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import RecipeBook from '../RecipeBook.vue';
 import { useRecipeBookStore } from '@/stores/recipeBook';
 import type { Recipe } from '@/types/recipe';
+import type { RecipeProvider } from '@/adapters/recipes/recipe-provider';
+
+const { getByIdMock } = vi.hoisted(() => ({
+  getByIdMock: vi.fn<RecipeProvider["getById"]>(),
+}));
+
+vi.mock("@/adapters/recipes/spoonacular/spoonacular.adapter", () => ({
+  createSpoonacularAdapter: () => ({
+    getById: getByIdMock,
+    search: vi.fn<() => void>(),
+  }),
+}));
+
 
 const createRecipe = (overrides: Partial<Recipe> = {}): Recipe => ({
   id: '42',
@@ -13,6 +26,17 @@ const createRecipe = (overrides: Partial<Recipe> = {}): Recipe => ({
   servings: 2,
   ...overrides,
 });
+
+
+function mockRecipeLookup(...recipes: Recipe[]) {
+  const recipesById = new Map(
+    recipes.map((recipe) => [recipe.id, recipe]),
+  );
+
+  getByIdMock.mockImplementation(async (id: string) =>
+    recipesById.get(id) ?? createRecipe({ id }),
+  );
+}
 
 function mountPage() {
   return mount(RecipeBook, {
@@ -27,8 +51,12 @@ function mountPage() {
 describe('Recipe Book page', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-  });
 
+    getByIdMock.mockReset();
+    getByIdMock.mockImplementation(async (id: string) =>
+      createRecipe({ id }),
+    );
+  });
   afterEach(() => {
     document.body.innerHTML = '';
   });
@@ -40,9 +68,9 @@ describe('Recipe Book page', () => {
     expect(wrapper.findAll('[data-testid="saved-recipe-card"]')).toHaveLength(0);
   });
 
-  it('renders saved recipes and their preparation counts', () => {
+  it('renders saved recipes and their preparation counts', async () => {
     const store = useRecipeBookStore();
-    store.saveRecipe(createRecipe());
+    await store.saveRecipe(createRecipe());
     store.markAsPrepared('42');
 
     const wrapper = mountPage();
@@ -54,8 +82,8 @@ describe('Recipe Book page', () => {
 
   it('filters recipes by collection', async () => {
     const store = useRecipeBookStore();
-    store.saveRecipe(createRecipe());
-    store.saveRecipe(createRecipe({ id: '43', title: 'Vegetable soup' }));
+    await store.saveRecipe(createRecipe());
+    await store.saveRecipe(createRecipe({ id: '43', title: 'Vegetable soup' }));
     const collection = store.createCollection('Dinner');
     store.addRecipeToCollection(collection.id, '42');
 
@@ -70,8 +98,17 @@ describe('Recipe Book page', () => {
 
   it('shows only uncategorized recipes in the uncategorized filter', async () => {
     const store = useRecipeBookStore();
-    store.saveRecipe(createRecipe());
-    store.saveRecipe(createRecipe({ id: '43', title: 'Vegetable soup' }));
+    const recipe = createRecipe();
+    const secondRecipe = createRecipe({
+      id: '43',
+      title: 'Vegetable soup',
+    });
+
+    mockRecipeLookup(recipe, secondRecipe);
+
+    await store.saveRecipe(recipe);
+    await store.saveRecipe(secondRecipe);
+
     const collection = store.createCollection('Dinner');
     store.addRecipeToCollection(collection.id, '42');
 
@@ -85,7 +122,7 @@ describe('Recipe Book page', () => {
 
   it('removes a saved recipe from the book', async () => {
     const store = useRecipeBookStore();
-    store.saveRecipe(createRecipe());
+    await store.saveRecipe(createRecipe());
 
     const wrapper = mountPage();
     await wrapper.get('[data-testid="remove-recipe-42"]').trigger('click');
@@ -95,10 +132,10 @@ describe('Recipe Book page', () => {
     expect(wrapper.find('[data-testid="recipe-book-empty"]').exists()).toBe(true);
   });
 
-  it('shows all saved recipes by default', () => {
+  it('shows all saved recipes by default', async () => {
     const store = useRecipeBookStore();
-    store.saveRecipe(createRecipe());
-    store.saveRecipe(createRecipe({ id: '43', title: 'Vegetable soup' }));
+    await store.saveRecipe(createRecipe());
+    await store.saveRecipe(createRecipe({ id: '43', title: 'Vegetable soup' }));
 
     const wrapper = mountPage();
 
@@ -138,7 +175,7 @@ describe('Recipe Book page', () => {
     const store = useRecipeBookStore();
     const recipe = createRecipe();
     const collection = store.createCollection('Dinner');
-    store.saveRecipe(recipe);
+    await store.saveRecipe(recipe);
     const wrapper = mountPage();
 
     await wrapper.get('[data-testid="organize-recipe-42"]').trigger('click');
@@ -153,7 +190,7 @@ describe('Recipe Book page', () => {
 
   it('creates a collection from the organize dialog and adds the selected recipe to it', async () => {
     const store = useRecipeBookStore();
-    store.saveRecipe(createRecipe());
+    await store.saveRecipe(createRecipe());
     const wrapper = mountPage();
 
     await wrapper.get('[data-testid="organize-recipe-42"]').trigger('click');
@@ -177,7 +214,7 @@ describe('Recipe Book page', () => {
 
   it('does not add a recipe to a newly created collection after the organize dialog was dismissed', async () => {
     const store = useRecipeBookStore();
-    store.saveRecipe(createRecipe());
+    await store.saveRecipe(createRecipe());
     const wrapper = mountPage();
 
     await wrapper.get('[data-testid="organize-recipe-42"]').trigger('click');
@@ -200,7 +237,7 @@ describe('Recipe Book page', () => {
 
   it('does not duplicate collection membership when organizing a recipe twice', async () => {
     const store = useRecipeBookStore();
-    store.saveRecipe(createRecipe());
+    await store.saveRecipe(createRecipe());
     const collection = store.createCollection('Dinner');
     const wrapper = mountPage();
 
@@ -237,7 +274,7 @@ describe('Recipe Book page', () => {
 
   it('deletes a collection without deleting its saved recipes', async () => {
     const store = useRecipeBookStore();
-    store.saveRecipe(createRecipe());
+    await store.saveRecipe(createRecipe());
     const collection = store.createCollection('Dinner');
     store.addRecipeToCollection(collection.id, '42');
     const wrapper = mountPage();
@@ -252,7 +289,7 @@ describe('Recipe Book page', () => {
 
   it('returns to all recipes after deleting the currently selected collection', async () => {
     const store = useRecipeBookStore();
-    store.saveRecipe(createRecipe());
+    await store.saveRecipe(createRecipe());
     const collection = store.createCollection('Dinner');
     store.addRecipeToCollection(collection.id, '42');
     const wrapper = mountPage();
@@ -266,7 +303,7 @@ describe('Recipe Book page', () => {
 
   it('removes a recipe from every collection when removing it from the book', async () => {
     const store = useRecipeBookStore();
-    store.saveRecipe(createRecipe());
+    await store.saveRecipe(createRecipe());
     const first = store.createCollection('Dinner');
     const second = store.createCollection('Favorites');
     store.addRecipeToCollection(first.id, '42');
@@ -280,20 +317,25 @@ describe('Recipe Book page', () => {
     expect(second.recipeIds).toEqual([]);
   });
 
-  it('shows the fallback artwork when a recipe has no image', () => {
-    useRecipeBookStore().saveRecipe(createRecipe({ image: undefined }));
+  it('shows the fallback artwork when a recipe has no image', async () => {
+    await useRecipeBookStore().saveRecipe(createRecipe({ image: undefined }));
     const wrapper = mountPage();
 
     expect(wrapper.find('[data-testid="saved-recipe-card"] img').exists()).toBe(false);
     expect(wrapper.find('[data-testid="saved-recipe-card"] svg').exists()).toBe(true);
   });
 
-  it('shows the recipe summary and cooking metadata when available', () => {
-    useRecipeBookStore().saveRecipe(createRecipe({
+  it('shows the recipe summary and cooking metadata when available', async () => {
+    const recipe = createRecipe({
       summary: 'A quick weeknight dinner.',
       readyInMinutes: 25,
       servings: 4,
-    }));
+    });
+
+    mockRecipeLookup(recipe);
+
+    await useRecipeBookStore().saveRecipe(recipe);
+
     const wrapper = mountPage();
 
     expect(wrapper.text()).toContain('A quick weeknight dinner.');
@@ -301,12 +343,17 @@ describe('Recipe Book page', () => {
     expect(wrapper.text()).toContain('4 servings');
   });
 
-  it('does not render optional cooking metadata when it is unavailable', () => {
-    useRecipeBookStore().saveRecipe(createRecipe({
+  it('does not render optional cooking metadata when it is unavailable', async () => {
+    const recipe = createRecipe({
       readyInMinutes: undefined,
       servings: undefined,
       summary: undefined,
-    }));
+    });
+
+    mockRecipeLookup(recipe);
+
+    await useRecipeBookStore().saveRecipe(recipe);
+
     const wrapper = mountPage();
 
     expect(wrapper.text()).not.toContain('min');
@@ -314,7 +361,7 @@ describe('Recipe Book page', () => {
   });
 
   it('does not offer the save-without-collection action when organizing a saved recipe', async () => {
-    useRecipeBookStore().saveRecipe(createRecipe());
+    await useRecipeBookStore().saveRecipe(createRecipe());
     const wrapper = mountPage();
 
     await wrapper.get('[data-testid="organize-recipe-42"]').trigger('click');
@@ -325,7 +372,7 @@ describe('Recipe Book page', () => {
   });
 
   it('clears the selected recipe when the organize dialog is dismissed', async () => {
-    useRecipeBookStore().saveRecipe(createRecipe());
+    await useRecipeBookStore().saveRecipe(createRecipe());
     const wrapper = mountPage();
 
     await wrapper.get('[data-testid="organize-recipe-42"]').trigger('click');
@@ -338,7 +385,7 @@ describe('Recipe Book page', () => {
 
   it('increments the preparation count', async () => {
     const store = useRecipeBookStore();
-    store.saveRecipe(createRecipe());
+    await store.saveRecipe(createRecipe());
 
     const wrapper = mountPage();
     await wrapper.get('[data-testid="mark-prepared-42"]').trigger('click');
