@@ -747,6 +747,36 @@ describe("Recipe discovery page (US10)", () => {
       expect(titles).toEqual(["Milk pudding", "Plain rice"]);
     });
 
+    it("sorts by pantry match when selected and restores the default order", async () => {
+      const lowerMatch: RecipeType = {
+        ...withExpiring,
+        ingredients: [
+          ...withExpiring.ingredients,
+          { name: "garlic", inPantry: false },
+        ],
+      };
+
+      const wrapper = await searchWith([withoutExpiring, lowerMatch]);
+
+      try {
+        const sort = wrapper.get<HTMLSelectElement>('[data-testid="recipe-sort"]');
+        const titles = () => wrapper
+          .findAll('[data-testid="recipe-card-title"]')
+          .map((title) => title.text());
+
+        expect(sort.element.value).toBe("expiring");
+        expect(titles()).toEqual(["Milk pudding", "Plain rice"]);
+
+        await sort.setValue("overlap");
+        expect(titles()).toEqual(["Plain rice", "Milk pudding"]);
+
+        await sort.setValue("expiring");
+        expect(titles()).toEqual(["Milk pudding", "Plain rice"]);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
     it("marks them with a badge and shows which expiring ingredients they use", async () => {
       const wrapper = await searchWith([withoutExpiring, withExpiring]);
       const [first, second] = wrapper.findAll('[data-testid="recipe-card"]');

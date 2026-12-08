@@ -114,6 +114,19 @@ const recipeCards = computed(() =>
   ),
 );
 
+const recipeSort = ref<'expiring' | 'overlap'>('expiring');
+
+const sortedRecipeCards = computed(() => {
+  if (recipeSort.value === 'expiring') {
+    return recipeCards.value;
+  }
+
+  return [...recipeCards.value].sort(
+    (first, second) =>
+      (second.overlapPercentage ?? -1) - (first.overlapPercentage ?? -1),
+  );
+});
+
 const isLoading = computed(() => status.value === 'loading');
 
 const savedRecipeIds = computed(
@@ -357,8 +370,17 @@ async function searchRecipes() {
         Results ({{ recipes.length }})
       </h2>
 
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="recipe-sort" class="text-sm font-medium">Sort by</label>
+        <select id="recipe-sort" v-model="recipeSort" class="rounded-md border bg-background px-3 py-2 text-sm"
+          data-testid="recipe-sort">
+          <option value="expiring">Expiring ingredients first</option>
+          <option value="overlap">Best pantry match</option>
+        </select>
+      </div>
+
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card v-for="{ recipe, inPantry, missing, expiring, overlapPercentage } in recipeCards" :key="recipe.id"
+        <Card v-for="{ recipe, inPantry, missing, expiring, overlapPercentage } in sortedRecipeCards" :key="recipe.id"
           class="gap-0 overflow-hidden py-0" data-testid="recipe-card">
           <img v-if="recipe.image" :src="recipe.image" :alt="recipe.title" class="h-48 w-full object-cover"
             data-testid="recipe-card-image" />
