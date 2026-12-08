@@ -80,6 +80,12 @@ const excludedIngredients = computed(
   () => activeProfile.value?.excludedIngredients ?? [],
 );
 
+const hasProfileRestrictions = computed(() =>
+  Boolean(dietaryLifestyle.value) ||
+  allergies.value.length > 0 ||
+  excludedIngredients.value.length > 0,
+);
+
 const searchContext = computed(() =>
   JSON.stringify([
     activeProfileId.value,
@@ -382,7 +388,10 @@ watch(
       </AlertTitle>
 
       <AlertDescription class="space-y-3">
-        <p>
+        <p v-if="hasProfileRestrictions">
+          No recipes matched your pantry ingredients and the active profile's dietary restrictions.
+        </p>
+        <p v-else>
           We could not find recipes that match your pantry right now.
         </p>
 

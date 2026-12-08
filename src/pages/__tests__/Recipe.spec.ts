@@ -953,13 +953,33 @@ describe("Recipe discovery page (US10)", () => {
     await wrapper.get('[data-testid="recipe-search"]').trigger("click");
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="recipe-no-results"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="recipe-no-results"]').text())
+      .toContain("We could not find recipes that match your pantry right now.");
 
     await wrapper.get('[data-testid="recipe-retry"]').trigger("click");
     await flushPromises();
 
     expect(searchMock).toHaveBeenCalledTimes(2);
     expect(wrapper.findAll('[data-testid="recipe-card"]')).toHaveLength(1);
+  });
+
+  it("explains that an empty search used the active profile restrictions", async () => {
+    addPantryProducts("Rice");
+    setActiveProfile("Vegan", ["Peanuts"]);
+    searchMock.mockResolvedValueOnce([]);
+
+    const wrapper = mountPage();
+
+    try {
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      expect(wrapper.get('[data-testid="recipe-no-results"]').text())
+        .toContain("No recipes matched your pantry ingredients and the active profile's dietary restrictions.");
+      expect(wrapper.find('[data-testid="recipe-error"]').exists()).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   it("shows a message and lets the user retry when the API is unavailable", async () => {
