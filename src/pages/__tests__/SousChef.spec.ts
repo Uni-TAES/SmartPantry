@@ -399,3 +399,97 @@ it("generates an alternative using the request that produced the previous recipe
         wrapper.unmount();
     }
 });
+
+it("retries a failed alternative with the same request after the form changes", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    useProfileStore().createProfile({
+        name: "Test household",
+        servingCount: 2,
+        dietaryLifestyle: "Vegan",
+        allergies: ["Peanuts"],
+        noAllergies: false,
+        excludedIngredients: ["Onion"],
+        noExcludedIngredients: false,
+    });
+
+    usePantryStore().addProduct({
+        name: "Rice",
+        storage: "Pantry",
+        quantity: "1",
+        measurementUnit: "unit",
+        expirationDate: null,
+    });
+
+    const firstRecipe = {
+        title: "Lemon rice",
+        servings: 2,
+        preparationTime: 5,
+        cookingTime: 15,
+        ingredients: [{ name: "Rice", quantity: 150, unit: "g" }],
+        instructions: ["Cook the rice with lemon."],
+    };
+
+    vi.mocked(generateGeminiRecipe)
+        .mockResolvedValueOnce({ status: "generated", recipe: firstRecipe })
+        .mockRejectedValueOnce(new Error("Gemini unavailable"))
+        .mockResolvedValueOnce({
+            status: "generated",
+            recipe: { ...firstRecipe, title: "Herb rice" },
+        });
+
+    const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
+
+    try {
+        const ingredient = wrapper.get<HTMLInputElement>(
+            '[data-testid^="sous-chef-ingredient-"]',
+        );
+        const preferences = wrapper.get('[data-testid="sous-chef-preferences"]');
+        const generateButton = wrapper.get<HTMLButtonElement>(
+            '[data-testid="sous-chef-generate"]',
+        );
+        const result = () => wrapper.get('[data-testid="sous-chef-result"]').text();
+
+        await ingredient.setValue(true);
+        await preferences.setValue("Keep it mild.");
+        await generateButton.trigger("click");
+        await flushPromises();
+
+        await wrapper.get('[data-testid="sous-chef-generate-another"]')
+            .trigger("click");
+        await flushPromises();
+
+        expect(generateButton.text()).toBe("Try again");
+        expect(result()).toContain("Lemon rice");
+
+        await ingredient.setValue(false);
+        await preferences.setValue("Make it spicy.");
+
+        expect(generateButton.element.disabled).toBe(false);
+
+        await generateButton.trigger("click");
+        await flushPromises();
+
+        const alternativeRequest = {
+            ingredients: ["Rice"],
+            servings: 2,
+            dietaryLifestyle: "Vegan",
+            allergies: ["Peanuts"],
+            excludedIngredients: ["Onion"],
+            preferences: "Keep it mild.",
+            previousRecipeTitle: "Lemon rice",
+        };
+
+        expect(generateGeminiRecipe).toHaveBeenCalledTimes(3);
+        expect(generateGeminiRecipe).toHaveBeenNthCalledWith(
+            2, alternativeRequest, "fake-test-key",
+        );
+        expect(generateGeminiRecipe).toHaveBeenNthCalledWith(
+            3, alternativeRequest, "fake-test-key",
+        );
+        expect(result()).toContain("Herb rice");
+    } finally {
+        wrapper.unmount();
+    }
+});

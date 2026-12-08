@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, shallowRef } from "vue";
 import { Button } from "@/components/ui/button";
 import { usePantryStore } from "@/stores/pantry";
 import { useProfileStore } from "@/stores/profile";
@@ -23,6 +23,8 @@ const geminiApiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim() ?? "";
 
 const preferences = ref("");
 const lastSuccessfulRequest = ref<RecipeGenerationRequest | null>(null);
+const lastAttemptedRequest = shallowRef<RecipeGenerationRequest | null>(null);
+
 
 const pantryEntries = computed(() => {
     const now = expirationNow.value ?? new Date();
@@ -44,6 +46,8 @@ watch(
     () => {
         servings.value = activeProfile.value?.servingCount ?? null;
         lastSuccessfulRequest.value = null;
+        lastAttemptedRequest.value = null;
+        canRetryGeneration.value = false;
     },
     { immediate: true },
 );
@@ -56,6 +60,44 @@ const hasValidServings = computed(() => {
 const selectedProducts = computed(() =>
     pantryStore.products.filter((product) => selectedProductIds.value.includes(product.id)),
 );
+
+const generateButtonLabel = computed(() => {
+    if (isGenerating.value) {
+        return "Generating…";
+    }
+
+    if (canRetryGeneration.value && lastAttemptedRequest.value) {
+        return "Try again";
+    }
+
+    return "Generate recipe";
+});
+
+async function submitRecipeRequest(request: RecipeGenerationRequest) {
+    const profileId = activeProfile.value?.id;
+
+    if (!profileId || isGenerating.value || !geminiApiKey) {
+        return;
+    }
+
+    lastAttemptedRequest.value = request;
+    const generated = await generateRecipe(request, geminiApiKey);
+
+    if (generated && lastAttemptedRequest.value === request) {
+        lastSuccessfulRequest.value = request;
+    }
+}
+
+async function generateOrRetry() {
+    const request = lastAttemptedRequest.value;
+
+    if (canRetryGeneration.value && request) {
+        await submitRecipeRequest(request);
+        return;
+    }
+
+    await generate();
+}
 
 async function generate() {
     const profile = activeProfile.value;
@@ -87,11 +129,7 @@ async function generate() {
         return;
     }
 
-    const generated = await generateRecipe(result.data, geminiApiKey);
-
-    if (generated && activeProfile.value?.id === profile.id) {
-        lastSuccessfulRequest.value = result.data;
-    }
+    await submitRecipeRequest(result.data);
 }
 
 async function generateAnotherRecipe() {
@@ -102,10 +140,10 @@ async function generateAnotherRecipe() {
         return;
     }
 
-    await generateRecipe({
+    await submitRecipeRequest({
         ...request,
         previousRecipeTitle: previousRecipe.title,
-    }, geminiApiKey);
+    });
 }
 </script>
 
@@ -175,10 +213,10 @@ async function generateAnotherRecipe() {
                 :disabled="isGenerating" />
         </div>
 
-        <Button class="mt-6" data-testid="sous-chef-generate"
-            :disabled="isGenerating || !activeProfile || selectedProducts.length === 0 || !hasValidServings || !geminiApiKey"
-            @click="generate">
-            {{ isGenerating ? "Generating…" : canRetryGeneration ? "Try again" : "Generate recipe" }}
+        <Button class="mt-6" data-testid="sous-chef-generate" :disabled="isGenerating || !activeProfile || !geminiApiKey ||
+            (!(canRetryGeneration && lastAttemptedRequest) &&
+                (selectedProducts.length === 0 || !hasValidServings))" @click="generateOrRetry">
+            {{ generateButtonLabel }}
         </Button>
 
         <p v-if="generationError" class="mt-3 text-destructive" role="alert">
