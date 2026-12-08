@@ -15,10 +15,36 @@ import { getExpirationStatus } from "@/lib/expiration";
 
 import { useRecipeGeneration } from "@/composables/useRecipeGeneration";
 
+import { mapGeneratedRecipe } from "@/adapters/recipes/generated-recipe.mapper";
+import { useRecipeBookStore } from "@/stores/recipeBook";
+
 const pantryStore = usePantryStore();
 const profileStore = useProfileStore();
 const selectedProductIds = ref<string[]>([]);
 const { recipe, generationError, isGenerating, generateRecipe, canRetryGeneration } = useRecipeGeneration();
+const recipeBookStore = useRecipeBookStore();
+const savedRecipeId = ref<string | null>(null);
+
+watch(recipe, () => {
+    savedRecipeId.value = null;
+});
+
+const isCurrentRecipeSaved = computed(() => {
+    const id = savedRecipeId.value;
+    return id !== null && recipeBookStore.getRecipeById(id) !== undefined;
+});
+
+function saveCurrentRecipe() {
+    const currentRecipe = recipe.value;
+
+    if (!currentRecipe || isCurrentRecipeSaved.value) {
+        return;
+    }
+
+    const id = savedRecipeId.value ?? `generated-${crypto.randomUUID()}`;
+    recipeBookStore.saveRecipe(mapGeneratedRecipe(currentRecipe, id));
+    savedRecipeId.value = id;
+}
 const geminiApiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim() ?? "";
 
 const preferences = ref("");
@@ -251,6 +277,11 @@ async function generateAnotherRecipe() {
             <Button v-if="lastSuccessfulRequest" variant="outline" data-testid="sous-chef-generate-another"
                 :disabled="isGenerating" @click="generateAnotherRecipe">
                 Generate another recipe
+            </Button>
+
+            <Button data-testid="sous-chef-save-recipe" :disabled="isCurrentRecipeSaved || isGenerating"
+                @click="saveCurrentRecipe">
+                {{ isCurrentRecipeSaved ? "Recipe saved" : "Save recipe" }}
             </Button>
         </section>
     </main>

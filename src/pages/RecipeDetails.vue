@@ -1,7 +1,4 @@
-<script
-  setup
-  lang="ts"
->
+<script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
@@ -35,6 +32,8 @@ import {
 import { usePantryStore } from '@/stores/pantry';
 import { useRecipeSearchStore } from '@/stores/recipeSearch';
 import type { Recipe, RecipeIngredient } from '@/types/recipe';
+
+import { useRecipeBookStore } from '@/stores/recipeBook';
 
 type DetailsStatus = 'loading' | 'success' | 'error';
 
@@ -82,10 +81,25 @@ const { addMissing, message, isError, isMessageVisible } =
   useAddMissingIngredients();
 
 const provider = getRecipeProvider();
+const recipeBookStore = useRecipeBookStore();
 
 async function loadRecipe() {
   recipe.value = null;
   errorMessage.value = '';
+
+  if (recipeId.value.startsWith('generated-')) {
+    const savedRecipe = recipeBookStore.getRecipeById(recipeId.value);
+
+    if (savedRecipe) {
+      recipe.value = savedRecipe;
+      status.value = 'success';
+    } else {
+      status.value = 'error';
+      errorMessage.value = 'This generated recipe is no longer in your recipe book.';
+    }
+
+    return;
+  }
 
   if (!provider) {
     status.value = 'error';
