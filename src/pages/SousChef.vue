@@ -68,7 +68,6 @@ async function generate() {
 
     generationError.value = "";
     canRetryGeneration.value = false;
-    recipe.value = null;
 
     const result = recipeGenerationRequestSchema.safeParse({
         ingredients: selectedProducts.value.map((product) => product.name),

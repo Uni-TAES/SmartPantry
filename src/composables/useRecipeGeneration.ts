@@ -14,7 +14,6 @@ export function useRecipeGeneration() {
     async function generateRecipe(input: RecipeGenerationRequest, apiKey: string) {
         if (isGenerating.value) return;
 
-        recipe.value = null;
         generationError.value = "";
         canRetryGeneration.value = false;
         isGenerating.value = true;

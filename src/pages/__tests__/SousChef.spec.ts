@@ -257,3 +257,68 @@ it("suggests changing ingredients when no recipe can be made", async () => {
         wrapper.unmount();
     }
 });
+
+it("keeps the previous recipe when another generation fails", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    useProfileStore().createProfile({
+        name: "Test household",
+        servingCount: 2,
+        dietaryLifestyle: "None",
+        allergies: [],
+        noAllergies: true,
+        excludedIngredients: [],
+        noExcludedIngredients: true,
+    });
+
+    usePantryStore().addProduct({
+        name: "Rice",
+        storage: "Pantry",
+        quantity: "1",
+        measurementUnit: "unit",
+        expirationDate: null,
+    });
+
+    vi.mocked(generateGeminiRecipe)
+        .mockResolvedValueOnce({
+            status: "generated",
+            recipe: {
+                title: "Lemon rice",
+                servings: 2,
+                preparationTime: 5,
+                cookingTime: 15,
+                ingredients: [{ name: "Rice", quantity: 150, unit: "g" }],
+                instructions: ["Cook the rice."],
+            },
+        })
+        .mockRejectedValueOnce(new Error("Gemini request failed (502)."));
+
+    const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
+
+    try {
+        const ingredient = wrapper.get<HTMLInputElement>(
+            '[data-testid^="sous-chef-ingredient-"]',
+        );
+        const button = wrapper.get('[data-testid="sous-chef-generate"]');
+        const resultSelector = '[data-testid="sous-chef-result"]';
+
+        await ingredient.setValue(true);
+        await button.trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get(resultSelector).text()).toContain("Lemon rice");
+
+        await button.trigger("click");
+        await flushPromises();
+
+        expect(generateGeminiRecipe).toHaveBeenCalledTimes(2);
+        expect(wrapper.get(resultSelector).text()).toContain("Lemon rice");
+        expect(wrapper.get('[role="alert"]').text()).toContain(
+            "Could not generate the recipe.",
+        );
+        expect(button.text()).toBe("Try again");
+    } finally {
+        wrapper.unmount();
+    }
+});
