@@ -323,3 +323,71 @@ it("filters pantry ingredients without removing hidden selections", async () => 
         wrapper.unmount();
     }
 });
+
+it("uses the new active profile's constraints and default servings after a profile switch", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    const profileStore = useProfileStore();
+    const firstProfile = profileStore.createProfile({
+        name: "First household",
+        servingCount: 4,
+        dietaryLifestyle: "None",
+        allergies: ["Peanuts"],
+        noAllergies: false,
+        excludedIngredients: ["Onion"],
+        noExcludedIngredients: false,
+    });
+    const secondProfile = profileStore.createProfile({
+        name: "Second household",
+        servingCount: 2,
+        dietaryLifestyle: "Vegan",
+        allergies: ["Sesame"],
+        noAllergies: false,
+        excludedIngredients: ["Mushrooms"],
+        noExcludedIngredients: false,
+    });
+    profileStore.setActiveProfile(firstProfile.id);
+
+    usePantryStore().addProduct({
+        name: "Rice",
+        storage: "Pantry",
+        quantity: "1",
+        measurementUnit: "unit",
+        expirationDate: null,
+    });
+
+    vi.mocked(generateGeminiRecipe).mockResolvedValueOnce({ status: "no_recipe" });
+
+    const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
+
+    try {
+        const servings = wrapper.get<HTMLInputElement>(
+            '[data-testid="sous-chef-servings"]',
+        );
+
+        expect(servings.element.value).toBe("4");
+        await servings.setValue("6");
+
+        profileStore.setActiveProfile(secondProfile.id);
+        await flushPromises();
+
+        expect(servings.element.value).toBe("2");
+
+        await wrapper.get<HTMLInputElement>(
+            '[data-testid^="sous-chef-ingredient-"]',
+        ).setValue(true);
+        await wrapper.get('[data-testid="sous-chef-generate"]').trigger("click");
+        await flushPromises();
+
+        expect(generateGeminiRecipe).toHaveBeenCalledExactlyOnceWith({
+            ingredients: ["Rice"],
+            servings: 2,
+            dietaryLifestyle: "Vegan",
+            allergies: ["Sesame"],
+            excludedIngredients: ["Mushrooms"],
+        }, "fake-test-key");
+    } finally {
+        wrapper.unmount();
+    }
+});
