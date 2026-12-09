@@ -22,6 +22,8 @@ import {
   getRecipeErrorMessage,
   MISSING_API_KEY_MESSAGE,
 } from '@/adapters/recipes';
+import recipePlaceholder from '@/assets/recipe-fallback.webp';
+
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -151,8 +153,10 @@ watch(recipeId, loadRecipe);
 
     <!-- Recipe -->
     <article v-else-if="recipe" class="space-y-6" data-testid="recipe-details">
-      <img v-if="recipe.image" :src="recipe.image" :alt="recipe.title" class="h-64 w-full rounded-lg object-cover"
-        data-testid="recipe-details-image" />
+      <img :src="recipe.image || recipePlaceholder" :alt="recipe.title" class="aspect-video w-full object-cover"
+        loading="lazy" @error="(event) => {
+          (event.target as HTMLImageElement).src = recipePlaceholder;
+        }" />
 
       <header class="space-y-3">
         <h1 class="text-2xl font-bold" data-testid="recipe-details-title">
