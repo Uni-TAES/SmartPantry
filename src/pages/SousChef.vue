@@ -17,6 +17,8 @@ import { useRecipeGeneration } from "@/composables/useRecipeGeneration";
 
 import { mapGeneratedRecipe } from "@/adapters/recipes/generated-recipe.mapper";
 import { useRecipeBookStore } from "@/stores/recipeBook";
+import { CreateCollectionDialog, RecipeCollectionSelector } from "@/components/recipe-book";
+import type { Recipe } from "@/types/recipe";
 
 const pantryStore = usePantryStore();
 const profileStore = useProfileStore();
@@ -24,9 +26,16 @@ const selectedProductIds = ref<string[]>([]);
 const { recipe, generationError, isGenerating, generateRecipe, canRetryGeneration } = useRecipeGeneration();
 const recipeBookStore = useRecipeBookStore();
 const savedRecipeId = ref<string | null>(null);
+const pendingRecipe = ref<Recipe | null>(null);
+const saveDialogOpen = ref(false);
+const createCollectionDialogOpen = ref(false);
+const createCollectionError = ref("");
 
 watch(recipe, () => {
     savedRecipeId.value = null;
+    pendingRecipe.value = null;
+    saveDialogOpen.value = false;
+    createCollectionDialogOpen.value = false;
 });
 
 const isCurrentRecipeSaved = computed(() => {
@@ -42,8 +51,40 @@ function saveCurrentRecipe() {
     }
 
     const id = savedRecipeId.value ?? `generated-${crypto.randomUUID()}`;
-    recipeBookStore.saveRecipe(mapGeneratedRecipe(currentRecipe, id));
-    savedRecipeId.value = id;
+    pendingRecipe.value = mapGeneratedRecipe(currentRecipe, id);
+    saveDialogOpen.value = true;
+}
+
+function savePendingRecipe(collectionId?: string) {
+    const selected = pendingRecipe.value;
+    if (!selected) return;
+
+    recipeBookStore.saveRecipe(selected);
+    if (collectionId) {
+        recipeBookStore.addRecipeToCollection(collectionId, selected.id);
+    }
+    savedRecipeId.value = selected.id;
+    pendingRecipe.value = null;
+    saveDialogOpen.value = false;
+    createCollectionDialogOpen.value = false;
+}
+
+function openCreateCollectionDialog() {
+    saveDialogOpen.value = false;
+    createCollectionError.value = "";
+    createCollectionDialogOpen.value = true;
+}
+
+function createCollectionForRecipe(name: string) {
+    if (!pendingRecipe.value) return;
+
+    try {
+        const collection = recipeBookStore.createCollection(name);
+        savePendingRecipe(collection.id);
+    } catch (error) {
+        createCollectionError.value = error instanceof Error
+            ? error.message : "Could not create collection.";
+    }
 }
 const geminiApiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim() ?? "";
 
@@ -284,5 +325,11 @@ async function generateAnotherRecipe() {
                 {{ isCurrentRecipeSaved ? "Recipe saved" : "Save recipe" }}
             </Button>
         </section>
+
+        <RecipeCollectionSelector v-model:open="saveDialogOpen" :collections="recipeBookStore.collections"
+            :recipe-title="pendingRecipe?.title ?? ''" @select="savePendingRecipe"
+            @save-without-collection="savePendingRecipe()" @create="openCreateCollectionDialog" />
+        <CreateCollectionDialog v-model:open="createCollectionDialogOpen" :error-message="createCollectionError"
+            @create="createCollectionForRecipe" />
     </main>
 </template>

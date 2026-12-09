@@ -8,6 +8,7 @@ import { useProfileStore } from "@/stores/profile";
 import { generateGeminiRecipe } from "@/services/gemini-recipe";
 
 import { useRecipeBookStore } from "@/stores/recipeBook";
+import { CreateCollectionDialog, RecipeCollectionSelector } from "@/components/recipe-book";
 
 vi.mock("@/services/gemini-recipe", () => ({
     generateGeminiRecipe: vi.fn<typeof generateGeminiRecipe>(),
@@ -496,7 +497,8 @@ it("retries a failed alternative with the same request after the form changes", 
     }
 });
 
-it("saves the generated recipe only once", async () => {
+it.each(["without collection", "existing collection", "new collection", "cancel selector", "cancel creation"])(
+    "saves a generated recipe through the collection selector: %s", async (action) => {
     const pinia = createPinia();
     setActivePinia(pinia);
 
@@ -549,23 +551,66 @@ it("saves the generated recipe only once", async () => {
 
         await saveButton.trigger("click");
 
-        expect(saveButton.text()).toBe("Recipe saved");
-        expect(saveButton.element.disabled).toBe(true);
-        expect(recipeBook.recipes).toHaveLength(1);
-        expect(recipeBook.recipes[0]).toMatchObject({
+        const selector = wrapper.getComponent(RecipeCollectionSelector);
+        expect(selector.props("open")).toBe(true);
+        expect(selector.props("recipeTitle")).toBe("Lemon rice");
+        expect(recipeBook.recipes).toHaveLength(0);
+        expect(saveButton.text()).toBe("Save recipe");
+
+        const cancelled = action.startsWith("cancel");
+        let collectionId: string | undefined;
+        let duplicateError = "";
+        let countAfterDuplicate = 0;
+
+        if (action === "cancel selector") {
+            selector.vm.$emit("update:open", false);
+        } else if (action === "existing collection") {
+            collectionId = recipeBook.createCollection("Weeknight dinners").id;
+            selector.vm.$emit("select", collectionId);
+        } else if (action === "new collection" || action === "cancel creation") {
+            selector.vm.$emit("create");
+            await flushPromises();
+            const createDialog = wrapper.getComponent(CreateCollectionDialog);
+
+            if (action === "cancel creation") {
+                createDialog.vm.$emit("update:open", false);
+            } else {
+                recipeBook.createCollection("Weeknight dinners");
+                createDialog.vm.$emit("create", "Weeknight dinners");
+                await flushPromises();
+                duplicateError = createDialog.props("errorMessage") ?? "";
+                countAfterDuplicate = recipeBook.recipes.length;
+                createDialog.vm.$emit("create", "AI recipes");
+                collectionId = recipeBook.collections.find(item => item.name === "AI recipes")?.id;
+            }
+        } else {
+            selector.vm.$emit("saveWithoutCollection");
+        }
+        await flushPromises();
+
+        expect(saveButton.text()).toBe(cancelled ? "Save recipe" : "Recipe saved");
+        expect(saveButton.element.disabled).toBe(!cancelled);
+        expect(recipeBook.recipes).toHaveLength(cancelled ? 0 : 1);
+        expect(recipeBook.recipes.map(item => ({
+            title: item.title,
+            readyInMinutes: item.readyInMinutes,
+            ingredients: item.ingredients,
+            steps: item.steps,
+        }))).toEqual(cancelled ? [] : [{
             title: "Lemon rice",
             readyInMinutes: 20,
             ingredients: [{ name: "Rice", amount: 150, unit: "g" }],
-            steps: [{
-                number: 1,
-                instruction: "Cook the rice with lemon.",
-                ingredients: [],
-            }],
-        });
-
+            steps: [{ number: 1, instruction: "Cook the rice with lemon.", ingredients: [] }],
+        }]);
+        expect(duplicateError).toBe(action === "new collection"
+            ? "A collection with this name already exists." : "");
+        expect(countAfterDuplicate).toBe(0);
+        const assigned = recipeBook.collections.flatMap(item => item.recipeIds);
+        expect(assigned).toEqual(collectionId ? [recipeBook.recipes[0]!.id] : []);
+        expect(selector.props("open")).toBe(false);
+        expect(wrapper.getComponent(CreateCollectionDialog).props("open")).toBe(false);
         await saveButton.trigger("click");
-
-        expect(recipeBook.recipes).toHaveLength(1);
+        expect(recipeBook.recipes).toHaveLength(cancelled ? 0 : 1);
     } finally {
         wrapper.unmount();
     }
