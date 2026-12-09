@@ -391,3 +391,144 @@ it("uses the new active profile's constraints and default servings after a profi
         wrapper.unmount();
     }
 });
+
+async function mountPaginatedSousChef() {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    useProfileStore().createProfile({
+        name: "Test household",
+        servingCount: 2,
+        dietaryLifestyle: "None",
+        allergies: [],
+        noAllergies: true,
+        excludedIngredients: [],
+        noExcludedIngredients: true,
+    });
+
+    const pantry = usePantryStore();
+
+    for (let index = 1; index <= 13; index++) {
+        pantry.addProduct({
+            name: `Ingredient ${index}`,
+            storage: "Pantry",
+            quantity: "1",
+            measurementUnit: "unit",
+            expirationDate: null,
+        });
+    }
+
+    const wrapper = mount(SousChef, {
+        global: { plugins: [pinia] },
+    });
+
+    return { wrapper, pantry };
+}
+
+it("paginates ingredients and generates with selections from both pages", async () => {
+    const { wrapper, pantry } = await mountPaginatedSousChef();
+
+    vi.mocked(generateGeminiRecipe).mockResolvedValueOnce({
+        status: "no_recipe",
+    });
+
+    try {
+        const ingredients = () =>
+            wrapper.findAll('[data-testid^="sous-chef-ingredient-"]');
+
+        const previous = wrapper.get<HTMLButtonElement>(
+            '[data-testid="sous-chef-previous-page"]',
+        );
+        const next = wrapper.get<HTMLButtonElement>(
+            '[data-testid="sous-chef-next-page"]',
+        );
+
+        expect(ingredients()).toHaveLength(12);
+        expect(previous.element.disabled).toBe(true);
+        expect(next.element.disabled).toBe(false);
+
+        const firstId = pantry.products[0]!.id;
+        await wrapper.get(
+            `[data-testid="sous-chef-ingredient-${firstId}"]`,
+        ).setValue(true);
+
+        await next.trigger("click");
+
+        expect(ingredients()).toHaveLength(1);
+        expect(next.element.disabled).toBe(true);
+        expect(wrapper.get('[data-testid="sous-chef-page-indicator"]').text())
+            .toBe("Page 2 of 2");
+
+        await ingredients()[0]!.setValue(true);
+        await previous.trigger("click");
+
+        expect(wrapper.get<HTMLInputElement>(
+            `[data-testid="sous-chef-ingredient-${firstId}"]`,
+        ).element.checked).toBe(true);
+
+        await wrapper.get('[data-testid="sous-chef-generate"]')
+            .trigger("click");
+        await flushPromises();
+
+        expect(generateGeminiRecipe).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+                ingredients: ["Ingredient 1", "Ingredient 13"],
+            }),
+            "fake-test-key",
+        );
+    } finally {
+        wrapper.unmount();
+    }
+});
+
+it("resets pagination when searching and shows the empty state", async () => {
+    const { wrapper } = await mountPaginatedSousChef();
+
+    try {
+        await wrapper.get('[data-testid="sous-chef-next-page"]')
+            .trigger("click");
+
+        const search = wrapper.get('[data-testid="sous-chef-pantry-search"]');
+        await search.setValue("Ingredient");
+
+        expect(wrapper.get('[data-testid="sous-chef-page-indicator"]').text())
+            .toBe("Page 1 of 2");
+
+        await search.setValue("Ingredient 13");
+
+        expect(wrapper.findAll('[data-testid^="sous-chef-ingredient-"]'))
+            .toHaveLength(1);
+        expect(wrapper.find('[data-testid="sous-chef-next-page"]').exists())
+            .toBe(false);
+
+        await search.setValue("banana");
+
+        expect(wrapper.findAll('[data-testid^="sous-chef-ingredient-"]'))
+            .toHaveLength(0);
+        expect(wrapper.text())
+            .toContain("No pantry ingredients match your search.");
+        expect(wrapper.find('[data-testid="sous-chef-page-indicator"]').exists())
+            .toBe(false);
+    } finally {
+        wrapper.unmount();
+    }
+});
+
+it("returns to a valid page when the last page disappears", async () => {
+    const { wrapper, pantry } = await mountPaginatedSousChef();
+
+    try {
+        await wrapper.get('[data-testid="sous-chef-next-page"]')
+            .trigger("click");
+
+        pantry.deleteProduct(pantry.products[12]!.id);
+        await flushPromises();
+
+        expect(wrapper.findAll('[data-testid^="sous-chef-ingredient-"]'))
+            .toHaveLength(12);
+        expect(wrapper.find('[data-testid="sous-chef-next-page"]').exists())
+            .toBe(false);
+    } finally {
+        wrapper.unmount();
+    }
+});
