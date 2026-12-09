@@ -142,14 +142,13 @@ describe("Recipe details page (US10)", () => {
     );
   });
 
-  it("uses the pantry match from the search results when there is one", async () => {
+  it("only counts ingredients the pantry has, whatever the search said", async () => {
     addPantryProducts("Rice");
     useRecipeSearchStore().setResults([
       {
         ...recipe,
         ingredients: [
           { id: 1, name: "rice", inPantry: true },
-          // Spoonacular knew the user's tomatoes count, even with another name.
           { id: 2, name: "tomatoes", inPantry: true },
           { id: 3, name: "onion", inPantry: false },
         ],
@@ -161,7 +160,7 @@ describe("Recipe details page (US10)", () => {
     await flushPromises();
 
     expect(wrapper.get('[data-testid="recipe-details-pantry-count"]').text()).toBe(
-      "You have 2 of 3 ingredients in your pantry.",
+      "You have 1 of 3 ingredients in your pantry.",
     );
   });
 
@@ -210,7 +209,8 @@ describe("Recipe details page (US10)", () => {
   });
 
 
-  it("offers Cook Mode when the recipe has preparation steps", async () => {
+  it("offers Cook Mode when the recipe has steps and every ingredient is in the pantry", async () => {
+    addPantryProducts("Rice", "Tomato", "Onion");
     getByIdMock.mockResolvedValue(recipe);
 
     const { wrapper, router } = await mountPage();
@@ -220,6 +220,24 @@ describe("Recipe details page (US10)", () => {
     await flushPromises();
 
     expect(router.currentRoute.value.path).toBe("/recipes/42/cook");
+  });
+
+  it("blocks Cook Mode while ingredients are missing from the pantry", async () => {
+    addPantryProducts("Rice");
+    getByIdMock.mockResolvedValue(recipe);
+
+    const { wrapper, router } = await mountPage();
+    await flushPromises();
+
+    const button = wrapper.get('[data-testid="recipe-details-start-cooking"]');
+    expect(button.attributes("disabled")).toBeDefined();
+    expect(wrapper.get('[data-testid="recipe-details-missing-to-cook"]').text()).toContain(
+      "You are missing 2 ingredients",
+    );
+
+    await button.trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/recipes/42");
   });
 
   it("explains why Cook Mode is unavailable when the recipe has no steps", async () => {

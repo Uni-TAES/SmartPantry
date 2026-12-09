@@ -63,34 +63,37 @@ const DERIVED_PRODUCT_WORDS = toWords(
   "broth stock bouillon soup gravy sauce powder cream butter extract flavoring coconut",
 );
 
-// US10 - Whether the user has a recipe ingredient. Spoonacular's match
-// (`inPantry`) is trusted when it says the user has it. Spoonacular only
-// matches identical ingredients, so "Chicken" does not match "boned chicken";
-// the name comparison catches those, unless the ingredient is a derived
-// product the pantry product does not name.
+// US10 - Whether the user has a recipe ingredient: one of the pantry products
+// has its name. Spoonacular's own match (`inPantry`) is not used, because it
+// counts basics such as salt as owned even when the pantry does not have
+// them; the recipe list, Cook Mode and the meal summary all use this rule.
 export function hasIngredient(
-  ingredient: Pick<RecipeIngredient, "name" | "inPantry">,
+  ingredient: Pick<RecipeIngredient, "name">,
   pantryIngredients: string[],
 ): boolean {
-  if (ingredient.inPantry) return true;
+  return pantryIngredients.some((pantryName) =>
+    matchesPantryName(ingredient.name, pantryName),
+  );
+}
 
-  const words = toWords(ingredient.name);
+// Whether a recipe ingredient is the pantry product with this name: whole
+// words, ignoring case and plurals, and not a derived product ("chicken
+// broth" is not "Chicken").
+export function matchesPantryName(ingredientName: string, pantryName: string): boolean {
+  const words = toWords(ingredientName);
+  const pantry = toWords(pantryName);
 
-  return pantryIngredients.some((pantryName) => {
-    const pantry = toWords(pantryName);
-
-    return (
-      matchesWords(words, pantry) &&
-      !words.some((word) => DERIVED_PRODUCT_WORDS.includes(word) && !pantry.includes(word))
-    );
-  });
+  return (
+    matchesWords(words, pantry) &&
+    !words.some((word) => DERIVED_PRODUCT_WORDS.includes(word) && !pantry.includes(word))
+  );
 }
 
 // US10 - Splits a recipe's ingredients into the ones the user has and the
 // ones missing. Cards and the recipe page both use hasIngredient, so they
 // always agree.
 export function splitIngredientsByPantry<
-  T extends Pick<RecipeIngredient, "name" | "inPantry">,
+  T extends Pick<RecipeIngredient, "name">,
 >(ingredients: T[], pantryIngredients: string[]): { inPantry: T[]; missing: T[] } {
   const inPantry: T[] = [];
   const missing: T[] = [];
@@ -168,24 +171,5 @@ export function toShoppingItems(
       quantity,
       unit: validUnit ? unit : "",
     };
-  });
-}
-
-// US10 - The recipe page loads the full recipe, which has no pantry match.
-// Copy the match Spoonacular gave in the search, by ingredient id (or name).
-export function withSearchPantryMatch(
-  ingredients: RecipeIngredient[],
-  searchIngredients: RecipeIngredient[],
-): RecipeIngredient[] {
-  return ingredients.map((ingredient) => {
-    const match = searchIngredients.find(
-      (searched) =>
-        (ingredient.id !== undefined && searched.id === ingredient.id) ||
-        searched.name.toLowerCase() === ingredient.name.toLowerCase(),
-    );
-
-    return match?.inPantry === undefined
-      ? ingredient
-      : { ...ingredient, inPantry: match.inPantry };
   });
 }

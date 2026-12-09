@@ -30,10 +30,8 @@ import { useAddMissingIngredients } from '@/composables/useAddMissingIngredients
 import {
   getPantryIngredients,
   hasIngredient,
-  withSearchPantryMatch,
 } from '@/lib/pantry-ingredients';
 import { usePantryStore } from '@/stores/pantry';
-import { useRecipeSearchStore } from '@/stores/recipeSearch';
 import type { Recipe, RecipeIngredient } from '@/types/recipe';
 
 type DetailsStatus = 'loading' | 'success' | 'error';
@@ -41,7 +39,6 @@ type DetailsStatus = 'loading' | 'success' | 'error';
 const route = useRoute();
 const router = useRouter();
 const { products } = storeToRefs(usePantryStore());
-const { recipes: searchResults } = storeToRefs(useRecipeSearchStore());
 
 const recipe = ref<Recipe | null>(null);
 const status = ref<DetailsStatus>('loading');
@@ -53,21 +50,14 @@ const pantryIngredients = computed(() =>
   getPantryIngredients(products.value),
 );
 
-// Use the pantry match Spoonacular gave for this recipe in the search, plus
-// the same name comparison as the recipe cards, so both always agree.
-const ingredients = computed(() => {
-  const searched = searchResults.value.find(
-    (result) => result.id === recipe.value?.id,
-  );
-
-  return withSearchPantryMatch(
-    recipe.value?.ingredients ?? [],
-    searched?.ingredients ?? [],
-  ).map((ingredient) => ({
+// The same rule as the recipe cards, Cook Mode and the meal summary: an
+// ingredient is in the pantry when a pantry product has its name.
+const ingredients = computed(() =>
+  (recipe.value?.ingredients ?? []).map((ingredient) => ({
     ...ingredient,
     inPantry: hasIngredient(ingredient, pantryIngredients.value),
-  }));
-});
+  })),
+);
 
 const ingredientsInPantry = computed(
   () => ingredients.value.filter((ingredient) => ingredient.inPantry).length,
@@ -75,6 +65,11 @@ const ingredientsInPantry = computed(
 
 const missingIngredients = computed(() =>
   ingredients.value.filter((ingredient) => !ingredient.inPantry),
+);
+
+// Cooking needs instructions and every ingredient in the pantry.
+const canStartCooking = computed(
+  () => Boolean(recipe.value?.steps?.length) && missingIngredients.value.length === 0,
 );
 
 // US55 - add the missing ingredients to the shopping list.
@@ -108,7 +103,7 @@ async function loadRecipe() {
 }
 
 function startCooking() {
-  if (!recipe.value?.steps?.length) return;
+  if (!recipe.value || !canStartCooking.value) return;
   void router.push(`/recipes/${recipe.value.id}/cook`);
 }
 
@@ -181,13 +176,20 @@ watch(recipeId, loadRecipe);
       </header>
 
       <div class="space-y-2">
-        <Button class="w-full sm:w-auto" :disabled="!recipe.steps?.length" data-testid="recipe-details-start-cooking"
+        <Button class="w-full sm:w-auto" :disabled="!canStartCooking" data-testid="recipe-details-start-cooking"
           @click="startCooking">
           <ChefHat />
           Start Cooking
         </Button>
         <p v-if="!recipe.steps?.length" class="text-sm text-muted-foreground" data-testid="recipe-details-no-steps">
           Cooking instructions are not available for this recipe, so Cook Mode cannot be started.
+        </p>
+        <p v-else-if="missingIngredients.length" class="text-sm text-muted-foreground"
+          data-testid="recipe-details-missing-to-cook">
+          You are missing {{ missingIngredients.length }}
+          {{ missingIngredients.length === 1 ? 'ingredient' : 'ingredients' }}. Add
+          {{ missingIngredients.length === 1 ? 'it' : 'them' }} to your shopping list and to your pantry before
+          cooking.
         </p>
       </div>
 
