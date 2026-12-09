@@ -16,11 +16,9 @@ import {
   Trophy,
 } from 'lucide-vue-next';
 
-import {
-  getRecipeErrorMessage,
-  getRecipeProvider,
-  MISSING_API_KEY_MESSAGE,
-} from '@/adapters/recipes';
+import { getRecipeErrorMessage } from '@/adapters/recipes';
+import { getRecipeById } from '@/services/recipe-repository';
+
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -37,7 +35,6 @@ type PageStatus = 'loading' | 'success' | 'error';
 const route = useRoute();
 const router = useRouter();
 
-const provider = getRecipeProvider();
 const recipeStore = useRecipeBookStore();
 const pantryStore = usePantryStore();
 const { timers, alerts, setSteps, start, pause, resume, reset, updateDuration, dismiss, clear } =
@@ -110,7 +107,6 @@ function formatAmount(ingredient: RecipeStepIngredient): string {
 
   return [amount, ingredient.unit].filter(Boolean).join(' ');
 }
-
 async function loadRecipe() {
   recipe.value = null;
   errorMessage.value = '';
@@ -118,19 +114,20 @@ async function loadRecipe() {
   isCompleted.value = false;
   clear();
 
-  if (!provider) {
-    status.value = 'error';
-    errorMessage.value = MISSING_API_KEY_MESSAGE;
-    return;
-  }
-
   status.value = 'loading';
 
+  console.log(`[CookMode] Loading recipe ${recipeId.value}`);
+
   try {
-    recipe.value = await provider.getById(recipeId.value);
+    recipe.value = await getRecipeById(recipeId.value);
+
+    console.log(`[CookMode] Recipe loaded successfully: ${recipe.value.title}`);
+
     setSteps(recipe.value.steps ?? []);
     status.value = 'success';
   } catch (error) {
+    console.error(`[CookMode] Failed to load recipe ${recipeId.value}:`, error);
+
     status.value = 'error';
     errorMessage.value = getRecipeErrorMessage(
       error,
