@@ -284,7 +284,7 @@ function markAsPrepared(recipe: SavedRecipe) {
 
             <!-- Recipe image -->
             <img :src="recipe.image || recipePlaceholder" :alt="recipe.title" class="aspect-video w-full object-cover"
-              loading="lazy" @error="(event) => {
+              loading="lazy" data-testid="recipe-details-image" @error="(event) => {
                 (event.target as HTMLImageElement).src = recipePlaceholder;
               }" />
 

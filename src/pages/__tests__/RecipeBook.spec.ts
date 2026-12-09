@@ -321,8 +321,10 @@ describe('Recipe Book page', () => {
     await useRecipeBookStore().saveRecipe(createRecipe({ image: undefined }));
     const wrapper = mountPage();
 
-    expect(wrapper.find('[data-testid="saved-recipe-card"] img').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="saved-recipe-card"] svg').exists()).toBe(true);
+    const image = wrapper.get('[data-testid="saved-recipe-card"] img');
+
+    expect(image.attributes('src')).toContain('recipe-fallback.webp');
+    expect(image.attributes('alt')).toBe('Pasta with garlic');
   });
 
   it('shows the recipe summary and cooking metadata when available', async () => {

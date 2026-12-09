@@ -154,7 +154,7 @@ watch(recipeId, loadRecipe);
     <!-- Recipe -->
     <article v-else-if="recipe" class="space-y-6" data-testid="recipe-details">
       <img :src="recipe.image || recipePlaceholder" :alt="recipe.title" class="aspect-video w-full object-cover"
-        loading="lazy" @error="(event) => {
+        loading="lazy" data-testid="recipe-details-image" @error="(event) => {
           (event.target as HTMLImageElement).src = recipePlaceholder;
         }" />
 
