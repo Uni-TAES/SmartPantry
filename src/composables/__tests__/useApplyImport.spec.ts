@@ -63,4 +63,40 @@ describe("useApplyImport", () => {
     expect(useShoppingListStore().items.map((item) => item.id)).toEqual(["old-s"]);
     expect(useRecipeBookStore().recipes.map((item) => item.id)).toEqual(["old-r"]);
   });
+
+  // US62
+  describe("merge", () => {
+    it("adds the data of the file and keeps the data of the app", () => {
+      useApplyImport().merge(importedData(), "keep-existing");
+
+      expect(useProfileStore().profiles.map((item) => item.id)).toEqual(["old", "p1"]);
+      expect(useProfileStore().activeProfileId).toBe("old");
+      expect(usePantryStore().products.map((item) => item.id)).toEqual(["old-1", "x"]);
+      expect(useShoppingListStore().items.map((item) => item.id)).toEqual(["old-s", "s1"]);
+      expect(useRecipeBookStore().recipes.map((item) => item.id)).toEqual(["old-r", "r1"]);
+      expect(useRecipeBookStore().collections.map((item) => item.name)).toEqual(["Old", "Dinners"]);
+    });
+
+    it("returns how many items were added, skipped and updated", () => {
+      const summary = useApplyImport().merge(importedData(), "keep-existing");
+
+      expect(summary.profiles).toEqual({ added: 1, skipped: 0, updated: 0 });
+      expect(summary.products).toEqual({ added: 1, skipped: 0, updated: 0 });
+    });
+
+    it("applies the chosen rule to an item that exists in both", () => {
+      const imported = importedData((file) => {
+        file.data.profiles.items = [{ ...profile, id: "old", name: "From file" }];
+        file.data.profiles.activeProfileId = "old";
+      });
+
+      useApplyImport().merge(imported, "keep-existing");
+      expect(useProfileStore().profiles[0]?.name).toBe("Old home");
+
+      const summary = useApplyImport().merge(imported, "use-imported");
+
+      expect(useProfileStore().profiles[0]?.name).toBe("From file");
+      expect(summary.profiles).toEqual({ added: 0, skipped: 0, updated: 1 });
+    });
+  });
 });
