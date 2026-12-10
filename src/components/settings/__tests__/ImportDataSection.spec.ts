@@ -47,6 +47,26 @@ function inBody(testId: string) {
 
 const profileIds = () => useProfileStore().profiles.map((item) => item.id);
 
+// US62
+async function chooseMergeAndImport(content: string, useImported = false) {
+  await pickFile(content);
+  await wrapper.get('[data-testid="import-mode-merge"]').setValue(true);
+
+  if (useImported) {
+    await wrapper.get('[data-testid="import-conflict-use-imported"]').setValue(true);
+  }
+
+  await wrapper.get('[data-testid="import-start"]').trigger("click");
+  await flushPromises();
+}
+
+// US62
+const fileWithSameProfile = () =>
+  exportText((file) => {
+    file.data.profiles.items = [{ ...profile, id: "old", name: "From file" }];
+    file.data.profiles.activeProfileId = "old";
+  });
+
 describe("ImportDataSection", () => {
   it("does not offer the import for an invalid file", async () => {
     await pickFile("not json");
@@ -89,5 +109,42 @@ describe("ImportDataSection", () => {
 
     expect(profileIds()).toEqual(["old"]);
     expect(wrapper.find('[data-testid="import-success"]').exists()).toBe(false);
+  });
+
+  // US62
+  it("asks which item to keep only when Merge is chosen", async () => {
+    await pickFile(exportText());
+
+    expect(wrapper.find('[data-testid="import-conflict"]').exists()).toBe(false);
+
+    await wrapper.get('[data-testid="import-mode-merge"]').setValue(true);
+
+    const keep = wrapper.get('[data-testid="import-conflict-keep-existing"]').element as HTMLInputElement;
+
+    expect(wrapper.find('[data-testid="import-conflict"]').exists()).toBe(true);
+    expect(keep.checked).toBe(true);
+  });
+
+  it("merges without asking for confirmation and shows what was added", async () => {
+    await chooseMergeAndImport(exportText());
+
+    expect(inBody("import-overwrite-dialog")).toBeNull();
+    expect(profileIds()).toEqual(["old", "p1"]);
+    expect(wrapper.get('[data-testid="import-summary"]').text()).toContain("5 added, 1 skipped, 0 updated");
+    expect(wrapper.get('[data-testid="import-summary-products"]').text()).toContain("1 added");
+  });
+
+  it("keeps the existing item by default", async () => {
+    await chooseMergeAndImport(fileWithSameProfile());
+
+    expect(useProfileStore().profiles[0]?.name).toBe("Old home");
+    expect(wrapper.get('[data-testid="import-summary-profiles"]').text()).toContain("1 skipped");
+  });
+
+  it("uses the imported item when the user chooses it", async () => {
+    await chooseMergeAndImport(fileWithSameProfile(), true);
+
+    expect(useProfileStore().profiles[0]?.name).toBe("From file");
+    expect(wrapper.get('[data-testid="import-summary-profiles"]').text()).toContain("1 updated");
   });
 });
