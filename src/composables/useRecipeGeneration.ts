@@ -4,17 +4,45 @@ import type {
     RecipeGenerationRequest,
 } from "@/schemas/recipe-generation";
 import { generateGeminiRecipe } from "@/services/gemini-recipe";
+import type { Recipe } from "@/types/recipe";
 
 export function useRecipeGeneration() {
     const recipe = ref<GeneratedRecipe | null>(null);
+    const recipeId = ref<string | null>(null);
     const generationError = ref("");
     const canRetryGeneration = ref(false);
     const isGenerating = ref(false);
+
+    function toRecipe(generatedRecipe: GeneratedRecipe): Recipe {
+        if (!recipeId.value) {
+            throw new Error("Generated recipe has no ID.");
+        }
+
+        return {
+            id: recipeId.value,
+            source: "ai",
+            title: generatedRecipe.title,
+            readyInMinutes:
+                generatedRecipe.preparationTime + generatedRecipe.cookingTime,
+            servings: generatedRecipe.servings,
+            ingredients: generatedRecipe.ingredients.map((ingredient) => ({
+                name: ingredient.name,
+                amount: ingredient.quantity,
+                unit: ingredient.unit,
+            })),
+            steps: generatedRecipe.instructions.map((instruction, index) => ({
+                number: index + 1,
+                instruction,
+                ingredients: [],
+            })),
+        };
+    }
 
     async function generateRecipe(input: RecipeGenerationRequest, apiKey: string) {
         if (isGenerating.value) return;
 
         recipe.value = null;
+        recipeId.value = null;
         generationError.value = "";
         canRetryGeneration.value = false;
         isGenerating.value = true;
@@ -29,6 +57,7 @@ export function useRecipeGeneration() {
             }
 
             recipe.value = result.recipe;
+            recipeId.value = `ai:${crypto.randomUUID()}`;
         } catch (error) {
             canRetryGeneration.value = true;
             generationError.value =
@@ -40,5 +69,13 @@ export function useRecipeGeneration() {
         }
     }
 
-    return { recipe, generationError, isGenerating, canRetryGeneration, generateRecipe };
+    return {
+        recipe,
+        recipeId,
+        generationError,
+        isGenerating,
+        canRetryGeneration,
+        generateRecipe,
+        toRecipe,
+    };
 }

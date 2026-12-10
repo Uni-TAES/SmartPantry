@@ -65,6 +65,7 @@ export function mapSpoonacularRecipe(
 
   return {
     id: String(recipe.id),
+    source: 'spoonacular',
     title: recipe.title,
     image: recipe.image,
     summary: recipe.summary ? stripHtml(recipe.summary) : undefined,
@@ -107,6 +108,7 @@ export function mapSpoonacularRecipeInformation(
 ): Recipe {
   return {
     id: String(recipe.id),
+    source: 'spoonacular',
     title: recipe.title,
     image: recipe.image,
     summary: recipe.summary ? stripHtml(recipe.summary) : undefined,

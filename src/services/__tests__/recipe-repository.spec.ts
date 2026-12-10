@@ -49,6 +49,39 @@ describe('Recipe repository', () => {
     recipeBookStoreMock.getRecipeById.mockReturnValue(undefined);
   });
 
+
+  it('returns a saved AI recipe from offline storage', async () => {
+    const recipe = createRecipe({
+      id: 'ai:generated-123',
+      source: 'ai',
+      steps: [
+        {
+          number: 1,
+          instruction: 'Cook the pasta.',
+          ingredients: [],
+        },
+      ],
+    });
+
+    offlineStoreMock.getRecipeById.mockReturnValue(recipe);
+
+    const result = await getRecipeById('ai:generated-123');
+
+    expect(result).toEqual(recipe);
+    expect(offlineStoreMock.getRecipeById).toHaveBeenCalledWith(
+      'ai:generated-123',
+    );
+    expect(getByIdMock).not.toHaveBeenCalled();
+  });
+
+  it('never sends an unsaved AI recipe ID to Spoonacular', async () => {
+    await expect(
+      getRecipeById('ai:generated-123'),
+    ).rejects.toThrow('not available offline');
+
+    expect(getByIdMock).not.toHaveBeenCalled();
+  });
+
   it('returns the offline recipe without calling the provider', async () => {
     const recipe = createRecipe();
 

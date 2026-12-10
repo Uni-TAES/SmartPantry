@@ -6,19 +6,27 @@ import type { Recipe } from '@/types/recipe';
 export async function getRecipeById(id: string): Promise<Recipe> {
   const offlineStore = useOfflineRecipeStore();
 
-  // Always prioritize locally stored recipes.
   const offlineRecipe = offlineStore.getRecipeById(id);
 
   if (offlineRecipe) {
     return offlineRecipe;
   }
 
+  // AI recipes must already exist in offline storage.
+  // Never send an AI-generated ID to Spoonacular.
+  if (id.startsWith('ai:')) {
+    throw new Error(
+      `AI-generated recipe "${id}" is not available offline.`,
+    );
+  }
 
-  // Fall back to the online provider.
   const provider = getRecipeProvider();
-  if (!provider)
-    throw new Error(MISSING_API_KEY_MESSAGE)
-  const recipe = await provider!.getById(id);
+
+  if (!provider) {
+    throw new Error(MISSING_API_KEY_MESSAGE);
+  }
+
+  const recipe = await provider.getById(id);
 
   // Cache the complete recipe if it is already saved.
   const recipeBookStore = useRecipeBookStore();

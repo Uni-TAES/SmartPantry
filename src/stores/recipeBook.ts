@@ -1,4 +1,3 @@
-
 import { defineStore } from 'pinia';
 import type {
   RecipeBook,
@@ -11,13 +10,12 @@ import { getRecipeById } from '@/services/recipe-repository';
 export const useRecipeBookStore = defineStore('recipeBook', {
   state: (): RecipeBook => ({
     recipes: [],
-    collections: []
+    collections: [],
   }),
 
   getters: {
     getRecipeById: (state) => (id: string): Recipe | undefined =>
       state.recipes.find((recipe) => recipe.id === id),
-
   },
 
   actions: {
@@ -28,13 +26,21 @@ export const useRecipeBookStore = defineStore('recipeBook', {
 
       if (exists) return;
 
-      const completeRecipe = await getRecipeById(recipe.id);
+      const isAiRecipe =
+        recipe.source === 'ai' || recipe.id.startsWith('ai:');
+
+      // AI recipes are already complete and must not be fetched
+      // from Spoonacular.
+      const completeRecipe = isAiRecipe
+        ? { ...recipe, source: 'ai' as const }
+        : await getRecipeById(recipe.id);
 
       this.recipes.push({
         ...completeRecipe,
         preparationCount: 0,
       });
 
+      // Store the complete recipe for offline access.
       useOfflineRecipeStore().saveRecipe(completeRecipe);
     },
 
@@ -42,6 +48,9 @@ export const useRecipeBookStore = defineStore('recipeBook', {
       this.recipes = this.recipes.filter(
         (recipe) => recipe.id !== id,
       );
+
+      // Removing a saved recipe also removes its offline copy.
+      useOfflineRecipeStore().removeRecipe(id);
 
       this.collections.forEach((collection) => {
         const index = collection.recipeIds.indexOf(id);
@@ -61,8 +70,6 @@ export const useRecipeBookStore = defineStore('recipeBook', {
         recipe.preparationCount!++;
       }
     },
-
-    // Collections
 
     createCollection(name: string): RecipeCollection {
       const normalizedName = name.trim();
@@ -118,6 +125,7 @@ export const useRecipeBookStore = defineStore('recipeBook', {
 
       collection.name = normalizedName;
     },
+
     deleteCollection(id: string): void {
       this.collections = this.collections.filter(
         (collection) => collection.id !== id,

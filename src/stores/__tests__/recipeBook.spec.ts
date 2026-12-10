@@ -5,6 +5,7 @@ import piniaPluginPersistedstate from 'pinia-plugin-persistedstate';
 import type { RecipeProvider } from '@/adapters/recipes/recipe-provider';
 import type { Recipe } from '@/types/recipe';
 import { useRecipeBookStore } from '../recipeBook';
+import { useOfflineRecipeStore } from '../offlineRecipe';
 
 const { getByIdMock } = vi.hoisted(() => ({
   getByIdMock: vi.fn<RecipeProvider["getById"]>(),
@@ -94,6 +95,78 @@ describe('Recipe Book Store', () => {
 
       expect(store.recipes).toHaveLength(1);
       expect(store.recipes[0]).toEqual(recipe);
+    });
+
+    it('saves an AI-generated recipe directly without calling Spoonacular', async () => {
+      const store = useRecipeBookStore(pinia);
+      const recipe = createRecipe({
+        id: 'ai:generated-123',
+        source: 'ai',
+        ingredients: [
+          {
+            name: 'Rice',
+            amount: 150,
+            unit: 'g',
+          },
+        ],
+        steps: [
+          {
+            number: 1,
+            instruction: 'Cook the rice.',
+            ingredients: [],
+          },
+        ],
+      });
+
+      await store.saveRecipe(recipe);
+
+      expect(store.recipes).toHaveLength(1);
+      expect(store.recipes[0]).toMatchObject({
+        id: 'ai:generated-123',
+        source: 'ai',
+        title: recipe.title,
+        preparationCount: 0,
+      });
+
+      expect(getByIdMock).not.toHaveBeenCalled();
+    });
+
+    it('stores saved AI recipes in offline storage', async () => {
+      const store = useRecipeBookStore(pinia);
+      const recipe = createRecipe({
+        id: 'ai:generated-123',
+        source: 'ai',
+        steps: [
+          {
+            number: 1,
+            instruction: 'Cook the rice.',
+            ingredients: [],
+          },
+        ],
+      });
+
+      await store.saveRecipe(recipe);
+
+      const offlineStore = useOfflineRecipeStore(pinia);
+
+      expect(offlineStore.getRecipeById(recipe.id)).toEqual(recipe);
+    });
+
+    it('removes AI recipes from offline storage when unsaved', async () => {
+      const store = useRecipeBookStore(pinia);
+      const recipe = createRecipe({
+        id: 'ai:generated-123',
+        source: 'ai',
+      });
+
+      await store.saveRecipe(recipe);
+
+      store.removeRecipe(recipe.id);
+
+      const offlineStore = useOfflineRecipeStore(pinia);
+
+      expect(store.getRecipeById(recipe.id)).toBeUndefined();
+      expect(offlineStore.getRecipeById(recipe.id)).toBeUndefined();
     });
 
     it('should allow saving multiple recipes', async () => {

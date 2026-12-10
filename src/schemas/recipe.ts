@@ -1,4 +1,3 @@
-
 import { z } from 'zod';
 
 export const recipeIngredientSchema = z.object({
@@ -7,8 +6,6 @@ export const recipeIngredientSchema = z.object({
   amount: z.number().optional(),
   unit: z.string().optional(),
   image: z.string().optional(),
-  // US10 - set by the recipe search: true when Spoonacular matched this
-  // ingredient to a pantry product, false when it is missing.
   inPantry: z.boolean().optional(),
 });
 
@@ -28,6 +25,7 @@ export const recipeStepSchema = z.object({
 
 export const recipeSchema = z.object({
   id: z.string(),
+  source: z.enum(['spoonacular', 'ai']).optional(),
   title: z.string(),
   image: z.string().optional(),
   summary: z.string().optional(),
@@ -35,7 +33,6 @@ export const recipeSchema = z.object({
   readyInMinutes: z.number().optional(),
   servings: z.number().optional(),
   ingredients: z.array(recipeIngredientSchema),
-  // Optional to keep older persisted recipes valid; adapters normalize to [].
   steps: z.array(recipeStepSchema).optional(),
 });
 
