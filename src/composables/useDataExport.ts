@@ -2,7 +2,7 @@ import { ref } from "vue";
 import { useProfileStore } from "@/stores/profile";
 import { usePantryStore } from "@/stores/pantry";
 import { useShoppingListStore } from "@/stores/shoppingList";
-import { buildExport, downloadJson, exportFileName } from "@/lib/dataExport";
+import { buildExport, downloadJson, exportFileName, shareJson } from "@/lib/dataExport";
 import { useRecipeBookStore } from "@/stores/recipeBook";
 
 export function useDataExport() {
@@ -14,7 +14,7 @@ export function useDataExport() {
   const status = ref<"idle" | "success" | "error">("idle");
   const message = ref("");
 
-  function exportData() {
+  async function exportData() {
     try {
       const payload = buildExport({
         profiles: profileStore.profiles,
@@ -27,7 +27,10 @@ export function useDataExport() {
           collections: recipeBookStore.collections,
         },
       });
-      downloadJson(exportFileName(), payload);
+      const fileName = exportFileName();
+      const result = await shareJson(fileName, payload);
+      if (result === "cancelled") return;
+      if (result === "unsupported") downloadJson(fileName, payload);
       status.value = "success";
       message.value = "Your data was exported successfully.";
     } catch {
