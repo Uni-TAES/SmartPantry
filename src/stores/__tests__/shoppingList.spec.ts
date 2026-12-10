@@ -557,7 +557,6 @@ describe("Shopping list store", () => {
       freshPinia();
 
       expect(useShoppingListStore().items.map((item) => item.name)).toEqual(["Rice"]);
-      expect(useShoppingListStore().items.map((product: { name: string }) => product.name)).toEqual(["Eggs"]);
     });
 
     it.each(["2", "l1ters", "5kg", "#"])("rejects the unit %j", (unit) => {

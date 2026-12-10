@@ -37,7 +37,7 @@ describe("Offline access to local data", () => {
 
     activatePersistedPinia();
 
-    expect(useShoppingListStore().items.map((i: { name: string }) => i.name)).toEqual(["Eggs"]);
+    expect(usePantryStore().products.map((p: { name: string }) => p.name)).toEqual(["Milk"]);
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -49,7 +49,7 @@ describe("Offline access to local data", () => {
 
     activatePersistedPinia();
 
-    expect(useShoppingListStore().items.map((i) => i.name)).toEqual(["Eggs"]);
+    expect(useShoppingListStore().items.map((i: { name: string }) => i.name)).toEqual(["Eggs"]);
     expect(fetch).not.toHaveBeenCalled();
   });
 });
