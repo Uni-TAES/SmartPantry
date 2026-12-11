@@ -130,6 +130,34 @@ describe("Recipe details page (US10)", () => {
     expect(wrapper.find('[data-testid="recipe-details-loading"]').exists()).toBe(false);
   });
 
+  it("shows the fallback artwork when a recipe has no image", async () => {
+    getByIdMock.mockResolvedValue({
+      ...recipe,
+      image: "",
+    });
+
+    const { wrapper } = await mountPage();
+    await flushPromises();
+
+    const image = wrapper.get('[data-testid="recipe-details-image"]');
+
+    expect(image.attributes("src")).toContain("recipe-fallback.webp");
+    expect(image.attributes("alt")).toBe("Tomato rice");
+  });
+
+  it("shows the fallback artwork when the recipe image fails to load", async () => {
+    getByIdMock.mockResolvedValue(recipe);
+
+    const { wrapper } = await mountPage();
+    await flushPromises();
+
+    const image = wrapper.get('[data-testid="recipe-details-image"]');
+
+    await image.trigger("error");
+
+    expect(image.attributes("src")).not.toBe(recipe.image);
+  });
+
   it("shows the recipe name, image and summary without leaving the app", async () => {
     getByIdMock.mockResolvedValue(recipe);
 

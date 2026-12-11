@@ -6,6 +6,18 @@ import piniaPluginPersistedstate from 'pinia-plugin-persistedstate';
 import { useRecipeBookStore } from '../recipeBook';
 import type { Recipe } from '@/types/recipe';
 
+
+const { getByIdMock } = vi.hoisted(() => ({
+  getByIdMock: vi.fn<RecipeProvider["getById"]>(),
+}));
+
+vi.mock("@/adapters/recipes/spoonacular/spoonacular.adapter", () => ({
+  createSpoonacularAdapter: () => ({
+    getById: getByIdMock,
+    search: vi.fn<() => void>(),
+  }),
+}));
+
 const createTestPinia = () => {
   const pinia = createPinia();
 
@@ -40,8 +52,12 @@ describe('Recipe Book Collections', () => {
   beforeEach(() => {
     localStorage.clear();
     pinia = createTestPinia();
-  });
 
+    getByIdMock.mockReset();
+    getByIdMock.mockImplementation(async (id: string) =>
+      createRecipe({ id }),
+    );
+  });
   describe('initial state', () => {
     it('should initialize with an empty collections list', () => {
       const store = useRecipeBookStore(pinia);
@@ -168,12 +184,12 @@ describe('Recipe Book Collections', () => {
       expect(store.collections).toHaveLength(0);
     });
 
-    it('should not delete recipes when deleting a collection', () => {
+    it('should not delete recipes when deleting a collection', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
       const collection = store.createCollection('Quick Meals');
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
       store.addRecipeToCollection(collection.id, recipe.id);
       store.deleteCollection(collection.id);
 
@@ -189,36 +205,36 @@ describe('Recipe Book Collections', () => {
   });
 
   describe('adding recipes to collections', () => {
-    it('should add a saved recipe to a collection', () => {
+    it('should add a saved recipe to a collection', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
       const collection = store.createCollection('Quick Meals');
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
       store.addRecipeToCollection(collection.id, recipe.id);
 
       expect(collection.recipeIds).toContain(recipe.id);
     });
 
-    it('should not add the same recipe twice to a collection', () => {
+    it('should not add the same recipe twice to a collection', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
       const collection = store.createCollection('Quick Meals');
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
       store.addRecipeToCollection(collection.id, recipe.id);
       store.addRecipeToCollection(collection.id, recipe.id);
 
       expect(collection.recipeIds).toEqual([recipe.id]);
     });
 
-    it('should allow a recipe to belong to multiple collections', () => {
+    it('should allow a recipe to belong to multiple collections', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
       const first = store.createCollection('Quick Meals');
       const second = store.createCollection('Meal Prep');
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
       store.addRecipeToCollection(first.id, recipe.id);
       store.addRecipeToCollection(second.id, recipe.id);
 
@@ -237,11 +253,11 @@ describe('Recipe Book Collections', () => {
       expect(collection.recipeIds).toHaveLength(0);
     });
 
-    it('should handle an unknown collection', () => {
+    it('should handle an unknown collection', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
 
       expect(() => {
         store.addRecipeToCollection('unknown', recipe.id);
@@ -250,12 +266,12 @@ describe('Recipe Book Collections', () => {
   });
 
   describe('removing recipes from collections', () => {
-    it('should remove a recipe from a collection without deleting it', () => {
+    it('should remove a recipe from a collection without deleting it', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
       const collection = store.createCollection('Quick Meals');
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
       store.addRecipeToCollection(collection.id, recipe.id);
       store.removeRecipeFromCollection(collection.id, recipe.id);
 
@@ -284,13 +300,13 @@ describe('Recipe Book Collections', () => {
   });
 
   describe('recipe and collection integrity', () => {
-    it('should remove a recipe from all collections when deleting it', () => {
+    it('should remove a recipe from all collections when deleting it', async () => {
       const store = useRecipeBookStore(pinia);
       const recipe = createRecipe();
       const first = store.createCollection('Quick Meals');
       const second = store.createCollection('Meal Prep');
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
       store.addRecipeToCollection(first.id, recipe.id);
       store.addRecipeToCollection(second.id, recipe.id);
 
@@ -324,7 +340,7 @@ describe('Recipe Book Collections', () => {
       const recipe = createRecipe();
       const collection = store.createCollection('Quick Meals');
 
-      store.saveRecipe(recipe);
+      await store.saveRecipe(recipe);
       store.addRecipeToCollection(collection.id, recipe.id);
 
       await nextTick();

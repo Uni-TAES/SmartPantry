@@ -60,6 +60,7 @@ describe("Spoonacular adapter", () => {
       {
         id: "42",
         title: "Tomato rice",
+        source: "spoonacular",
         image: "https://img.spoonacular.com/42.jpg",
         summary: "A quick and easy dish.",
         sourceUrl: "https://example.com/tomato-rice",

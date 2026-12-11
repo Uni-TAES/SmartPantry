@@ -1,4 +1,7 @@
-<script setup lang="ts">
+<script
+  setup
+  lang="ts"
+>
 import { computed, onMounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
@@ -6,20 +9,18 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
-  Clock,
   ChefHat,
   ListPlus,
   Loader2,
   RotateCcw,
   ShoppingCart,
-  Users,
+  Info,
+  AlertCircle,
 } from 'lucide-vue-next';
 
-import {
-  getRecipeErrorMessage,
-  getRecipeProvider,
-  MISSING_API_KEY_MESSAGE,
-} from '@/adapters/recipes';
+import { getRecipeErrorMessage } from '@/adapters/recipes';
+import recipePlaceholder from '@/assets/recipe-fallback.webp';
+
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -31,10 +32,9 @@ import {
 } from '@/lib/pantry-ingredients';
 import { usePantryStore } from '@/stores/pantry';
 import { useRecipeSearchStore } from '@/stores/recipeSearch';
+import { getRecipeById } from '@/services/recipe-repository';
 import type { Recipe, RecipeIngredient } from '@/types/recipe';
 import RecipeMetadata from '@/components/recipe/RecipeMetadata.vue';
-
-import { useRecipeBookStore } from '@/stores/recipeBook';
 
 type DetailsStatus = 'loading' | 'success' | 'error';
 
@@ -88,37 +88,13 @@ const missingIngredients = computed(() =>
 const { addMissing, message, isError, isMessageVisible } =
   useAddMissingIngredients();
 
-const provider = getRecipeProvider();
-const recipeBookStore = useRecipeBookStore();
-
 async function loadRecipe() {
   recipe.value = null;
   errorMessage.value = '';
-
-  if (recipeId.value.startsWith('generated-')) {
-    const savedRecipe = recipeBookStore.getRecipeById(recipeId.value);
-
-    if (savedRecipe) {
-      recipe.value = savedRecipe;
-      status.value = 'success';
-    } else {
-      status.value = 'error';
-      errorMessage.value = 'This generated recipe is no longer in your recipe book.';
-    }
-
-    return;
-  }
-
-  if (!provider) {
-    status.value = 'error';
-    errorMessage.value = MISSING_API_KEY_MESSAGE;
-    return;
-  }
-
   status.value = 'loading';
 
   try {
-    recipe.value = await provider.getById(recipeId.value);
+    recipe.value = await getRecipeById(recipeId.value);
     status.value = 'success';
   } catch (error) {
     status.value = 'error';
@@ -181,8 +157,10 @@ watch(recipeId, loadRecipe);
 
     <!-- Recipe -->
     <article v-else-if="recipe" class="space-y-6" data-testid="recipe-details">
-      <img v-if="recipe.image" :src="recipe.image" :alt="recipe.title" class="h-64 w-full rounded-lg object-cover"
-        data-testid="recipe-details-image" />
+      <img :src="recipe.image || recipePlaceholder" :alt="recipe.title" class="aspect-video w-full object-cover"
+        loading="lazy" data-testid="recipe-details-image" @error="(event) => {
+          (event.target as HTMLImageElement).src = recipePlaceholder;
+        }" />
 
       <header class="space-y-3">
         <h1 class="text-2xl font-bold" data-testid="recipe-details-title">
@@ -224,6 +202,7 @@ watch(recipeId, loadRecipe);
           </div>
         </div>
       </div>
+
       <Card>
         <CardContent class="space-y-4">
           <div class="space-y-1">

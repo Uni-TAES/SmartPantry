@@ -1,38 +1,55 @@
-
 import { defineStore } from 'pinia';
 import type {
   RecipeBook,
   RecipeCollection,
 } from '@/types/recipeBook';
 import type { Recipe } from '@/types/recipe';
+import { useOfflineRecipeStore } from './offlineRecipe';
+import { getRecipeById } from '@/services/recipe-repository';
 
 export const useRecipeBookStore = defineStore('recipeBook', {
   state: (): RecipeBook => ({
     recipes: [],
-    collections: []
+    collections: [],
   }),
 
   getters: {
     getRecipeById: (state) => (id: string): Recipe | undefined =>
       state.recipes.find((recipe) => recipe.id === id),
-
   },
 
   actions: {
-    saveRecipe(recipe: Recipe): void {
+    async saveRecipe(recipe: Recipe): Promise<void> {
       const exists = this.recipes.some(
         (savedRecipe) => savedRecipe.id === recipe.id,
       );
 
-      if (!exists) {
-        this.recipes.push({ ...recipe, preparationCount: 0 });
-      }
+      if (exists) return;
+
+      const isAiRecipe =
+        recipe.source === 'ai' ||
+        recipe.id.startsWith('ai:') ||
+        recipe.id.startsWith('generated-');
+
+      const completeRecipe = isAiRecipe
+        ? { ...recipe, source: 'ai' as const }
+        : await getRecipeById(recipe.id, recipe.source);
+
+      this.recipes.push({
+        ...completeRecipe,
+        preparationCount: 0,
+      });
+
+      useOfflineRecipeStore().saveRecipe(completeRecipe);
     },
 
     removeRecipe(id: string): void {
       this.recipes = this.recipes.filter(
         (recipe) => recipe.id !== id,
       );
+
+      // Removing a saved recipe also removes its offline copy.
+      useOfflineRecipeStore().removeRecipe(id);
 
       this.collections.forEach((collection) => {
         const index = collection.recipeIds.indexOf(id);
@@ -52,8 +69,6 @@ export const useRecipeBookStore = defineStore('recipeBook', {
         recipe.preparationCount!++;
       }
     },
-
-    // Collections
 
     createCollection(name: string): RecipeCollection {
       const normalizedName = name.trim();
@@ -109,6 +124,7 @@ export const useRecipeBookStore = defineStore('recipeBook', {
 
       collection.name = normalizedName;
     },
+
     deleteCollection(id: string): void {
       this.collections = this.collections.filter(
         (collection) => collection.id !== id,
