@@ -15,6 +15,8 @@ export function useDataExport() {
   const message = ref("");
 
   async function exportData() {
+    status.value = "idle";
+    message.value = "";
     try {
       const payload = buildExport({
         profiles: profileStore.profiles,

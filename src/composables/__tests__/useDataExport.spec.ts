@@ -56,4 +56,19 @@ describe("useDataExport", () => {
     expect(download).not.toHaveBeenCalled();
     expect(status.value).toBe("idle");
   });
+
+  it("clears the previous confirmation when a new share is cancelled", async () => {
+    vi.spyOn(dataExport, "downloadJson").mockImplementation(() => {});
+    vi.spyOn(dataExport, "shareJson")
+      .mockResolvedValueOnce("shared")
+      .mockResolvedValueOnce("cancelled");
+    const { status, message, exportData } = useDataExport();
+
+    await exportData();
+    expect(status.value).toBe("success");
+
+    await exportData();
+    expect(status.value).toBe("idle");
+    expect(message.value).toBe("");
+  });
 });
