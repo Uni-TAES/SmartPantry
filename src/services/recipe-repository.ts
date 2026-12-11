@@ -1,25 +1,43 @@
+
 import { getRecipeProvider, MISSING_API_KEY_MESSAGE } from '@/adapters/recipes';
 import { useOfflineRecipeStore } from '@/stores/offlineRecipe';
 import { useRecipeBookStore } from '@/stores/recipeBook';
 import type { Recipe } from '@/types/recipe';
 
-export async function getRecipeById(id: string): Promise<Recipe> {
+export type RecipeSource = 'spoonacular' | 'ai';
+
+export async function getRecipeById(
+  id: string,
+  source?: RecipeSource,
+): Promise<Recipe> {
   const offlineStore = useOfflineRecipeStore();
 
+  // Locally stored recipes take priority, regardless of their source.
   const offlineRecipe = offlineStore.getRecipeById(id);
 
   if (offlineRecipe) {
     return offlineRecipe;
   }
 
-  // AI recipes must already exist in offline storage.
-  // Never send an AI-generated ID to Spoonacular.
-  if (id.startsWith('ai:')) {
-    throw new Error(
-      `AI-generated recipe "${id}" is not available offline.`,
-    );
+  const isAiRecipe =
+    source === 'ai' ||
+    id.startsWith('ai:') ||
+    id.startsWith('generated-');
+
+  if (isAiRecipe) {
+    // Sous-Chef recipes may already exist in the persisted recipe book,
+    // even if their offline copy is missing.
+    const savedRecipe = useRecipeBookStore().getRecipeById(id);
+
+    if (savedRecipe) {
+      offlineStore.saveRecipe(savedRecipe);
+      return savedRecipe;
+    }
+
+    throw new Error(`AI-generated recipe "${id}" is not available offline.`);
   }
 
+  // Legacy recipes without a source are treated as Spoonacular recipes.
   const provider = getRecipeProvider();
 
   if (!provider) {

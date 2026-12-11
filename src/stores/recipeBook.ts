@@ -27,20 +27,19 @@ export const useRecipeBookStore = defineStore('recipeBook', {
       if (exists) return;
 
       const isAiRecipe =
-        recipe.source === 'ai' || recipe.id.startsWith('ai:');
+        recipe.source === 'ai' ||
+        recipe.id.startsWith('ai:') ||
+        recipe.id.startsWith('generated-');
 
-      // AI recipes are already complete and must not be fetched
-      // from Spoonacular.
       const completeRecipe = isAiRecipe
         ? { ...recipe, source: 'ai' as const }
-        : await getRecipeById(recipe.id);
+        : await getRecipeById(recipe.id, recipe.source);
 
       this.recipes.push({
         ...completeRecipe,
         preparationCount: 0,
       });
 
-      // Store the complete recipe for offline access.
       useOfflineRecipeStore().saveRecipe(completeRecipe);
     },
 
