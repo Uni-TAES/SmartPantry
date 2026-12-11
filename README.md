@@ -197,15 +197,7 @@ Husky runs lint checks for relevant staged changes before committing, and type-c
 
 ### Katalon acceptance tests
 
-Browser acceptance tests live in the separate [SmartPantry---Test repository](https://github.com/Uni-TAES/SmartPantry---Test).
-
-1. Follow that repository's setup instructions and open its project in Katalon Studio.
-2. Start this application with `yarn dev`.
-3. Set the Katalon execution profile's `G_APP_URL` to the exact application URL, normally `https://localhost:5173`.
-4. For Sous-Chef tests that intercept Gemini requests, the app still needs a nonempty `VITE_GEMINI_API_KEY`; a dummy value is sufficient only for those mocked scenarios. Restart Vite after setting it.
-5. Run the desired feature or test suite. An internet connection and real keys may be needed for scenarios that do not mock their provider.
-
-Katalon Studio execution and command-line Runtime Engine execution have different activation requirements; check the installed product's license before using `katalonc`.
+End-to-end BDD tests (Katalon + Cucumber) live in the separate repository [SmartPantry---Test](https://github.com/Uni-TAES/SmartPantry---Test). See its README for how to run them by area or all at once.
 
 ## Troubleshooting
 
