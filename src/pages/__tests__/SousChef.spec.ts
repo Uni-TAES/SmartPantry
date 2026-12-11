@@ -34,6 +34,7 @@ it("generates and displays a recipe from the selected ingredients and active pro
         noAllergies: false,
         excludedIngredients: ["Onion"],
         noExcludedIngredients: false,
+        isDefault: false,
     });
 
     const pantryStore = usePantryStore();
@@ -125,6 +126,7 @@ it.each([
         noAllergies: false,
         excludedIngredients: ["Onion"],
         noExcludedIngredients: false,
+        isDefault: false,
     });
 
     const pantryStore = usePantryStore();
@@ -212,6 +214,7 @@ it("suggests changing ingredients when no recipe can be made", async () => {
         noAllergies: false,
         excludedIngredients: ["Onion"],
         noExcludedIngredients: false,
+        isDefault: false,
     });
 
     const pantryStore = usePantryStore();
@@ -273,6 +276,7 @@ it("keeps the previous recipe when another generation fails", async () => {
         noAllergies: true,
         excludedIngredients: [],
         noExcludedIngredients: true,
+        isDefault: false,
     });
 
     usePantryStore().addProduct({
@@ -338,6 +342,7 @@ it("generates an alternative using the request that produced the previous recipe
         noAllergies: false,
         excludedIngredients: ["Onion"],
         noExcludedIngredients: false,
+        isDefault: false,
     });
 
     usePantryStore().addProduct({
@@ -415,6 +420,7 @@ it("retries a failed alternative with the same request after the form changes", 
         noAllergies: false,
         excludedIngredients: ["Onion"],
         noExcludedIngredients: false,
+        isDefault: false,
     });
 
     usePantryStore().addProduct({
@@ -510,6 +516,7 @@ it.each(["without collection", "existing collection", "new collection", "cancel 
         noAllergies: true,
         excludedIngredients: [],
         noExcludedIngredients: true,
+        isDefault: false,
     });
 
     usePantryStore().addProduct({
@@ -611,6 +618,285 @@ it.each(["without collection", "existing collection", "new collection", "cancel 
         expect(wrapper.getComponent(CreateCollectionDialog).props("open")).toBe(false);
         await saveButton.trigger("click");
         expect(recipeBook.recipes).toHaveLength(cancelled ? 0 : 1);
+    } finally {
+        wrapper.unmount();
+    }
+});
+
+it("filters pantry ingredients without removing hidden selections", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    useProfileStore().createProfile({
+        name: "Test household",
+        servingCount: 2,
+        dietaryLifestyle: "None",
+        allergies: [],
+        noAllergies: true,
+        excludedIngredients: [],
+        noExcludedIngredients: true,
+        isDefault: false,
+    });
+
+    const pantryStore = usePantryStore();
+    for (const name of ["Rice", "Eggs"]) {
+        pantryStore.addProduct({
+            name,
+            storage: "Pantry",
+            quantity: "1",
+            measurementUnit: "unit",
+            expirationDate: null,
+        });
+    }
+
+    vi.mocked(generateGeminiRecipe).mockResolvedValueOnce({ status: "no_recipe" });
+
+    const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
+
+    try {
+        const rice = pantryStore.products.find((product) => product.name === "Rice")!;
+        const eggs = pantryStore.products.find((product) => product.name === "Eggs")!;
+        const riceSelector = `[data-testid="sous-chef-ingredient-${rice.id}"]`;
+        const eggsSelector = `[data-testid="sous-chef-ingredient-${eggs.id}"]`;
+        const search = wrapper.get<HTMLInputElement>('[data-testid="sous-chef-pantry-search"]');
+        const generateButton = wrapper.get<HTMLButtonElement>('[data-testid="sous-chef-generate"]');
+
+        await wrapper.get<HTMLInputElement>(riceSelector).setValue(true);
+        await search.setValue("  EGG  ");
+
+        expect(wrapper.find(riceSelector).exists()).toBe(false);
+        expect(wrapper.find(eggsSelector).exists()).toBe(true);
+        expect(generateButton.element.disabled).toBe(false);
+
+        await generateButton.trigger("click");
+        await flushPromises();
+
+        expect(generateGeminiRecipe).toHaveBeenCalledExactlyOnceWith({
+            ingredients: ["Rice"],
+            servings: 2,
+            dietaryLifestyle: "None",
+            allergies: [],
+            excludedIngredients: [],
+        }, "fake-test-key");
+
+        await search.setValue("banana");
+        expect(wrapper.text()).toContain("No pantry ingredients match your search.");
+
+        await search.setValue("");
+        expect(wrapper.get<HTMLInputElement>(riceSelector).element.checked).toBe(true);
+        expect(wrapper.find(eggsSelector).exists()).toBe(true);
+    } finally {
+        wrapper.unmount();
+    }
+});
+
+it("uses the new active profile's constraints and default servings after a profile switch", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    const profileStore = useProfileStore();
+    const firstProfile = profileStore.createProfile({
+        name: "First household",
+        servingCount: 4,
+        dietaryLifestyle: "None",
+        allergies: ["Peanuts"],
+        noAllergies: false,
+        excludedIngredients: ["Onion"],
+        noExcludedIngredients: false,
+        isDefault: false,
+    });
+    const secondProfile = profileStore.createProfile({
+        name: "Second household",
+        servingCount: 2,
+        dietaryLifestyle: "Vegan",
+        allergies: ["Sesame"],
+        noAllergies: false,
+        excludedIngredients: ["Mushrooms"],
+        noExcludedIngredients: false,
+        isDefault: false,
+    });
+    profileStore.setActiveProfile(firstProfile.id);
+
+    usePantryStore().addProduct({
+        name: "Rice",
+        storage: "Pantry",
+        quantity: "1",
+        measurementUnit: "unit",
+        expirationDate: null,
+    });
+
+    vi.mocked(generateGeminiRecipe).mockResolvedValueOnce({ status: "no_recipe" });
+
+    const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
+
+    try {
+        const servings = wrapper.get<HTMLInputElement>(
+            '[data-testid="sous-chef-servings"]',
+        );
+
+        expect(servings.element.value).toBe("4");
+        await servings.setValue("6");
+
+        profileStore.setActiveProfile(secondProfile.id);
+        await flushPromises();
+
+        expect(servings.element.value).toBe("2");
+
+        await wrapper.get<HTMLInputElement>(
+            '[data-testid^="sous-chef-ingredient-"]',
+        ).setValue(true);
+        await wrapper.get('[data-testid="sous-chef-generate"]').trigger("click");
+        await flushPromises();
+
+        expect(generateGeminiRecipe).toHaveBeenCalledExactlyOnceWith({
+            ingredients: ["Rice"],
+            servings: 2,
+            dietaryLifestyle: "Vegan",
+            allergies: ["Sesame"],
+            excludedIngredients: ["Mushrooms"],
+        }, "fake-test-key");
+    } finally {
+        wrapper.unmount();
+    }
+});
+
+async function mountPaginatedSousChef() {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    useProfileStore().createProfile({
+        name: "Test household",
+        servingCount: 2,
+        dietaryLifestyle: "None",
+        allergies: [],
+        noAllergies: true,
+        excludedIngredients: [],
+        noExcludedIngredients: true,
+        isDefault: false,
+    });
+
+    const pantry = usePantryStore();
+
+    for (let index = 1; index <= 13; index++) {
+        pantry.addProduct({
+            name: `Ingredient ${index}`,
+            storage: "Pantry",
+            quantity: "1",
+            measurementUnit: "unit",
+            expirationDate: null,
+        });
+    }
+
+    const wrapper = mount(SousChef, {
+        global: { plugins: [pinia] },
+    });
+
+    return { wrapper, pantry };
+}
+
+it("paginates ingredients and generates with selections from both pages", async () => {
+    const { wrapper, pantry } = await mountPaginatedSousChef();
+
+    vi.mocked(generateGeminiRecipe).mockResolvedValueOnce({
+        status: "no_recipe",
+    });
+
+    try {
+        const ingredients = () =>
+            wrapper.findAll('[data-testid^="sous-chef-ingredient-"]');
+
+        const previous = wrapper.get<HTMLButtonElement>(
+            '[data-testid="sous-chef-previous-page"]',
+        );
+        const next = wrapper.get<HTMLButtonElement>(
+            '[data-testid="sous-chef-next-page"]',
+        );
+
+        expect(ingredients()).toHaveLength(12);
+        expect(previous.element.disabled).toBe(true);
+        expect(next.element.disabled).toBe(false);
+
+        const firstId = pantry.products[0]!.id;
+        await wrapper.get(
+            `[data-testid="sous-chef-ingredient-${firstId}"]`,
+        ).setValue(true);
+
+        await next.trigger("click");
+
+        expect(ingredients()).toHaveLength(1);
+        expect(next.element.disabled).toBe(true);
+        expect(wrapper.get('[data-testid="sous-chef-page-indicator"]').text())
+            .toBe("Page 2 of 2");
+
+        await ingredients()[0]!.setValue(true);
+        await previous.trigger("click");
+
+        expect(wrapper.get<HTMLInputElement>(
+            `[data-testid="sous-chef-ingredient-${firstId}"]`,
+        ).element.checked).toBe(true);
+
+        await wrapper.get('[data-testid="sous-chef-generate"]')
+            .trigger("click");
+        await flushPromises();
+
+        expect(generateGeminiRecipe).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+                ingredients: ["Ingredient 1", "Ingredient 13"],
+            }),
+            "fake-test-key",
+        );
+    } finally {
+        wrapper.unmount();
+    }
+});
+
+it("resets pagination when searching and shows the empty state", async () => {
+    const { wrapper } = await mountPaginatedSousChef();
+
+    try {
+        await wrapper.get('[data-testid="sous-chef-next-page"]')
+            .trigger("click");
+
+        const search = wrapper.get('[data-testid="sous-chef-pantry-search"]');
+        await search.setValue("Ingredient");
+
+        expect(wrapper.get('[data-testid="sous-chef-page-indicator"]').text())
+            .toBe("Page 1 of 2");
+
+        await search.setValue("Ingredient 13");
+
+        expect(wrapper.findAll('[data-testid^="sous-chef-ingredient-"]'))
+            .toHaveLength(1);
+        expect(wrapper.find('[data-testid="sous-chef-next-page"]').exists())
+            .toBe(false);
+
+        await search.setValue("banana");
+
+        expect(wrapper.findAll('[data-testid^="sous-chef-ingredient-"]'))
+            .toHaveLength(0);
+        expect(wrapper.text())
+            .toContain("No pantry ingredients match your search.");
+        expect(wrapper.find('[data-testid="sous-chef-page-indicator"]').exists())
+            .toBe(false);
+    } finally {
+        wrapper.unmount();
+    }
+});
+
+it("returns to a valid page when the last page disappears", async () => {
+    const { wrapper, pantry } = await mountPaginatedSousChef();
+
+    try {
+        await wrapper.get('[data-testid="sous-chef-next-page"]')
+            .trigger("click");
+
+        pantry.deleteProduct(pantry.products[12]!.id);
+        await flushPromises();
+
+        expect(wrapper.findAll('[data-testid^="sous-chef-ingredient-"]'))
+            .toHaveLength(12);
+        expect(wrapper.find('[data-testid="sous-chef-next-page"]').exists())
+            .toBe(false);
     } finally {
         wrapper.unmount();
     }

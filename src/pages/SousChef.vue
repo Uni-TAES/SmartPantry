@@ -102,6 +102,36 @@ const pantryEntries = computed(() => {
     }));
 });
 
+const ingredientSearch = ref("");
+
+const visiblePantryEntries = computed(() => {
+    const query = ingredientSearch.value.trim().toLowerCase();
+
+    return pantryEntries.value.filter(({ product }) =>
+        product.name.toLowerCase().includes(query),
+    );
+});
+
+const pageSize = 12;
+const currentPage = ref(1);
+
+const totalPages = computed(() =>
+    Math.max(1, Math.ceil(visiblePantryEntries.value.length / pageSize)),
+);
+
+const paginatedPantryEntries = computed(() => {
+    const start = (currentPage.value - 1) * pageSize;
+    return visiblePantryEntries.value.slice(start, start + pageSize);
+});
+
+watch(ingredientSearch, () => {
+    currentPage.value = 1;
+});
+
+watch(totalPages, (pages) => {
+    currentPage.value = Math.min(currentPage.value, pages);
+});
+
 const activeProfile = computed(() =>
     profileStore.profiles.find((profile) => profile.id === profileStore.activeProfileId),
 );
@@ -234,12 +264,22 @@ async function generateAnotherRecipe() {
             </p>
 
             <template v-else>
+                <label for="sous-chef-ingredient-search" class="mt-3 block text-sm font-medium">
+                    Search pantry ingredients
+                </label>
+                <input id="sous-chef-ingredient-search" v-model="ingredientSearch" type="search"
+                    class="mt-1 w-full rounded-md border bg-background px-3 py-2"
+                    data-testid="sous-chef-pantry-search" />
+                <p v-if="visiblePantryEntries.length === 0" class="mt-3 text-sm text-muted-foreground">
+                    No pantry ingredients match your search.
+                </p>
+
                 <p class="mt-1 text-sm text-muted-foreground">
                     {{ selectedProducts.length }} selected
                 </p>
 
                 <ul class="mt-4 grid gap-2 sm:grid-cols-2">
-                    <li v-for="{ product, status } in pantryEntries" :key="product.id">
+                    <li v-for="{ product, status } in paginatedPantryEntries" :key="product.id">
                         <label
                             class="flex h-full cursor-pointer items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:bg-accent/50 has-[:checked]:border-primary has-[:checked]:bg-accent">
                             <input v-model="selectedProductIds" type="checkbox" class="size-4 shrink-0 accent-primary"
@@ -256,6 +296,24 @@ async function generateAnotherRecipe() {
                         </label>
                     </li>
                 </ul>
+                <nav v-if="totalPages > 1" class="mt-4 flex flex-wrap items-center justify-center gap-3"
+                    aria-label="Pantry ingredient pages">
+
+                    <Button type="button" variant="outline" data-testid="sous-chef-previous-page"
+                        :disabled="currentPage === 1" @click="currentPage--">
+                        Previous
+                    </Button>
+
+                    <span class="text-sm text-muted-foreground" aria-live="polite"
+                        data-testid="sous-chef-page-indicator">
+                        Page {{ currentPage }} of {{ totalPages }}
+                    </span>
+
+                    <Button type="button" variant="outline" data-testid="sous-chef-next-page"
+                        :disabled="currentPage === totalPages" @click="currentPage++">
+                        Next
+                    </Button>
+                </nav>
             </template>
         </fieldset>
 
