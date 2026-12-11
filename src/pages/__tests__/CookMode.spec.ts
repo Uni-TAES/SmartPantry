@@ -259,10 +259,12 @@ describe('Cook Mode', () => {
     it('deducts the confirmed quantity and counts the completion', async () => {
       addRice();
       const books = useRecipeBookStore();
-      books.saveRecipe(recipe);
+      getByIdMock.mockResolvedValue(recipe);
+      await books.saveRecipe(recipe);
       const wrapper = await openSummary();
 
       await wrapper.get('[data-testid="meal-summary-confirm"]').trigger('click');
+      await flushPromises();
 
       expect(usePantryStore().products[0]?.quantity).toBe('0.8');
       expect(books.getRecipeById('42')?.preparationCount).toBe(1);
@@ -275,6 +277,7 @@ describe('Cook Mode', () => {
 
       await wrapper.get('[data-testid="meal-summary-quantity"]').setValue('0.5');
       await wrapper.get('[data-testid="meal-summary-confirm"]').trigger('click');
+      await flushPromises();
 
       expect(usePantryStore().products).toHaveLength(0);
       expect(wrapper.get('[data-testid="cook-mode-removed"]').text()).toContain('Rice');
@@ -296,6 +299,7 @@ describe('Cook Mode', () => {
 
       await wrapper.get('[data-testid="meal-summary-save"]').setValue(true);
       await wrapper.get('[data-testid="meal-summary-skip"]').trigger('click');
+      await flushPromises();
 
       expect(usePantryStore().products[0]?.quantity).toBe('1');
       expect(useRecipeBookStore().getRecipeById('42')?.preparationCount).toBe(1);
@@ -305,7 +309,8 @@ describe('Cook Mode', () => {
     it('does not count the recipe when the user goes back to the steps', async () => {
       addRice();
       const books = useRecipeBookStore();
-      books.saveRecipe(recipe);
+      getByIdMock.mockResolvedValue(recipe);
+      await books.saveRecipe(recipe);
       const wrapper = await openSummary();
 
       await wrapper.get('[data-testid="meal-summary-back"]').trigger('click');

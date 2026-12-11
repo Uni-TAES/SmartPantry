@@ -56,18 +56,19 @@ export function useMealCompletion(recipe: Ref<Recipe | null>) {
 
   // US65 - Save the recipe if the user chose to, then count the completion
   // exactly once, for recipes already saved and newly saved alike.
-  function registerCompletion() {
+  // saveRecipe is async, so the recipe must be in the book before it is counted.
+  async function registerCompletion() {
     if (!recipe.value) return;
 
     if (saveToRecipeBook.value && !isSaved.value) {
-      recipeBookStore.saveRecipe(recipe.value);
+      await recipeBookStore.saveRecipe(recipe.value);
     }
 
     recipeBookStore.markAsPrepared(recipe.value.id);
   }
 
   // US49 + US61 - Deduct the confirmed quantities from the pantry.
-  function confirm(): MealCompletionResult | null {
+  async function confirm(): Promise<MealCompletionResult | null> {
     if (!recipe.value || !isValid.value) return null;
 
     const changes = computeStockChanges(items.value, pantryStore.products);
@@ -88,16 +89,16 @@ export function useMealCompletion(recipe: Ref<Recipe | null>) {
       pantryStore.deleteProduct(id);
     }
 
-    registerCompletion();
+    await registerCompletion();
 
     return { stockUpdated: true, removed, shortages: changes.shortages };
   }
 
   // US64 - Finish the meal without touching the pantry.
-  function skip(): MealCompletionResult | null {
+  async function skip(): Promise<MealCompletionResult | null> {
     if (!recipe.value) return null;
 
-    registerCompletion();
+    await registerCompletion();
 
     return { stockUpdated: false, removed: [], shortages: [] };
   }

@@ -10,14 +10,15 @@ import { useRecipeBookStore } from "@/stores/recipeBook";
 import { useProfileStore } from "@/stores/profile";
 import Recipe from "../Recipe.vue";
 
-const { searchMock } = vi.hoisted(() => ({
+const { searchMock, getByIdMock } = vi.hoisted(() => ({
   searchMock: vi.fn<RecipeProvider["search"]>(),
+  getByIdMock: vi.fn<RecipeProvider["getById"]>(),
 }));
 
 vi.mock("@/adapters/recipes/spoonacular/spoonacular.adapter", () => ({
   createSpoonacularAdapter: () => ({
     search: searchMock,
-    getById: vi.fn<RecipeProvider["getById"]>(),
+    getById: getByIdMock,
   }),
 }));
 
@@ -31,6 +32,22 @@ const recipe: RecipeType = {
     { id: 2, name: "tomatoes", inPantry: true },
     { id: 3, name: "onion", amount: 1, unit: "", inPantry: false },
     { id: 4, name: "garlic", amount: 2, unit: "cloves", inPantry: false },
+  ],
+};
+
+const completeRecipe: Recipe = {
+  id: recipe.id,
+  title: recipe.title,
+  image: recipe.image,
+  summary: recipe.summary,
+  instructions: "Cook the rice and prepare the sauce.",
+  preparationCount: 0,
+  extendedIngredients: [
+    {
+      id: 1,
+      name: "rice",
+      original: "1 cup rice",
+    },
   ],
 };
 
@@ -100,9 +117,16 @@ describe("Recipe discovery page (US10)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.stubEnv("VITE_SPOONACULAR_API_KEY", "test-key");
-    searchMock.mockReset();
-  });
 
+    searchMock.mockReset();
+    getByIdMock.mockReset();
+
+    getByIdMock.mockImplementation(async (id: string) => {
+      if (id === recipe.id) return completeRecipe;
+
+      throw new Error(`Unexpected recipe ID: ${id}`);
+    });
+  });
   afterEach(() => {
     vi.unstubAllEnvs();
   });
@@ -370,6 +394,7 @@ describe("Recipe discovery page (US10)", () => {
   it("saves a recipe without a collection when requested", async () => {
     addPantryProducts("Rice");
     searchMock.mockResolvedValue([recipe]);
+    getByIdMock.mockResolvedValue(recipe);
 
     const wrapper = mountPage();
     await wrapper.get('[data-testid="recipe-search"]').trigger("click");
@@ -616,7 +641,9 @@ describe("Recipe discovery page (US10)", () => {
 
     it('does not duplicate a recipe when it is already saved', async () => {
       const store = useRecipeBookStore();
-      store.saveRecipe(recipe);
+
+      await store.saveRecipe(recipe);
+
       addPantryProducts("Rice");
       searchMock.mockResolvedValue([recipe]);
 
@@ -643,12 +670,22 @@ describe("Recipe discovery page (US10)", () => {
     it("allows different recipes to be saved into the same collection", async () => {
       const store = useRecipeBookStore();
       const collection = store.createCollection("Weeknight meals");
+
       const secondRecipe: RecipeType = {
         ...recipe,
         id: "43",
         title: "Vegetable soup",
       };
+
       searchMock.mockResolvedValue([recipe, secondRecipe]);
+
+      getByIdMock.mockImplementation(async (id: string) => {
+        if (id === recipe.id) return recipe;
+        if (id === secondRecipe.id) return secondRecipe;
+
+        throw new Error(`Unexpected recipe ID: ${id}`);
+      });
+
       addPantryProducts("Rice");
 
       const wrapper = mountPage();

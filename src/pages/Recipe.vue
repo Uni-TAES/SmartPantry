@@ -156,19 +156,19 @@ function saveRecipe(recipe: (typeof recipes.value)[number]) {
   saveDialogOpen.value = true;
 }
 
-function saveWithoutCollection() {
+async function saveWithoutCollection() {
   if (!selectedRecipe.value) return;
 
-  recipeBookStore.saveRecipe(selectedRecipe.value);
+  await recipeBookStore.saveRecipe(selectedRecipe.value);
 
   saveDialogOpen.value = false;
   selectedRecipe.value = null;
 }
 
-function saveToCollection(collectionId: string) {
+async function saveToCollection(collectionId: string) {
   if (!selectedRecipe.value) return;
 
-  recipeBookStore.saveRecipe(selectedRecipe.value);
+  await recipeBookStore.saveRecipe(selectedRecipe.value);
   recipeBookStore.addRecipeToCollection(
     collectionId,
     selectedRecipe.value.id,
@@ -183,13 +183,13 @@ function openCreateCollectionDialog() {
   createCollectionError.value = '';
   createCollectionDialogOpen.value = true;
 }
-function createCollectionForRecipe(name: string) {
+async function createCollectionForRecipe(name: string) {
   if (!selectedRecipe.value) return;
 
   try {
     const collection = recipeBookStore.createCollection(name);
 
-    recipeBookStore.saveRecipe(selectedRecipe.value);
+    await recipeBookStore.saveRecipe(selectedRecipe.value);
     recipeBookStore.addRecipeToCollection(
       collection.id,
       selectedRecipe.value.id,
