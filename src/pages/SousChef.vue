@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, shallowRef } from "vue";
 import { Button } from "@/components/ui/button";
 import { usePantryStore } from "@/stores/pantry";
 import { useProfileStore } from "@/stores/profile";
 
 import {
     recipeGenerationRequestSchema,
+    type RecipeGenerationRequest,
 } from "@/schemas/recipe-generation";
 
 import { Badge } from "@/components/ui/badge";
@@ -14,13 +15,83 @@ import { getExpirationStatus } from "@/lib/expiration";
 
 import { useRecipeGeneration } from "@/composables/useRecipeGeneration";
 
+import { mapGeneratedRecipe } from "@/adapters/recipes/generated-recipe.mapper";
+import { useRecipeBookStore } from "@/stores/recipeBook";
+import { CreateCollectionDialog, RecipeCollectionSelector } from "@/components/recipe-book";
+import type { Recipe } from "@/types/recipe";
+
 const pantryStore = usePantryStore();
 const profileStore = useProfileStore();
 const selectedProductIds = ref<string[]>([]);
 const { recipe, generationError, isGenerating, generateRecipe, canRetryGeneration } = useRecipeGeneration();
+const recipeBookStore = useRecipeBookStore();
+const savedRecipeId = ref<string | null>(null);
+const pendingRecipe = ref<Recipe | null>(null);
+const saveDialogOpen = ref(false);
+const createCollectionDialogOpen = ref(false);
+const createCollectionError = ref("");
+
+watch(recipe, () => {
+    savedRecipeId.value = null;
+    pendingRecipe.value = null;
+    saveDialogOpen.value = false;
+    createCollectionDialogOpen.value = false;
+});
+
+const isCurrentRecipeSaved = computed(() => {
+    const id = savedRecipeId.value;
+    return id !== null && recipeBookStore.getRecipeById(id) !== undefined;
+});
+
+function saveCurrentRecipe() {
+    const currentRecipe = recipe.value;
+
+    if (!currentRecipe || isCurrentRecipeSaved.value) {
+        return;
+    }
+
+    const id = savedRecipeId.value ?? `generated-${crypto.randomUUID()}`;
+    pendingRecipe.value = mapGeneratedRecipe(currentRecipe, id);
+    saveDialogOpen.value = true;
+}
+
+function savePendingRecipe(collectionId?: string) {
+    const selected = pendingRecipe.value;
+    if (!selected) return;
+
+    recipeBookStore.saveRecipe(selected);
+    if (collectionId) {
+        recipeBookStore.addRecipeToCollection(collectionId, selected.id);
+    }
+    savedRecipeId.value = selected.id;
+    pendingRecipe.value = null;
+    saveDialogOpen.value = false;
+    createCollectionDialogOpen.value = false;
+}
+
+function openCreateCollectionDialog() {
+    saveDialogOpen.value = false;
+    createCollectionError.value = "";
+    createCollectionDialogOpen.value = true;
+}
+
+function createCollectionForRecipe(name: string) {
+    if (!pendingRecipe.value) return;
+
+    try {
+        const collection = recipeBookStore.createCollection(name);
+        savePendingRecipe(collection.id);
+    } catch (error) {
+        createCollectionError.value = error instanceof Error
+            ? error.message : "Could not create collection.";
+    }
+}
 const geminiApiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim() ?? "";
 
 const preferences = ref("");
+const lastSuccessfulRequest = ref<RecipeGenerationRequest | null>(null);
+const lastAttemptedRequest = shallowRef<RecipeGenerationRequest | null>(null);
+
 
 const pantryEntries = computed(() => {
     const now = expirationNow.value ?? new Date();
@@ -71,6 +142,9 @@ watch(
     () => activeProfile.value?.id,
     () => {
         servings.value = activeProfile.value?.servingCount ?? null;
+        lastSuccessfulRequest.value = null;
+        lastAttemptedRequest.value = null;
+        canRetryGeneration.value = false;
     },
     { immediate: true },
 );
@@ -83,6 +157,44 @@ const hasValidServings = computed(() => {
 const selectedProducts = computed(() =>
     pantryStore.products.filter((product) => selectedProductIds.value.includes(product.id)),
 );
+
+const generateButtonLabel = computed(() => {
+    if (isGenerating.value) {
+        return "Generating…";
+    }
+
+    if (canRetryGeneration.value && lastAttemptedRequest.value) {
+        return "Try again";
+    }
+
+    return "Generate recipe";
+});
+
+async function submitRecipeRequest(request: RecipeGenerationRequest) {
+    const profileId = activeProfile.value?.id;
+
+    if (!profileId || isGenerating.value || !geminiApiKey) {
+        return;
+    }
+
+    lastAttemptedRequest.value = request;
+    const generated = await generateRecipe(request, geminiApiKey);
+
+    if (generated && lastAttemptedRequest.value === request) {
+        lastSuccessfulRequest.value = request;
+    }
+}
+
+async function generateOrRetry() {
+    const request = lastAttemptedRequest.value;
+
+    if (canRetryGeneration.value && request) {
+        await submitRecipeRequest(request);
+        return;
+    }
+
+    await generate();
+}
 
 async function generate() {
     const profile = activeProfile.value;
@@ -98,7 +210,6 @@ async function generate() {
 
     generationError.value = "";
     canRetryGeneration.value = false;
-    recipe.value = null;
 
     const result = recipeGenerationRequestSchema.safeParse({
         ingredients: selectedProducts.value.map((product) => product.name),
@@ -115,7 +226,21 @@ async function generate() {
         return;
     }
 
-    await generateRecipe(result.data, geminiApiKey);
+    await submitRecipeRequest(result.data);
+}
+
+async function generateAnotherRecipe() {
+    const request = lastSuccessfulRequest.value;
+    const previousRecipe = recipe.value;
+
+    if (!request || !previousRecipe || isGenerating.value || !geminiApiKey) {
+        return;
+    }
+
+    await submitRecipeRequest({
+        ...request,
+        previousRecipeTitle: previousRecipe.title,
+    });
 }
 </script>
 
@@ -213,10 +338,10 @@ async function generate() {
                 :disabled="isGenerating" />
         </div>
 
-        <Button class="mt-6" data-testid="sous-chef-generate"
-            :disabled="isGenerating || !activeProfile || selectedProducts.length === 0 || !hasValidServings || !geminiApiKey"
-            @click="generate">
-            {{ isGenerating ? "Generating…" : canRetryGeneration ? "Try again" : "Generate recipe" }}
+        <Button class="mt-6" data-testid="sous-chef-generate" :disabled="isGenerating || !activeProfile || !geminiApiKey ||
+            (!(canRetryGeneration && lastAttemptedRequest) &&
+                (selectedProducts.length === 0 || !hasValidServings))" @click="generateOrRetry">
+            {{ generateButtonLabel }}
         </Button>
 
         <p v-if="generationError" class="mt-3 text-destructive" role="alert">
@@ -247,6 +372,22 @@ async function generate() {
                     {{ instruction }}
                 </li>
             </ol>
+
+            <Button v-if="lastSuccessfulRequest" variant="outline" data-testid="sous-chef-generate-another"
+                :disabled="isGenerating" @click="generateAnotherRecipe">
+                Generate another recipe
+            </Button>
+
+            <Button data-testid="sous-chef-save-recipe" :disabled="isCurrentRecipeSaved || isGenerating"
+                @click="saveCurrentRecipe">
+                {{ isCurrentRecipeSaved ? "Recipe saved" : "Save recipe" }}
+            </Button>
         </section>
+
+        <RecipeCollectionSelector v-model:open="saveDialogOpen" :collections="recipeBookStore.collections"
+            :recipe-title="pendingRecipe?.title ?? ''" @select="savePendingRecipe"
+            @save-without-collection="savePendingRecipe()" @create="openCreateCollectionDialog" />
+        <CreateCollectionDialog v-model:open="createCollectionDialogOpen" :error-message="createCollectionError"
+            @create="createCollectionForRecipe" />
     </main>
 </template>

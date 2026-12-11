@@ -1,7 +1,4 @@
-<script
-  setup
-  lang="ts"
->
+<script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
@@ -35,13 +32,17 @@ import {
 import { usePantryStore } from '@/stores/pantry';
 import { useRecipeSearchStore } from '@/stores/recipeSearch';
 import type { Recipe, RecipeIngredient } from '@/types/recipe';
+import RecipeMetadata from '@/components/recipe/RecipeMetadata.vue';
+
+import { useRecipeBookStore } from '@/stores/recipeBook';
 
 type DetailsStatus = 'loading' | 'success' | 'error';
 
 const route = useRoute();
 const router = useRouter();
 const { products } = storeToRefs(usePantryStore());
-const { recipes: searchResults } = storeToRefs(useRecipeSearchStore());
+const recipeSearchStore = useRecipeSearchStore();
+const { recipes: searchResults } = storeToRefs(recipeSearchStore);
 
 const recipe = ref<Recipe | null>(null);
 const status = ref<DetailsStatus>('loading');
@@ -60,12 +61,18 @@ const ingredients = computed(() => {
     (result) => result.id === recipe.value?.id,
   );
 
+  const currentIngredients = pantryIngredients.value;
+  const canReuseMatches = recipeSearchStore.canReusePantryMatches(currentIngredients);
+
   return withSearchPantryMatch(
     recipe.value?.ingredients ?? [],
-    searched?.ingredients ?? [],
+    canReuseMatches ? searched?.ingredients ?? [] : [],
   ).map((ingredient) => ({
     ...ingredient,
-    inPantry: hasIngredient(ingredient, pantryIngredients.value),
+    inPantry: hasIngredient(
+      canReuseMatches ? ingredient : { ...ingredient, inPantry: undefined },
+      currentIngredients,
+    ),
   }));
 });
 
@@ -82,10 +89,25 @@ const { addMissing, message, isError, isMessageVisible } =
   useAddMissingIngredients();
 
 const provider = getRecipeProvider();
+const recipeBookStore = useRecipeBookStore();
 
 async function loadRecipe() {
   recipe.value = null;
   errorMessage.value = '';
+
+  if (recipeId.value.startsWith('generated-')) {
+    const savedRecipe = recipeBookStore.getRecipeById(recipeId.value);
+
+    if (savedRecipe) {
+      recipe.value = savedRecipe;
+      status.value = 'success';
+    } else {
+      status.value = 'error';
+      errorMessage.value = 'This generated recipe is no longer in your recipe book.';
+    }
+
+    return;
+  }
 
   if (!provider) {
     status.value = 'error';
@@ -107,8 +129,12 @@ async function loadRecipe() {
   }
 }
 
+const canStartCooking = computed(
+  () => Boolean(recipe.value?.steps?.length) && missingIngredients.value.length === 0,
+);
+
 function startCooking() {
-  if (!recipe.value?.steps?.length) return;
+  if (!canStartCooking.value || !recipe.value) return;
   void router.push(`/recipes/${recipe.value.id}/cook`);
 }
 
@@ -163,34 +189,41 @@ watch(recipeId, loadRecipe);
           {{ recipe.title }}
         </h1>
 
-        <div class="flex gap-4 text-sm text-muted-foreground">
-          <span v-if="recipe.readyInMinutes" class="flex items-center gap-1">
-            <Clock class="size-4" />
-            {{ recipe.readyInMinutes }} min
-          </span>
-
-          <span v-if="recipe.servings" class="flex items-center gap-1">
-            <Users class="size-4" />
-            {{ recipe.servings }} servings
-          </span>
-        </div>
+        <RecipeMetadata :ready-in-minutes="recipe.readyInMinutes" :servings="recipe.servings" />
 
         <p v-if="recipe.summary" class="text-muted-foreground" data-testid="recipe-details-summary">
           {{ recipe.summary }}
         </p>
       </header>
 
-      <div class="space-y-2">
-        <Button class="w-full sm:w-auto" :disabled="!recipe.steps?.length" data-testid="recipe-details-start-cooking"
+      <div class="space-y-3">
+        <Button class="w-full sm:w-auto" :disabled="!canStartCooking" data-testid="recipe-details-start-cooking"
           @click="startCooking">
-          <ChefHat />
+          <ChefHat class="mr-2 size-4" />
           Start Cooking
         </Button>
-        <p v-if="!recipe.steps?.length" class="text-sm text-muted-foreground" data-testid="recipe-details-no-steps">
-          Cooking instructions are not available for this recipe, so Cook Mode cannot be started.
-        </p>
-      </div>
 
+        <div v-if="!recipe.steps?.length" class="flex items-center gap-2 text-sm text-muted-foreground"
+          data-testid="recipe-details-no-steps">
+          <Info class="size-4 shrink-0" />
+          <span>Cooking instructions are not available for this recipe.</span>
+        </div>
+
+        <div v-else-if="missingIngredients.length"
+          class="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm"
+          data-testid="recipe-details-missing-ingredients">
+          <AlertCircle class="mt-0.5 size-4 shrink-0 text-destructive" />
+
+          <div class="min-w-0">
+            <p class="font-medium text-destructive">
+              Missing {{ missingIngredients.length === 1 ? 'ingredient' : 'ingredients' }}
+            </p>
+            <p class="mt-1 text-muted-foreground">
+              {{missingIngredients.map((ingredient) => ingredient.name).join(', ')}}
+            </p>
+          </div>
+        </div>
+      </div>
       <Card>
         <CardContent class="space-y-4">
           <div class="space-y-1">
