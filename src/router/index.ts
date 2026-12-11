@@ -41,6 +41,11 @@ export function createAppRouter(
     history,
     routes: [
       {
+        path: "/",
+        redirect: () =>
+          useProfileStore().profiles.length > 0 ? "/dashboard" : "/onboarding",
+      },
+      {
         path: "/dashboard",
         component: Dashboard,
         meta: {
@@ -202,10 +207,6 @@ export function createAppRouter(
   router.beforeEach((to) => {
     const profileStore = useProfileStore();
     const onboardingCompleted = profileStore.profiles.length > 0;
-
-    if (to.path === "/") {
-      return onboardingCompleted ? "/dashboard" : "/onboarding";
-    }
 
     if (onboardingCompleted && to.path === "/onboarding") {
       return "/dashboard";
