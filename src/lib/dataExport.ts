@@ -48,3 +48,25 @@ export function downloadJson(fileName: string, payload: unknown) {
   link.remove();
   URL.revokeObjectURL(url);
 }
+
+export type ShareResult = "shared" | "cancelled" | "unsupported";
+
+function isTouchDevice() {
+  return window.matchMedia?.("(pointer: coarse)").matches ?? false;
+}
+
+export async function shareJson(fileName: string, payload: unknown): Promise<ShareResult> {
+  if (!isTouchDevice() || typeof navigator.canShare !== "function") return "unsupported";
+
+  const file = new File([JSON.stringify(payload, null, 2)], fileName, { type: "application/json" });
+  if (!navigator.canShare({ files: [file] })) return "unsupported";
+
+  try {
+    await navigator.share({ files: [file], title: "SmartPantry export" });
+    return "shared";
+  } catch (error) {
+    // AbortError is what the browser throws when the user closes the share sheet.
+    if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
+    throw error;
+  }
+}
