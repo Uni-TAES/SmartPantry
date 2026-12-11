@@ -37,8 +37,18 @@ const router = useRouter();
 
 const recipeStore = useRecipeBookStore();
 const pantryStore = usePantryStore();
-const { timers, alerts, setSteps, start, pause, resume, reset, updateDuration, dismiss, clear } =
-  useCookingTimers();
+const {
+  timers,
+  alerts,
+  setSteps,
+  start,
+  pause,
+  resume,
+  reset,
+  updateDuration,
+  dismiss,
+  clear,
+} = useCookingTimers();
 
 const recipe = ref<Recipe | null>(null);
 const status = ref<PageStatus>('loading');
@@ -107,13 +117,13 @@ function formatAmount(ingredient: RecipeStepIngredient): string {
 
   return [amount, ingredient.unit].filter(Boolean).join(' ');
 }
+
 async function loadRecipe() {
   recipe.value = null;
   errorMessage.value = '';
   currentStepIndex.value = 0;
   isCompleted.value = false;
   clear();
-
   status.value = 'loading';
 
   console.log(`[CookMode] Loading recipe ${recipeId.value}`);
@@ -147,7 +157,9 @@ watch(recipeId, loadRecipe);
       <div class="flex min-w-0 items-center gap-2">
         <ChefHat class="size-6 shrink-0 text-primary" />
         <div class="min-w-0">
-          <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cook Mode</p>
+          <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Cook Mode
+          </p>
           <h1 class="truncate text-lg font-bold" data-testid="cook-mode-recipe-title">
             {{ recipe?.title ?? 'Preparing recipe' }}
           </h1>
@@ -207,7 +219,8 @@ watch(recipeId, loadRecipe);
 
       <Alert v-else-if="!steps.length" data-testid="cook-mode-no-steps">
         <AlertTitle>No cooking instructions</AlertTitle>
-        <AlertDescription>This recipe does not include preparation steps, so Cook Mode cannot be started.
+        <AlertDescription>
+          This recipe does not include preparation steps, so Cook Mode cannot be started.
         </AlertDescription>
       </Alert>
 
@@ -221,8 +234,6 @@ watch(recipeId, loadRecipe);
         <p class="mt-3 max-w-md text-muted-foreground">
           You made {{ recipe.title }}. Every recipe you complete is another win for your household.
         </p>
-
-
 
         <div v-if="earnedBadges.length" class="mt-6 w-full max-w-sm space-y-3" data-testid="cook-mode-earned-badges">
           <h3 class="font-semibold">Achievements unlocked</h3>
@@ -248,8 +259,9 @@ watch(recipeId, loadRecipe);
       <template v-else>
         <section class="mb-6 space-y-2" aria-label="Cooking progress">
           <div class="flex items-center justify-between text-sm">
-            <span class="font-medium" data-testid="cook-mode-step-counter">Step {{ currentStepIndex + 1 }} of {{
-              steps.length }}</span>
+            <span class="font-medium" data-testid="cook-mode-step-counter">
+              Step {{ currentStepIndex + 1 }} of {{ steps.length }}
+            </span>
             <span class="text-muted-foreground">{{ Math.round(progress) }}%</span>
           </div>
           <div class="h-2 overflow-hidden rounded-full bg-muted">
@@ -273,15 +285,18 @@ watch(recipeId, loadRecipe);
               @update-duration="updateDuration(currentStepTimer.stepId, $event)" />
 
             <section class="mt-auto border-t pt-5" data-testid="cook-mode-step-ingredients">
-              <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Ingredients for this
-                step</h2>
+              <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                Ingredients for this step
+              </h2>
               <ul v-if="currentStep?.ingredients.length" class="space-y-3">
                 <li v-for="(ingredient, index) in currentStep.ingredients"
                   :key="`${ingredient.id ?? ingredient.name}-${index}`" class="flex items-center gap-3 text-base"
                   data-testid="cook-mode-step-ingredient">
                   <CircleCheck class="size-4 shrink-0 text-primary" />
                   <span>
-                    <span v-if="formatAmount(ingredient)" class="font-semibold">{{ formatAmount(ingredient) }} </span>
+                    <span v-if="formatAmount(ingredient)" class="font-semibold">
+                      {{ formatAmount(ingredient) }}
+                    </span>
                     {{ ingredient.name }}
                   </span>
                 </li>

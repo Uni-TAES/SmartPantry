@@ -9,6 +9,7 @@ import { SpoonacularApiError } from "@/adapters/recipes/spoonacular/spoonacular.
 import { useRecipeSearchStore } from "@/stores/recipeSearch";
 import { useShoppingListStore } from "@/stores/shoppingList";
 import RecipeDetails from "../RecipeDetails.vue";
+import { useRecipeBookStore } from "@/stores/recipeBook";
 
 const { getByIdMock } = vi.hoisted(() => ({
   getByIdMock: vi.fn<RecipeProvider["getById"]>(),
@@ -86,6 +87,29 @@ describe("Recipe details page (US10)", () => {
     await flushPromises();
 
     expect(getByIdMock).toHaveBeenCalledWith("42");
+  });
+
+  it("opens a generated recipe from the recipe book without a Spoonacular key", async () => {
+    vi.stubEnv("VITE_SPOONACULAR_API_KEY", "");
+
+    const savedRecipe = {
+      ...recipe,
+      id: "generated-detail-test",
+      title: "Lemon rice",
+    };
+    useRecipeBookStore().saveRecipe(savedRecipe);
+
+    const { wrapper } = await mountPage(savedRecipe.id);
+
+    try {
+      await flushPromises();
+
+      expect(wrapper.get('[data-testid="recipe-details-title"]').text())
+        .toBe("Lemon rice");
+      expect(getByIdMock).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   it("shows a loading state while the recipe is being fetched", async () => {

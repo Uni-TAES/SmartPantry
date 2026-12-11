@@ -71,7 +71,6 @@ describe('Recipe repository', () => {
     await expect(getRecipeById('generated-123')).rejects.toThrow(
       'AI-generated recipe "generated-123" is not available offline.',
     );
-
     expect(getByIdMock).not.toHaveBeenCalled();
   });
 

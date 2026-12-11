@@ -1,3 +1,4 @@
+
 import { ref } from "vue";
 import type {
     GeneratedRecipe,
@@ -38,11 +39,12 @@ export function useRecipeGeneration() {
         };
     }
 
-    async function generateRecipe(input: RecipeGenerationRequest, apiKey: string) {
-        if (isGenerating.value) return;
+    async function generateRecipe(
+        input: RecipeGenerationRequest,
+        apiKey: string,
+    ): Promise<GeneratedRecipe | null> {
+        if (isGenerating.value) return null;
 
-        recipe.value = null;
-        recipeId.value = null;
         generationError.value = "";
         canRetryGeneration.value = false;
         isGenerating.value = true;
@@ -53,17 +55,25 @@ export function useRecipeGeneration() {
             if (result.status === "no_recipe") {
                 generationError.value =
                     "No recipe could be made with these ingredients and restrictions. Try adding or changing ingredients.";
-                return;
+
+                return null;
             }
 
+            result.recipe.title = `[AI] ${result.recipe.title}`;
             recipe.value = result.recipe;
+
             recipeId.value = `ai:${crypto.randomUUID()}`;
+
+            return result.recipe;
         } catch (error) {
             canRetryGeneration.value = true;
             generationError.value =
-                (error instanceof Error || error instanceof DOMException) && error.name === "TimeoutError"
+                (error instanceof Error || error instanceof DOMException) &&
+                    error.name === "TimeoutError"
                     ? "Recipe generation timed out. Please try again."
                     : "Could not generate the recipe. Check your API key and try again.";
+
+            return null;
         } finally {
             isGenerating.value = false;
         }

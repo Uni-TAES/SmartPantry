@@ -7,6 +7,7 @@ import type { RecipeProvider } from '@/adapters/recipes/recipe-provider';
 import { useProfileStore } from '@/stores/profile';
 import { usePantryStore } from '@/stores/pantry';
 import CookMode from '../CookMode.vue';
+import { useRecipeBookStore } from '@/stores/recipeBook';
 
 const { getByIdMock } = vi.hoisted(() => ({
   getByIdMock: vi.fn<RecipeProvider['getById']>(),
@@ -103,6 +104,35 @@ describe('Cook Mode', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
+  });
+
+  it('starts a saved generated recipe without a Spoonacular key', async () => {
+    vi.stubEnv('VITE_SPOONACULAR_API_KEY', '');
+
+    const savedRecipe = {
+      ...recipe,
+      id: 'generated-cook-test',
+      steps: [{
+        number: 1,
+        instruction: 'Cook the rice with lemon.',
+        ingredients: [],
+      }],
+    };
+    useRecipeBookStore().saveRecipe(savedRecipe);
+
+    const { wrapper } = await mountPage(savedRecipe.id);
+
+    try {
+      await flushPromises();
+
+      expect(wrapper.get('[data-testid="cook-mode-step-counter"]').text())
+        .toBe('Step 1 of 1');
+      expect(wrapper.get('[data-testid="cook-mode-instruction"]').text())
+        .toBe('Cook the rice with lemon.');
+      expect(getByIdMock).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   it('starts at the first step and navigates without crossing the boundaries', async () => {
