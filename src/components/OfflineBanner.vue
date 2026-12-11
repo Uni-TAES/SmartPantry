@@ -15,6 +15,6 @@ const { isOnline } = useOnlineStatus();
     class="flex items-center gap-2 bg-muted px-4 py-2 text-sm text-muted-foreground"
   >
     <WifiOff class="size-4 shrink-0" />
-    <span>You are offline. Your pantry, shopping list and saved recipes are still available.</span>
+    <span>You are offline. Your pantry and shopping list are still available.</span>
   </div>
 </template>
