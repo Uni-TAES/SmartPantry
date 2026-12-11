@@ -153,7 +153,7 @@ function confirmOverwrite() {
       </label>
       <p class="text-xs text-muted-foreground">
         Profiles and recipes are the same item when they have the same id. Categories and collections are matched by
-        name, pantry products by name and storage, and shopping list items by name and unit.
+        name, pantry products by name, storage and expiration date, and shopping list items by name and unit.
       </p>
     </fieldset>
     <Button :disabled="!mode" data-testid="import-start" @click="startImport">Import</Button>

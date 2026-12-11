@@ -138,6 +138,8 @@ function remapCategory(product: ImportedProduct, idMap: Map<string, string>): Im
 }
 
 // US62
+const batchKey = (product: { name: string; storage: string; expirationDate: Date | null }) =>
+  `${normalize(product.name)}|${normalize(product.storage)}|${product.expirationDate?.getTime() ?? "none"}`;
 export function mergeImport(
   current: ImportedData,
   imported: ImportedData,
@@ -155,10 +157,10 @@ export function mergeImport(
     (category) => normalize(category.name),
     choice,
   );
-  const products = mergeByKey(
+    const products = mergeByKey(
     current.pantry.products,
     imported.pantry.products.map((product) => remapCategory(product, categories.idMap)),
-    (product) => `${normalize(product.name)}|${normalize(product.storage)}`,
+    batchKey,
     choice,
   );
   const shoppingItems = mergeByKey(
