@@ -20,7 +20,7 @@ import Recipe from "@/pages/Recipe.vue";
 import RecipeDetails from "@/pages/RecipeDetails.vue";
 import RecipeBook from "@/pages/RecipeBook.vue";
 import CookMode from "@/pages/CookMode.vue";
-
+import NotFound from "@/pages/NotFound.vue";
 import SettingsPage from "@/pages/Settings.vue";
 
 import {
@@ -199,6 +199,15 @@ export function createAppRouter(
             icon: Settings,
             order: 6,
           },
+        },
+      },
+      {
+        path: "/:pathMatch(.*)*",
+        name: "not-found",
+        component: NotFound,
+        meta: {
+          hideAppBar: true,
+          hideNavigation: true,
         },
       },
     ],
