@@ -1,8 +1,5 @@
-<script
-  setup
-  lang="ts"
->
-import { computed, ref } from 'vue';
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { RouterLink } from 'vue-router';
 import {
@@ -83,6 +80,21 @@ const excludedIngredients = computed(
   () => activeProfile.value?.excludedIngredients ?? [],
 );
 
+const hasProfileRestrictions = computed(() =>
+  Boolean(dietaryLifestyle.value) ||
+  allergies.value.length > 0 ||
+  excludedIngredients.value.length > 0,
+);
+
+const searchContext = computed(() =>
+  JSON.stringify([
+    activeProfileId.value,
+    dietaryLifestyle.value,
+    allergies.value,
+    excludedIngredients.value,
+  ]),
+);
+
 // US10 - the search is based on what is currently in the pantry.
 const pantryIngredients = computed(() =>
   getPantryIngredients(products.value),
@@ -97,14 +109,19 @@ const expiringPantryIngredients = computed(() =>
 const recipeCards = computed(() =>
   rankByExpiringIngredients(
     recipes.value.map((recipe) => {
-      const split = splitIngredientsByPantry(
-        recipe.ingredients,
-        pantryIngredients.value,
-      );
+      const currentIngredients = pantryIngredients.value;
+      const ingredients = recipeSearchStore.canReusePantryMatches(currentIngredients)
+        ? recipe.ingredients
+        : recipe.ingredients.map((ingredient) => ({ ...ingredient, inPantry: undefined }));
+
+      const split = splitIngredientsByPantry(ingredients, currentIngredients);
 
       return {
         recipe,
         ...split,
+        overlapPercentage: recipe.ingredients.length
+          ? Math.round((split.inPantry.length / recipe.ingredients.length) * 100)
+          : null,
         expiring: findExpiringIngredients(
           split.inPantry,
           expiringPantryIngredients.value,
@@ -113,6 +130,19 @@ const recipeCards = computed(() =>
     }),
   ),
 );
+
+const recipeSort = ref<'expiring' | 'overlap'>('expiring');
+
+const sortedRecipeCards = computed(() => {
+  if (recipeSort.value === 'expiring') {
+    return recipeCards.value;
+  }
+
+  return [...recipeCards.value].sort(
+    (first, second) =>
+      (second.overlapPercentage ?? -1) - (first.overlapPercentage ?? -1),
+  );
+});
 
 const isLoading = computed(() => status.value === 'loading');
 
@@ -187,19 +217,17 @@ const RECIPES_LIMIT = 12;
 const EXPIRING_RECIPES_LIMIT = 6;
 
 async function searchRecipes() {
-  if (isLoading.value) return;
-
   if (!pantryIngredients.value.length) {
     recipeSearchStore.reset();
     return;
   }
 
+  const requestId = recipeSearchStore.startSearch(searchContext.value);
+
   if (!provider) {
     recipeSearchStore.setError(MISSING_API_KEY_MESSAGE);
     return;
   }
-
-  recipeSearchStore.startSearch();
 
   const filters = {
     diets: dietaryLifestyle.value ? [dietaryLifestyle.value.toLowerCase()] : [],
@@ -207,28 +235,35 @@ async function searchRecipes() {
     excludeIngredients: excludedIngredients.value,
   };
 
+  const searchedPantryIngredients = [...pantryIngredients.value];
+
   try {
     // US23 - when products are about to expire, also ask for recipes that use
     // them, so those recipes are always in the results (not only reordered).
     const [expiringRecipes, pantryRecipes] = await Promise.all([
       expiringPantryIngredients.value.length
         ? provider.search({
-            ...filters,
-            ingredients: expiringPantryIngredients.value,
-            number: EXPIRING_RECIPES_LIMIT,
-          })
+          ...filters,
+          ingredients: expiringPantryIngredients.value,
+          number: EXPIRING_RECIPES_LIMIT,
+        })
         : Promise.resolve([]),
       provider.search({
         ...filters,
-        ingredients: pantryIngredients.value,
+        ingredients: searchedPantryIngredients,
         number: RECIPES_LIMIT,
       }),
     ]);
 
+    if (requestId !== recipeSearchStore.searchRequestId) return;
+
     recipeSearchStore.setResults(
       mergeRecipeResults(expiringRecipes, pantryRecipes, RECIPES_LIMIT),
+      searchedPantryIngredients,
     );
   } catch (error) {
+    if (requestId !== recipeSearchStore.searchRequestId) return;
+
     recipeSearchStore.setError(
       getRecipeErrorMessage(
         error,
@@ -237,6 +272,19 @@ async function searchRecipes() {
     );
   }
 }
+
+watch(
+  searchContext,
+  (context) => {
+    if (
+      recipeSearchStore.searchContext !== null &&
+      recipeSearchStore.searchContext !== context
+    ) {
+      void searchRecipes();
+    }
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -286,11 +334,8 @@ async function searchRecipes() {
           </RouterLink>
         </p>
 
-         <div
-          v-if="dietaryLifestyle || allergies.length || excludedIngredients.length"
-          class="space-y-1 text-sm text-muted-foreground"
-          data-testid="recipe-restrictions"
-        >
+        <div v-if="dietaryLifestyle || allergies.length || excludedIngredients.length"
+          class="space-y-1 text-sm text-muted-foreground" data-testid="recipe-restrictions">
           <p v-if="dietaryLifestyle" data-testid="recipe-diet">
             Diet: {{ dietaryLifestyle }}
           </p>
@@ -343,7 +388,10 @@ async function searchRecipes() {
       </AlertTitle>
 
       <AlertDescription class="space-y-3">
-        <p>
+        <p v-if="hasProfileRestrictions">
+          No recipes matched your pantry ingredients and the active profile's dietary restrictions.
+        </p>
+        <p v-else>
           We could not find recipes that match your pantry right now.
         </p>
 
@@ -360,8 +408,17 @@ async function searchRecipes() {
         Results ({{ recipes.length }})
       </h2>
 
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="recipe-sort" class="text-sm font-medium">Sort by</label>
+        <select id="recipe-sort" v-model="recipeSort" class="rounded-md border bg-background px-3 py-2 text-sm"
+          data-testid="recipe-sort">
+          <option value="expiring">Expiring ingredients first</option>
+          <option value="overlap">Best pantry match</option>
+        </select>
+      </div>
+
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card v-for="{ recipe, inPantry, missing, expiring } in recipeCards" :key="recipe.id"
+        <Card v-for="{ recipe, inPantry, missing, expiring, overlapPercentage } in sortedRecipeCards" :key="recipe.id"
           class="gap-0 overflow-hidden py-0" data-testid="recipe-card">
           <img v-if="recipe.image" :src="recipe.image" :alt="recipe.title" class="h-48 w-full object-cover"
             data-testid="recipe-card-image" />
@@ -406,6 +463,10 @@ async function searchRecipes() {
               <p class="flex items-center gap-1 font-medium" data-testid="recipe-card-used">
                 <Check class="size-4 text-green-600" />
                 Uses {{ inPantry.length }} of your ingredients
+              </p>
+
+              <p class="text-muted-foreground" data-testid="recipe-card-overlap">
+                {{ overlapPercentage === null ? "Pantry match unavailable" : `${overlapPercentage}% pantry match` }}
               </p>
 
               <p v-if="missing.length" class="flex items-start gap-1 text-muted-foreground"
