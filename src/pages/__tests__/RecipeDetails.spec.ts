@@ -89,6 +89,29 @@ describe("Recipe details page (US10)", () => {
     expect(getByIdMock).toHaveBeenCalledWith("42");
   });
 
+  it("opens a generated recipe from the recipe book without a Spoonacular key", async () => {
+    vi.stubEnv("VITE_SPOONACULAR_API_KEY", "");
+
+    const savedRecipe = {
+      ...recipe,
+      id: "generated-detail-test",
+      title: "Lemon rice",
+    };
+    useRecipeBookStore().saveRecipe(savedRecipe);
+
+    const { wrapper } = await mountPage(savedRecipe.id);
+
+    try {
+      await flushPromises();
+
+      expect(wrapper.get('[data-testid="recipe-details-title"]').text())
+        .toBe("Lemon rice");
+      expect(getByIdMock).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("shows a loading state while the recipe is being fetched", async () => {
     let resolveRecipe: (value: Recipe) => void = () => { };
     getByIdMock.mockReturnValue(
@@ -105,6 +128,34 @@ describe("Recipe details page (US10)", () => {
     await flushPromises();
 
     expect(wrapper.find('[data-testid="recipe-details-loading"]').exists()).toBe(false);
+  });
+
+  it("shows the fallback artwork when a recipe has no image", async () => {
+    getByIdMock.mockResolvedValue({
+      ...recipe,
+      image: "",
+    });
+
+    const { wrapper } = await mountPage();
+    await flushPromises();
+
+    const image = wrapper.get('[data-testid="recipe-details-image"]');
+
+    expect(image.attributes("src")).toContain("recipe-fallback.webp");
+    expect(image.attributes("alt")).toBe("Tomato rice");
+  });
+
+  it("shows the fallback artwork when the recipe image fails to load", async () => {
+    getByIdMock.mockResolvedValue(recipe);
+
+    const { wrapper } = await mountPage();
+    await flushPromises();
+
+    const image = wrapper.get('[data-testid="recipe-details-image"]');
+
+    await image.trigger("error");
+
+    expect(image.attributes("src")).not.toBe(recipe.image);
   });
 
   it("shows the recipe name, image and summary without leaving the app", async () => {
@@ -143,14 +194,13 @@ describe("Recipe details page (US10)", () => {
     );
   });
 
-  it("uses the pantry match from the search results when there is one", async () => {
+  it("only counts ingredients the pantry has, whatever the search said", async () => {
     addPantryProducts("Rice");
     useRecipeSearchStore().setResults([
       {
         ...recipe,
         ingredients: [
           { id: 1, name: "rice", inPantry: true },
-          // Spoonacular knew the user's tomatoes count, even with another name.
           { id: 2, name: "tomatoes", inPantry: true },
           { id: 3, name: "onion", inPantry: false },
         ],
@@ -162,7 +212,7 @@ describe("Recipe details page (US10)", () => {
     await flushPromises();
 
     expect(wrapper.get('[data-testid="recipe-details-pantry-count"]').text()).toBe(
-      "You have 2 of 3 ingredients in your pantry.",
+      "You have 1 of 3 ingredients in your pantry.",
     );
   });
 
@@ -211,7 +261,8 @@ describe("Recipe details page (US10)", () => {
   });
 
 
-  it("offers Cook Mode when the recipe has preparation steps", async () => {
+  it("offers Cook Mode when the recipe has preparation steps and all ingredients are available", async () => {
+    addPantryProducts("Rice", "Tomato", "Onion");
     getByIdMock.mockResolvedValue(recipe);
 
     const { wrapper, router } = await mountPage();
@@ -221,6 +272,24 @@ describe("Recipe details page (US10)", () => {
     await flushPromises();
 
     expect(router.currentRoute.value.path).toBe("/recipes/42/cook");
+  });
+
+
+
+  it("blocks Cook Mode when recipe ingredients are missing", async () => {
+    addPantryProducts("Rice", "Tomato");
+    getByIdMock.mockResolvedValue(recipe);
+
+    const { wrapper, router } = await mountPage();
+    await flushPromises();
+
+    expect(
+      wrapper.get('[data-testid="recipe-details-start-cooking"]').attributes("disabled"),
+    ).toBeDefined();
+    expect(
+      wrapper.get('[data-testid="recipe-details-missing-ingredients"]').text(),
+    ).toContain("onion");
+    expect(router.currentRoute.value.path).toBe("/recipes/42");
   });
 
   it("explains why Cook Mode is unavailable when the recipe has no steps", async () => {

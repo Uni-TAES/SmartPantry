@@ -16,7 +16,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-vue-next';
-
+import recipePlaceholder from '@/assets/recipe-fallback.webp';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -280,13 +280,14 @@ function markAsPrepared(recipe: SavedRecipe) {
         <div v-if="visibleRecipes.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 sm:gap-5">
           <Card v-for="recipe in visibleRecipes" :key="recipe.id" class="min-w-0 gap-0 overflow-hidden py-0"
             data-testid="saved-recipe-card">
-            <!-- Recipe image -->
-            <img v-if="recipe.image" :src="recipe.image" :alt="recipe.title" class="aspect-video w-full object-cover"
-              loading="lazy" />
 
-            <div v-else class="flex aspect-video items-center justify-center bg-muted text-muted-foreground">
-              <ChefHat class="size-10" />
-            </div>
+
+            <!-- Recipe image -->
+            <img :src="recipe.image || recipePlaceholder" :alt="recipe.title" class="aspect-video w-full object-cover"
+              loading="lazy" data-testid="recipe-details-image" @error="(event) => {
+                (event.target as HTMLImageElement).src = recipePlaceholder;
+              }" />
+
 
             <CardContent class="min-w-0 space-y-3 p-4 sm:p-5">
               <!-- Recipe information -->
@@ -314,7 +315,7 @@ function markAsPrepared(recipe: SavedRecipe) {
 
                 <span class="inline-flex items-center gap-1">
                   <Check class="size-3.5 shrink-0" />
-                  Prepared {{ recipe.preparationCount }} times
+                  Prepared {{ recipe.preparationCount }} {{ recipe.preparationCount === 1 ? 'time' : 'times' }}
                 </span>
               </div>
 

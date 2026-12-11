@@ -10,14 +10,15 @@ import { useRecipeBookStore } from "@/stores/recipeBook";
 import { useProfileStore } from "@/stores/profile";
 import Recipe from "../Recipe.vue";
 
-const { searchMock } = vi.hoisted(() => ({
+const { searchMock, getByIdMock } = vi.hoisted(() => ({
   searchMock: vi.fn<RecipeProvider["search"]>(),
+  getByIdMock: vi.fn<RecipeProvider["getById"]>(),
 }));
 
 vi.mock("@/adapters/recipes/spoonacular/spoonacular.adapter", () => ({
   createSpoonacularAdapter: () => ({
     search: searchMock,
-    getById: vi.fn<RecipeProvider["getById"]>(),
+    getById: getByIdMock,
   }),
 }));
 
@@ -31,6 +32,22 @@ const recipe: RecipeType = {
     { id: 2, name: "tomatoes", inPantry: true },
     { id: 3, name: "onion", amount: 1, unit: "", inPantry: false },
     { id: 4, name: "garlic", amount: 2, unit: "cloves", inPantry: false },
+  ],
+};
+
+const completeRecipe: Recipe = {
+  id: recipe.id,
+  title: recipe.title,
+  image: recipe.image,
+  summary: recipe.summary,
+  instructions: "Cook the rice and prepare the sauce.",
+  preparationCount: 0,
+  extendedIngredients: [
+    {
+      id: 1,
+      name: "rice",
+      original: "1 cup rice",
+    },
   ],
 };
 
@@ -100,9 +117,16 @@ describe("Recipe discovery page (US10)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.stubEnv("VITE_SPOONACULAR_API_KEY", "test-key");
-    searchMock.mockReset();
-  });
 
+    searchMock.mockReset();
+    getByIdMock.mockReset();
+
+    getByIdMock.mockImplementation(async (id: string) => {
+      if (id === recipe.id) return completeRecipe;
+
+      throw new Error(`Unexpected recipe ID: ${id}`);
+    });
+  });
   afterEach(() => {
     vi.unstubAllEnvs();
   });
@@ -169,6 +193,59 @@ describe("Recipe discovery page (US10)", () => {
       expect(searchMock).toHaveBeenCalledWith(expect.objectContaining({ diets: [] }));
       expect(wrapper.find('[data-testid="recipe-diet"]').exists()).toBe(false);
     });
+
+    it("keeps the active profile's results when the previous search fails late", async () => {
+      addPantryProducts("Rice");
+      setActiveProfile("None");
+
+      const profileStore = useProfileStore();
+      const veganProfile = profileStore.createProfile({
+        name: "Vegan household",
+        servingCount: 2,
+        dietaryLifestyle: "Vegan",
+        allergies: ["Peanuts"],
+        noAllergies: false,
+        excludedIngredients: ["Onion"],
+        noExcludedIngredients: false,
+      });
+
+      let rejectPreviousSearch: (error: Error) => void = () => { };
+      const previousSearch = new Promise<RecipeType[]>((_, reject) => {
+        rejectPreviousSearch = reject;
+      });
+
+      searchMock
+        .mockReturnValueOnce(previousSearch)
+        .mockResolvedValueOnce([{ ...recipe, title: "Vegan rice" }]);
+
+      const wrapper = mountPage();
+
+      try {
+        await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+        expect(searchMock).toHaveBeenCalledTimes(1);
+
+        profileStore.setActiveProfile(veganProfile.id);
+        await flushPromises();
+
+        expect(searchMock).toHaveBeenCalledTimes(2);
+        expect(searchMock).toHaveBeenNthCalledWith(2, expect.objectContaining({
+          diets: ["vegan"],
+          intolerances: ["Peanuts"],
+          excludeIngredients: ["Onion"],
+        }));
+        expect(wrapper.get('[data-testid="recipe-card-title"]').text())
+          .toBe("Vegan rice");
+
+        rejectPreviousSearch(new Error("Previous search failed"));
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="recipe-error"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="recipe-card-title"]').text())
+          .toBe("Vegan rice");
+      } finally {
+        wrapper.unmount();
+      }
+    });
   });
 
   it("shows a loading state while recipes are being fetched", async () => {
@@ -226,6 +303,28 @@ describe("Recipe discovery page (US10)", () => {
       "Missing 2: onion, garlic",
     );
     expect(card.find('[data-testid="recipe-card-nothing-missing"]').exists()).toBe(false);
+  });
+
+  it("shows the pantry match percentage and updates it when an ingredient is added", async () => {
+    addPantryProducts("Rice", "Tomato");
+    searchMock.mockResolvedValue([recipe]);
+
+    const wrapper = mountPage();
+
+    try {
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      const overlap = wrapper.get('[data-testid="recipe-card-overlap"]');
+      expect(overlap.text()).toBe("50% pantry match");
+
+      addPantryProducts("Rice", "Tomato", "Onion");
+      await flushPromises();
+
+      expect(overlap.text()).toBe("75% pantry match");
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   it("trusts Spoonacular's match over the ingredient name", async () => {
@@ -295,6 +394,7 @@ describe("Recipe discovery page (US10)", () => {
   it("saves a recipe without a collection when requested", async () => {
     addPantryProducts("Rice");
     searchMock.mockResolvedValue([recipe]);
+    getByIdMock.mockResolvedValue(recipe);
 
     const wrapper = mountPage();
     await wrapper.get('[data-testid="recipe-search"]').trigger("click");
@@ -541,7 +641,9 @@ describe("Recipe discovery page (US10)", () => {
 
     it('does not duplicate a recipe when it is already saved', async () => {
       const store = useRecipeBookStore();
-      store.saveRecipe(recipe);
+
+      await store.saveRecipe(recipe);
+
       addPantryProducts("Rice");
       searchMock.mockResolvedValue([recipe]);
 
@@ -568,12 +670,22 @@ describe("Recipe discovery page (US10)", () => {
     it("allows different recipes to be saved into the same collection", async () => {
       const store = useRecipeBookStore();
       const collection = store.createCollection("Weeknight meals");
+
       const secondRecipe: RecipeType = {
         ...recipe,
         id: "43",
         title: "Vegetable soup",
       };
+
       searchMock.mockResolvedValue([recipe, secondRecipe]);
+
+      getByIdMock.mockImplementation(async (id: string) => {
+        if (id === recipe.id) return recipe;
+        if (id === secondRecipe.id) return secondRecipe;
+
+        throw new Error(`Unexpected recipe ID: ${id}`);
+      });
+
       addPantryProducts("Rice");
 
       const wrapper = mountPage();
@@ -668,7 +780,7 @@ describe("Recipe discovery page (US10)", () => {
       expect(items).toHaveLength(2);
       expect(items[1]).toMatchObject({ name: "garlic", quantity: 4 });
       expect(wrapper.get('[data-testid="recipe-shopping-list-message"]').text()).toContain(
-        "2 already on the list updated",
+        "Shopping list updated: 0 ingredients added, 2 already on the list updated.",
       );
     });
 
@@ -723,6 +835,36 @@ describe("Recipe discovery page (US10)", () => {
         .map((title) => title.text());
 
       expect(titles).toEqual(["Milk pudding", "Plain rice"]);
+    });
+
+    it("sorts by pantry match when selected and restores the default order", async () => {
+      const lowerMatch: RecipeType = {
+        ...withExpiring,
+        ingredients: [
+          ...withExpiring.ingredients,
+          { name: "garlic", inPantry: false },
+        ],
+      };
+
+      const wrapper = await searchWith([withoutExpiring, lowerMatch]);
+
+      try {
+        const sort = wrapper.get<HTMLSelectElement>('[data-testid="recipe-sort"]');
+        const titles = () => wrapper
+          .findAll('[data-testid="recipe-card-title"]')
+          .map((title) => title.text());
+
+        expect(sort.element.value).toBe("expiring");
+        expect(titles()).toEqual(["Milk pudding", "Plain rice"]);
+
+        await sort.setValue("overlap");
+        expect(titles()).toEqual(["Plain rice", "Milk pudding"]);
+
+        await sort.setValue("expiring");
+        expect(titles()).toEqual(["Milk pudding", "Plain rice"]);
+      } finally {
+        wrapper.unmount();
+      }
     });
 
     it("marks them with a badge and shows which expiring ingredients they use", async () => {
@@ -848,13 +990,33 @@ describe("Recipe discovery page (US10)", () => {
     await wrapper.get('[data-testid="recipe-search"]').trigger("click");
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="recipe-no-results"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="recipe-no-results"]').text())
+      .toContain("We could not find recipes that match your pantry right now.");
 
     await wrapper.get('[data-testid="recipe-retry"]').trigger("click");
     await flushPromises();
 
     expect(searchMock).toHaveBeenCalledTimes(2);
     expect(wrapper.findAll('[data-testid="recipe-card"]')).toHaveLength(1);
+  });
+
+  it("explains that an empty search used the active profile restrictions", async () => {
+    addPantryProducts("Rice");
+    setActiveProfile("Vegan", ["Peanuts"]);
+    searchMock.mockResolvedValueOnce([]);
+
+    const wrapper = mountPage();
+
+    try {
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      expect(wrapper.get('[data-testid="recipe-no-results"]').text())
+        .toContain("No recipes matched your pantry ingredients and the active profile's dietary restrictions.");
+      expect(wrapper.find('[data-testid="recipe-error"]').exists()).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   it("shows a message and lets the user retry when the API is unavailable", async () => {
@@ -905,5 +1067,32 @@ describe("Recipe discovery page (US10)", () => {
     expect(wrapper.get('[data-testid="recipe-error"]').text()).toContain(
       "not configured",
     );
+  });
+
+  it("recalculates the pantry match when a matched ingredient is removed", async () => {
+    addPantryProducts("Rice", "Tomato");
+    searchMock.mockResolvedValue([recipe]);
+
+    const wrapper = mountPage();
+
+    try {
+      await wrapper.get('[data-testid="recipe-search"]').trigger("click");
+      await flushPromises();
+
+      const card = wrapper.get('[data-testid="recipe-card"]');
+      expect(card.get('[data-testid="recipe-card-overlap"]').text())
+        .toBe("50% pantry match");
+
+      addPantryProducts("Rice");
+      await flushPromises();
+
+      expect(card.get('[data-testid="recipe-card-overlap"]').text())
+        .toBe("25% pantry match");
+      expect(card.get('[data-testid="recipe-card-missing"]').text())
+        .toContain("tomatoes");
+      expect(searchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      wrapper.unmount();
+    }
   });
 });

@@ -65,6 +65,7 @@ export function mapSpoonacularRecipe(
 
   return {
     id: String(recipe.id),
+    source: 'spoonacular',
     title: recipe.title,
     image: recipe.image,
     summary: recipe.summary ? stripHtml(recipe.summary) : undefined,
@@ -76,11 +77,38 @@ export function mapSpoonacularRecipe(
   };
 }
 
+function toDurationSeconds(
+  length?: { number: number; unit: string } | null,
+): number | undefined {
+  if (!length) return undefined;
+
+  switch (length.unit.trim().toLowerCase()) {
+    case 'second':
+    case 'seconds':
+    case 'sec':
+    case 'secs':
+      return length.number;
+    case 'minute':
+    case 'minutes':
+    case 'min':
+    case 'mins':
+      return length.number * 60;
+    case 'hour':
+    case 'hours':
+    case 'hr':
+    case 'hrs':
+      return length.number * 3600;
+    default:
+      return undefined;
+  }
+}
+
 export function mapSpoonacularRecipeInformation(
   recipe: SpoonacularRecipeInformation,
 ): Recipe {
   return {
     id: String(recipe.id),
+    source: 'spoonacular',
     title: recipe.title,
     image: recipe.image,
     summary: recipe.summary ? stripHtml(recipe.summary) : undefined,
@@ -97,6 +125,7 @@ export function mapSpoonacularRecipeInformation(
         amount: ingredient.amount,
         unit: ingredient.unit,
       })),
+      durationSeconds: toDurationSeconds(step.length),
     })),
   };
 }

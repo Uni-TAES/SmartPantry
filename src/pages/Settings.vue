@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
-import { AlertCircle, CheckCircle2, Database, Download, Upload, Users } from "lucide-vue-next";
+import { AlertCircle, CheckCircle2, Database, Download, Users } from "lucide-vue-next";
 import { useProfileStore } from "@/stores/profile";
 import ProfileAvatar from "@/components/ProfileAvatar.vue";
 import { useDataExport } from "@/composables/useDataExport";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import ImportDataSection from "@/components/settings/ImportDataSection.vue";
 
 const profileStore = useProfileStore();
 const profiles = computed(() => profileStore.profiles);
@@ -64,9 +65,9 @@ const { status, message, exportData } = useDataExport();
         <Alert v-if="status === 'error'" variant="destructive" data-testid="export-error">
           <AlertCircle class="size-4" /><AlertDescription>{{ message }}</AlertDescription>
         </Alert>
-        <div class="grid gap-2 sm:flex">
+        <div class="flex flex-wrap gap-2">
           <Button data-testid="export-button" @click="exportData"><Download class="size-4" /> Export data</Button>
-          <Button variant="outline" disabled data-testid="import-button"><Upload class="size-4" /> Import data (soon)</Button>
+          <ImportDataSection />
         </div>
       </CardContent>
     </Card>

@@ -10,20 +10,18 @@ import {
   Bookmark,
   Check,
   CheckCircle2,
-  Clock,
   ChefHat,
   ListPlus,
   Loader2,
   RotateCcw,
   ShoppingCart,
-  Users,
+  Info,
+  AlertCircle,
 } from 'lucide-vue-next';
 
-import {
-  getRecipeErrorMessage,
-  getRecipeProvider,
-  MISSING_API_KEY_MESSAGE,
-} from '@/adapters/recipes';
+import { getRecipeErrorMessage } from '@/adapters/recipes';
+import recipePlaceholder from '@/assets/recipe-fallback.webp';
+
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,18 +35,17 @@ import {
 import {
   getPantryIngredients,
   hasIngredient,
-  withSearchPantryMatch,
 } from '@/lib/pantry-ingredients';
 import { usePantryStore } from '@/stores/pantry';
-import { useRecipeSearchStore } from '@/stores/recipeSearch';
+import { getRecipeById } from '@/services/recipe-repository';
 import type { Recipe, RecipeIngredient } from '@/types/recipe';
+import RecipeMetadata from '@/components/recipe/RecipeMetadata.vue';
 
 type DetailsStatus = 'loading' | 'success' | 'error';
 
 const route = useRoute();
 const router = useRouter();
 const { products } = storeToRefs(usePantryStore());
-const { recipes: searchResults } = storeToRefs(useRecipeSearchStore());
 
 const recipe = ref<Recipe | null>(null);
 const status = ref<DetailsStatus>('loading');
@@ -60,21 +57,14 @@ const pantryIngredients = computed(() =>
   getPantryIngredients(products.value),
 );
 
-// Use the pantry match Spoonacular gave for this recipe in the search, plus
-// the same name comparison as the recipe cards, so both always agree.
-const ingredients = computed(() => {
-  const searched = searchResults.value.find(
-    (result) => result.id === recipe.value?.id,
-  );
-
-  return withSearchPantryMatch(
-    recipe.value?.ingredients ?? [],
-    searched?.ingredients ?? [],
-  ).map((ingredient) => ({
+// The same rule as the recipe cards, Cook Mode and the meal summary: an
+// ingredient is in the pantry when a pantry product has its name.
+const ingredients = computed(() =>
+  (recipe.value?.ingredients ?? []).map((ingredient) => ({
     ...ingredient,
     inPantry: hasIngredient(ingredient, pantryIngredients.value),
-  }));
-});
+  })),
+);
 
 const ingredientsInPantry = computed(
   () => ingredients.value.filter((ingredient) => ingredient.inPantry).length,
@@ -82,6 +72,11 @@ const ingredientsInPantry = computed(
 
 const missingIngredients = computed(() =>
   ingredients.value.filter((ingredient) => !ingredient.inPantry),
+);
+
+// Cooking needs instructions and every ingredient in the pantry.
+const canStartCooking = computed(
+  () => Boolean(recipe.value?.steps?.length) && missingIngredients.value.length === 0,
 );
 
 // US55 - add the missing ingredients to the shopping list.
@@ -102,22 +97,13 @@ const {
   createCollectionForRecipe,
 } = useSaveRecipe();
 
-const provider = getRecipeProvider();
-
 async function loadRecipe() {
   recipe.value = null;
   errorMessage.value = '';
-
-  if (!provider) {
-    status.value = 'error';
-    errorMessage.value = MISSING_API_KEY_MESSAGE;
-    return;
-  }
-
   status.value = 'loading';
 
   try {
-    recipe.value = await provider.getById(recipeId.value);
+    recipe.value = await getRecipeById(recipeId.value);
     status.value = 'success';
   } catch (error) {
     status.value = 'error';
@@ -129,7 +115,7 @@ async function loadRecipe() {
 }
 
 function startCooking() {
-  if (!recipe.value?.steps?.length) return;
+  if (!recipe.value || !canStartCooking.value) return;
   void router.push(`/recipes/${recipe.value.id}/cook`);
 }
 
@@ -176,34 +162,26 @@ watch(recipeId, loadRecipe);
 
     <!-- Recipe -->
     <article v-else-if="recipe" class="space-y-6" data-testid="recipe-details">
-      <img v-if="recipe.image" :src="recipe.image" :alt="recipe.title" class="h-64 w-full rounded-lg object-cover"
-        data-testid="recipe-details-image" />
+      <img :src="recipe.image || recipePlaceholder" :alt="recipe.title" class="aspect-video w-full object-cover"
+        loading="lazy" data-testid="recipe-details-image" @error="(event) => {
+          (event.target as HTMLImageElement).src = recipePlaceholder;
+        }" />
 
       <header class="space-y-3">
         <h1 class="text-2xl font-bold" data-testid="recipe-details-title">
           {{ recipe.title }}
         </h1>
 
-        <div class="flex gap-4 text-sm text-muted-foreground">
-          <span v-if="recipe.readyInMinutes" class="flex items-center gap-1">
-            <Clock class="size-4" />
-            {{ recipe.readyInMinutes }} min
-          </span>
-
-          <span v-if="recipe.servings" class="flex items-center gap-1">
-            <Users class="size-4" />
-            {{ recipe.servings }} servings
-          </span>
-        </div>
+        <RecipeMetadata :ready-in-minutes="recipe.readyInMinutes" :servings="recipe.servings" />
 
         <p v-if="recipe.summary" class="text-muted-foreground" data-testid="recipe-details-summary">
           {{ recipe.summary }}
         </p>
       </header>
 
-      <div class="space-y-2">
+      <div class="space-y-3">
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Button class="w-full sm:w-auto" :disabled="!recipe.steps?.length" data-testid="recipe-details-start-cooking"
+          <Button class="w-full sm:w-auto" :disabled="!canStartCooking" data-testid="recipe-details-start-cooking"
             @click="startCooking">
             <ChefHat />
             Start Cooking
@@ -222,9 +200,26 @@ watch(recipeId, loadRecipe);
           </Badge>
         </div>
 
-        <p v-if="!recipe.steps?.length" class="text-sm text-muted-foreground" data-testid="recipe-details-no-steps">
-          Cooking instructions are not available for this recipe, so Cook Mode cannot be started.
-        </p>
+        <div v-if="!recipe.steps?.length" class="flex items-center gap-2 text-sm text-muted-foreground"
+          data-testid="recipe-details-no-steps">
+          <Info class="size-4 shrink-0" />
+          <span>Cooking instructions are not available for this recipe.</span>
+        </div>
+
+        <div v-else-if="missingIngredients.length"
+          class="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm"
+          data-testid="recipe-details-missing-ingredients">
+          <AlertCircle class="mt-0.5 size-4 shrink-0 text-destructive" />
+
+          <div class="min-w-0">
+            <p class="font-medium text-destructive">
+              Missing {{ missingIngredients.length === 1 ? 'ingredient' : 'ingredients' }}
+            </p>
+            <p class="mt-1 text-muted-foreground">
+              {{missingIngredients.map((ingredient) => ingredient.name).join(', ')}}
+            </p>
+          </div>
+        </div>
       </div>
 
       <Card>
