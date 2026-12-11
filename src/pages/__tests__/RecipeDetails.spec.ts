@@ -8,8 +8,8 @@ import { usePantryStore } from "@/stores/pantry";
 import { SpoonacularApiError } from "@/adapters/recipes/spoonacular/spoonacular.client";
 import { useRecipeSearchStore } from "@/stores/recipeSearch";
 import { useShoppingListStore } from "@/stores/shoppingList";
-import RecipeDetails from "../RecipeDetails.vue";
 import { useRecipeBookStore } from "@/stores/recipeBook";
+import RecipeDetails from "../RecipeDetails.vue";
 
 const { getByIdMock } = vi.hoisted(() => ({
   getByIdMock: vi.fn<RecipeProvider["getById"]>(),
@@ -340,5 +340,61 @@ describe("Recipe details page (US10)", () => {
     expect(wrapper.get('[data-testid="recipe-details-error"]').text()).toContain(
       "not configured",
     );
+  });
+});
+
+describe("Saving from the recipe details page", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.stubEnv("VITE_SPOONACULAR_API_KEY", "test-key");
+    getByIdMock.mockReset();
+    getByIdMock.mockResolvedValue(recipe);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    document.body.innerHTML = "";
+  });
+
+  it("saves the recipe into the recipe book the same way as the recipe cards", async () => {
+    const { wrapper } = await mountPage();
+    await flushPromises();
+
+    await wrapper.get('[data-testid="recipe-details-save"]').trigger("click");
+    await flushPromises();
+
+    document.body.querySelector<HTMLButtonElement>('[data-testid="save-without-collection"]')!.click();
+    await flushPromises();
+
+    expect(useRecipeBookStore().recipes.map(({ id }) => id)).toEqual([recipe.id]);
+    expect(wrapper.find('[data-testid="recipe-details-save"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="recipe-details-saved"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it("saves the recipe into an existing collection", async () => {
+    const collection = useRecipeBookStore().createCollection("Weeknight meals");
+    const { wrapper } = await mountPage();
+    await flushPromises();
+
+    await wrapper.get('[data-testid="recipe-details-save"]').trigger("click");
+    await flushPromises();
+
+    document.body.querySelector<HTMLButtonElement>(`[data-testid="select-collection-${collection.id}"]`)!.click();
+    await flushPromises();
+
+    expect(collection.recipeIds).toContain(recipe.id);
+    wrapper.unmount();
+  });
+
+  it("shows that a recipe is already in the recipe book", async () => {
+    useRecipeBookStore().saveRecipe(recipe);
+
+    const { wrapper } = await mountPage();
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="recipe-details-save"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="recipe-details-saved"]').exists()).toBe(true);
+    wrapper.unmount();
   });
 });

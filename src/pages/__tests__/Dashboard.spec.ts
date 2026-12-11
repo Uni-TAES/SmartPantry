@@ -27,6 +27,8 @@ describe("Dashboard pantry inventory (TS-87)", () => {
                 { path: "/dashboard", component: Dashboard },
                 { path: "/pantry", component: { template: "<div>Pantry</div>" } },
                 { path: "/sous-chef", name: "sous-chef", component: { template: "<div>Sous-Chef</div>" }, },
+                { path: "/recipes", component: { template: "<div>Recipes</div>" } },
+                { path: "/recipes/:id", component: { template: "<div>Recipe</div>" } },
             ],
         });
 
@@ -170,5 +172,23 @@ describe("Dashboard pantry inventory (TS-87)", () => {
         await flushPromises();
 
         expect(router.currentRoute.value.path).toBe("/pantry");
+    });
+
+    it("suggests recipes with their pantry match and a link to each one", async () => {
+        usePantryStore().addProduct({
+            name: "Onion",
+            storage: "Pantry",
+            quantity: "1",
+            measurementUnit: "unit",
+            expirationDate: null,
+        });
+
+        const { wrapper } = await mountDashboard();
+        const suggestions = wrapper.findAll('[data-testid="dashboard-suggestion"]');
+
+        expect(suggestions).toHaveLength(3);
+        expect(suggestions[0]!.text()).toContain("Easy Slow Cooker Chicken Tortilla Soup");
+        expect(suggestions[0]!.text()).toContain("11% pantry match");
+        expect(suggestions[0]!.get('a[href="/recipes/715392"]').text()).toBe("View recipe");
     });
 });
