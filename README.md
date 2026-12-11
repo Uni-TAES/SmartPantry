@@ -6,15 +6,20 @@ Built with Vue 3, TypeScript, Vite, Pinia, Tailwind CSS and shadcn-vue/Reka UI c
 
 ## Features
 
+- Mobile-first layout with responsive navigation and touch-sized controls.
 - Household profiles with default servings, dietary lifestyles, allergies and excluded ingredients.
 - Shared pantry with storage categories, quantities and expiration alerts.
 - Barcode scanning, barcode image upload and manual product entry using Open Food Facts.
 - Recipe discovery using Spoonacular, with missing ingredients added to the shopping list.
 - AI Sous-Chef: select ingredients, set servings and preferences, generate an alternative and save recipes.
+- AI-generated recipes are labelled with an `[AI]` title prefix.
 - Recipe Book with collections, preparation counters and locally cached recipe details.
 - Cook Mode with step navigation, timers and a meal completion summary to review pantry deductions or skip the stock update.
 - Shopping list with purchased-item tracking and transfer to the pantry.
 - JSON data export and import, including merge and overwrite options, in Settings.
+- On supported touch devices, JSON export opens the system share sheet; otherwise it downloads the file, including on desktop browsers.
+- An offline banner indicates connection loss; pantry and shopping list remain available after the app has loaded.
+- Unknown routes display a 404 page.
 
 ## Requirements
 
@@ -91,6 +96,16 @@ The development server uses a self-signed HTTPS certificate through `@vitejs/plu
 
 The current application calls the APIs directly from the browser. **There is no separate recipe-generation backend to start and no port 3001 server in the current setup.**
 
+### Testing on a phone
+
+1. Connect the phone and computer to the same local network.
+2. Run `yarn dev` on the computer. Vite is configured to listen on `0.0.0.0`, making the server accessible from other devices on that network.
+3. Use Vite's printed **Network** URL. On Windows, you can also run `ipconfig` and find the IPv4 address of the active Wi-Fi or Ethernet adapter.
+4. Open `https://<computer-ip>:5173` on the phone, replacing `<computer-ip>` with that address, for example `https://192.168.1.20:5173`. If Vite selected another port, use the port printed in the terminal.
+5. Follow the phone browser's procedure for trusting the local self-signed development certificate. The camera scanner needs HTTPS and camera permission.
+
+If the page cannot be reached, check that the computer's firewall allows the development server on the private network and that the network does not isolate devices. Keep Vite running while testing. The phone has its own browser storage, so complete onboarding there or import a JSON backup; the computer's pantry does not appear automatically.
+
 ## Getting the API keys
 
 ### Spoonacular: recipe discovery
@@ -142,6 +157,8 @@ Profiles, pantry items, shopping list, recipes and collections are stored locall
 Use **Settings → Export data** for a JSON backup. **Import data** validates the file and offers merge or overwrite; export a backup before replacing existing data. Clearing browser site data or using a temporary/private browser session can remove the stored information.
 
 Saved recipe details that have been cached locally can be used without API access. Recipe search, new AI generation, uncached details and remote images still need a connection. Local recipe storage does not make the entire website installable/offline-capable: opening or refreshing the application without a network depends on how its files are served or cached.
+
+An installable PWA/service worker is planned as a future improvement; it is not implemented in the current version.
 
 Generated recipes and name-based restriction checks have limited coverage. Review the ingredients and instructions yourself, particularly when allergies or dietary exclusions matter.
 
@@ -210,6 +227,7 @@ Katalon Studio execution and command-line Runtime Engine execution have differen
 ```text
 src/
   adapters/       Recipe provider integration and response mapping
+  assets/         Images and global styles
   components/     Shared UI and feature components
   composables/    Reusable Vue state and workflows
   lib/            Ingredient matching, units, data transfer and other utilities
@@ -219,6 +237,7 @@ src/
   services/       External API requests and recipe repository
   stores/         Pinia state and local persistence
   types/          Shared TypeScript types
+  utils/          Small shared helpers
 .husky/           Git checks
 .env.example      Environment variable template
 vite.config.ts    Vite, HTTPS and Vitest configuration
