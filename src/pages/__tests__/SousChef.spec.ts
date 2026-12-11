@@ -34,6 +34,7 @@ it("generates and displays a recipe from the selected ingredients and active pro
         noAllergies: false,
         excludedIngredients: ["Onion"],
         noExcludedIngredients: false,
+        isDefault: false,
     });
 
     const pantryStore = usePantryStore();
@@ -125,6 +126,7 @@ it.each([
         noAllergies: false,
         excludedIngredients: ["Onion"],
         noExcludedIngredients: false,
+        isDefault: false,
     });
 
     const pantryStore = usePantryStore();
@@ -212,6 +214,7 @@ it("suggests changing ingredients when no recipe can be made", async () => {
         noAllergies: false,
         excludedIngredients: ["Onion"],
         noExcludedIngredients: false,
+        isDefault: false,
     });
 
     const pantryStore = usePantryStore();
@@ -273,6 +276,7 @@ it("keeps the previous recipe when another generation fails", async () => {
         noAllergies: true,
         excludedIngredients: [],
         noExcludedIngredients: true,
+        isDefault: false,
     });
 
     usePantryStore().addProduct({
@@ -338,6 +342,7 @@ it("generates an alternative using the request that produced the previous recipe
         noAllergies: false,
         excludedIngredients: ["Onion"],
         noExcludedIngredients: false,
+        isDefault: false,
     });
 
     usePantryStore().addProduct({
@@ -415,6 +420,7 @@ it("retries a failed alternative with the same request after the form changes", 
         noAllergies: false,
         excludedIngredients: ["Onion"],
         noExcludedIngredients: false,
+        isDefault: false,
     });
 
     usePantryStore().addProduct({
@@ -510,6 +516,7 @@ it.each(["without collection", "existing collection", "new collection", "cancel 
         noAllergies: true,
         excludedIngredients: [],
         noExcludedIngredients: true,
+        isDefault: false,
     });
 
     usePantryStore().addProduct({
@@ -628,6 +635,7 @@ it("filters pantry ingredients without removing hidden selections", async () => 
         noAllergies: true,
         excludedIngredients: [],
         noExcludedIngredients: true,
+        isDefault: false,
     });
 
     const pantryStore = usePantryStore();
@@ -695,6 +703,7 @@ it("uses the new active profile's constraints and default servings after a profi
         noAllergies: false,
         excludedIngredients: ["Onion"],
         noExcludedIngredients: false,
+        isDefault: false,
     });
     const secondProfile = profileStore.createProfile({
         name: "Second household",
@@ -704,6 +713,7 @@ it("uses the new active profile's constraints and default servings after a profi
         noAllergies: false,
         excludedIngredients: ["Mushrooms"],
         noExcludedIngredients: false,
+        isDefault: false,
     });
     profileStore.setActiveProfile(firstProfile.id);
 
@@ -762,6 +772,7 @@ async function mountPaginatedSousChef() {
         noAllergies: true,
         excludedIngredients: [],
         noExcludedIngredients: true,
+        isDefault: false,
     });
 
     const pantry = usePantryStore();
