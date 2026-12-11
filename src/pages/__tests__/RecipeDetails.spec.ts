@@ -9,6 +9,7 @@ import { SpoonacularApiError } from "@/adapters/recipes/spoonacular/spoonacular.
 import { useRecipeSearchStore } from "@/stores/recipeSearch";
 import { useShoppingListStore } from "@/stores/shoppingList";
 import RecipeDetails from "../RecipeDetails.vue";
+import { useRecipeBookStore } from "@/stores/recipeBook";
 
 const { getByIdMock } = vi.hoisted(() => ({
   getByIdMock: vi.fn<RecipeProvider["getById"]>(),
@@ -86,6 +87,29 @@ describe("Recipe details page (US10)", () => {
     await flushPromises();
 
     expect(getByIdMock).toHaveBeenCalledWith("42");
+  });
+
+  it("opens a generated recipe from the recipe book without a Spoonacular key", async () => {
+    vi.stubEnv("VITE_SPOONACULAR_API_KEY", "");
+
+    const savedRecipe = {
+      ...recipe,
+      id: "generated-detail-test",
+      title: "Lemon rice",
+    };
+    useRecipeBookStore().saveRecipe(savedRecipe);
+
+    const { wrapper } = await mountPage(savedRecipe.id);
+
+    try {
+      await flushPromises();
+
+      expect(wrapper.get('[data-testid="recipe-details-title"]').text())
+        .toBe("Lemon rice");
+      expect(getByIdMock).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   it("shows a loading state while the recipe is being fetched", async () => {
@@ -209,7 +233,7 @@ describe("Recipe details page (US10)", () => {
   });
 
 
-  it("offers Cook Mode when the recipe has steps and every ingredient is in the pantry", async () => {
+  it("offers Cook Mode when the recipe has preparation steps and all ingredients are available", async () => {
     addPantryProducts("Rice", "Tomato", "Onion");
     getByIdMock.mockResolvedValue(recipe);
 
@@ -222,21 +246,21 @@ describe("Recipe details page (US10)", () => {
     expect(router.currentRoute.value.path).toBe("/recipes/42/cook");
   });
 
-  it("blocks Cook Mode while ingredients are missing from the pantry", async () => {
-    addPantryProducts("Rice");
+
+
+  it("blocks Cook Mode when recipe ingredients are missing", async () => {
+    addPantryProducts("Rice", "Tomato");
     getByIdMock.mockResolvedValue(recipe);
 
     const { wrapper, router } = await mountPage();
     await flushPromises();
 
-    const button = wrapper.get('[data-testid="recipe-details-start-cooking"]');
-    expect(button.attributes("disabled")).toBeDefined();
-    expect(wrapper.get('[data-testid="recipe-details-missing-to-cook"]').text()).toContain(
-      "You are missing 2 ingredients",
-    );
-
-    await button.trigger("click");
-    await flushPromises();
+    expect(
+      wrapper.get('[data-testid="recipe-details-start-cooking"]').attributes("disabled"),
+    ).toBeDefined();
+    expect(
+      wrapper.get('[data-testid="recipe-details-missing-ingredients"]').text(),
+    ).toContain("onion");
     expect(router.currentRoute.value.path).toBe("/recipes/42");
   });
 

@@ -55,6 +55,10 @@ const spoonacularInstructionStepSchema = z.object({
   number: z.number(),
   step: z.string(),
   ingredients: z.array(spoonacularInstructionIngredientSchema).default([]),
+  length: z.object({
+    number: z.number().positive(),
+    unit: z.string(),
+  }).nullable().optional(),
 });
 
 const spoonacularAnalyzedInstructionSchema = z.object({

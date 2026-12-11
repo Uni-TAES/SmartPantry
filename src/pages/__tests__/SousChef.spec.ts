@@ -7,6 +7,9 @@ import { usePantryStore } from "@/stores/pantry";
 import { useProfileStore } from "@/stores/profile";
 import { generateGeminiRecipe } from "@/services/gemini-recipe";
 
+import { useRecipeBookStore } from "@/stores/recipeBook";
+import { CreateCollectionDialog, RecipeCollectionSelector } from "@/components/recipe-book";
+
 vi.mock("@/services/gemini-recipe", () => ({
     generateGeminiRecipe: vi.fn<typeof generateGeminiRecipe>(),
 }));
@@ -253,6 +256,361 @@ it("suggests changing ingredients when no recipe can be made", async () => {
         expect(ingredient.element.checked).toBe(true);
         expect(servingsInput.element.value).toBe("2");
         expect(button.text()).toBe("Generate recipe");
+    } finally {
+        wrapper.unmount();
+    }
+});
+
+it("keeps the previous recipe when another generation fails", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    useProfileStore().createProfile({
+        name: "Test household",
+        servingCount: 2,
+        dietaryLifestyle: "None",
+        allergies: [],
+        noAllergies: true,
+        excludedIngredients: [],
+        noExcludedIngredients: true,
+    });
+
+    usePantryStore().addProduct({
+        name: "Rice",
+        storage: "Pantry",
+        quantity: "1",
+        measurementUnit: "unit",
+        expirationDate: null,
+    });
+
+    vi.mocked(generateGeminiRecipe)
+        .mockResolvedValueOnce({
+            status: "generated",
+            recipe: {
+                title: "Lemon rice",
+                servings: 2,
+                preparationTime: 5,
+                cookingTime: 15,
+                ingredients: [{ name: "Rice", quantity: 150, unit: "g" }],
+                instructions: ["Cook the rice."],
+            },
+        })
+        .mockRejectedValueOnce(new Error("Gemini request failed (502)."));
+
+    const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
+
+    try {
+        const ingredient = wrapper.get<HTMLInputElement>(
+            '[data-testid^="sous-chef-ingredient-"]',
+        );
+        const button = wrapper.get('[data-testid="sous-chef-generate"]');
+        const resultSelector = '[data-testid="sous-chef-result"]';
+
+        await ingredient.setValue(true);
+        await button.trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get(resultSelector).text()).toContain("Lemon rice");
+
+        await button.trigger("click");
+        await flushPromises();
+
+        expect(generateGeminiRecipe).toHaveBeenCalledTimes(2);
+        expect(wrapper.get(resultSelector).text()).toContain("Lemon rice");
+        expect(wrapper.get('[role="alert"]').text()).toContain(
+            "Could not generate the recipe.",
+        );
+        expect(button.text()).toBe("Try again");
+    } finally {
+        wrapper.unmount();
+    }
+});
+
+it("generates an alternative using the request that produced the previous recipe", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    useProfileStore().createProfile({
+        name: "Test household",
+        servingCount: 2,
+        dietaryLifestyle: "Vegan",
+        allergies: ["Peanuts"],
+        noAllergies: false,
+        excludedIngredients: ["Onion"],
+        noExcludedIngredients: false,
+    });
+
+    usePantryStore().addProduct({
+        name: "Rice",
+        storage: "Pantry",
+        quantity: "1",
+        measurementUnit: "unit",
+        expirationDate: null,
+    });
+
+    const firstRecipe = {
+        title: "Lemon rice",
+        servings: 2,
+        preparationTime: 5,
+        cookingTime: 15,
+        ingredients: [{ name: "Rice", quantity: 150, unit: "g" }],
+        instructions: ["Cook the rice with lemon."],
+    };
+
+    vi.mocked(generateGeminiRecipe)
+        .mockResolvedValueOnce({ status: "generated", recipe: firstRecipe })
+        .mockResolvedValueOnce({
+            status: "generated",
+            recipe: { ...firstRecipe, title: "Herb rice" },
+        });
+
+    const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
+
+    try {
+        await wrapper.get<HTMLInputElement>(
+            '[data-testid^="sous-chef-ingredient-"]',
+        ).setValue(true);
+        await wrapper.get('[data-testid="sous-chef-preferences"]')
+            .setValue("Keep it mild.");
+        await wrapper.get('[data-testid="sous-chef-generate"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="sous-chef-result"]').text())
+            .toContain("Lemon rice");
+
+        await wrapper.get('[data-testid="sous-chef-servings"]').setValue("4");
+        await wrapper.get('[data-testid="sous-chef-preferences"]')
+            .setValue("Make it spicy.");
+
+        await wrapper.get('[data-testid="sous-chef-generate-another"]')
+            .trigger("click");
+        await flushPromises();
+
+        expect(generateGeminiRecipe).toHaveBeenNthCalledWith(2, {
+            ingredients: ["Rice"],
+            servings: 2,
+            dietaryLifestyle: "Vegan",
+            allergies: ["Peanuts"],
+            excludedIngredients: ["Onion"],
+            preferences: "Keep it mild.",
+            previousRecipeTitle: "Lemon rice",
+        }, "fake-test-key");
+
+        expect(wrapper.get('[data-testid="sous-chef-result"]').text())
+            .toContain("Herb rice");
+    } finally {
+        wrapper.unmount();
+    }
+});
+
+it("retries a failed alternative with the same request after the form changes", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    useProfileStore().createProfile({
+        name: "Test household",
+        servingCount: 2,
+        dietaryLifestyle: "Vegan",
+        allergies: ["Peanuts"],
+        noAllergies: false,
+        excludedIngredients: ["Onion"],
+        noExcludedIngredients: false,
+    });
+
+    usePantryStore().addProduct({
+        name: "Rice",
+        storage: "Pantry",
+        quantity: "1",
+        measurementUnit: "unit",
+        expirationDate: null,
+    });
+
+    const firstRecipe = {
+        title: "Lemon rice",
+        servings: 2,
+        preparationTime: 5,
+        cookingTime: 15,
+        ingredients: [{ name: "Rice", quantity: 150, unit: "g" }],
+        instructions: ["Cook the rice with lemon."],
+    };
+
+    vi.mocked(generateGeminiRecipe)
+        .mockResolvedValueOnce({ status: "generated", recipe: firstRecipe })
+        .mockRejectedValueOnce(new Error("Gemini unavailable"))
+        .mockResolvedValueOnce({
+            status: "generated",
+            recipe: { ...firstRecipe, title: "Herb rice" },
+        });
+
+    const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
+
+    try {
+        const ingredient = wrapper.get<HTMLInputElement>(
+            '[data-testid^="sous-chef-ingredient-"]',
+        );
+        const preferences = wrapper.get('[data-testid="sous-chef-preferences"]');
+        const generateButton = wrapper.get<HTMLButtonElement>(
+            '[data-testid="sous-chef-generate"]',
+        );
+        const result = () => wrapper.get('[data-testid="sous-chef-result"]').text();
+
+        await ingredient.setValue(true);
+        await preferences.setValue("Keep it mild.");
+        await generateButton.trigger("click");
+        await flushPromises();
+
+        await wrapper.get('[data-testid="sous-chef-generate-another"]')
+            .trigger("click");
+        await flushPromises();
+
+        expect(generateButton.text()).toBe("Try again");
+        expect(result()).toContain("Lemon rice");
+
+        await ingredient.setValue(false);
+        await preferences.setValue("Make it spicy.");
+
+        expect(generateButton.element.disabled).toBe(false);
+
+        await generateButton.trigger("click");
+        await flushPromises();
+
+        const alternativeRequest = {
+            ingredients: ["Rice"],
+            servings: 2,
+            dietaryLifestyle: "Vegan",
+            allergies: ["Peanuts"],
+            excludedIngredients: ["Onion"],
+            preferences: "Keep it mild.",
+            previousRecipeTitle: "Lemon rice",
+        };
+
+        expect(generateGeminiRecipe).toHaveBeenCalledTimes(3);
+        expect(generateGeminiRecipe).toHaveBeenNthCalledWith(
+            2, alternativeRequest, "fake-test-key",
+        );
+        expect(generateGeminiRecipe).toHaveBeenNthCalledWith(
+            3, alternativeRequest, "fake-test-key",
+        );
+        expect(result()).toContain("Herb rice");
+    } finally {
+        wrapper.unmount();
+    }
+});
+
+it.each(["without collection", "existing collection", "new collection", "cancel selector", "cancel creation"])(
+    "saves a generated recipe through the collection selector: %s", async (action) => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    useProfileStore().createProfile({
+        name: "Test household",
+        servingCount: 2,
+        dietaryLifestyle: "None",
+        allergies: [],
+        noAllergies: true,
+        excludedIngredients: [],
+        noExcludedIngredients: true,
+    });
+
+    usePantryStore().addProduct({
+        name: "Rice",
+        storage: "Pantry",
+        quantity: "1",
+        measurementUnit: "unit",
+        expirationDate: null,
+    });
+
+    vi.mocked(generateGeminiRecipe).mockResolvedValueOnce({
+        status: "generated",
+        recipe: {
+            title: "Lemon rice",
+            servings: 2,
+            preparationTime: 5,
+            cookingTime: 15,
+            ingredients: [{ name: "Rice", quantity: 150, unit: "g" }],
+            instructions: ["Cook the rice with lemon."],
+        },
+    });
+
+    const recipeBook = useRecipeBookStore();
+    const wrapper = mount(SousChef, { global: { plugins: [pinia] } });
+
+    try {
+        expect(wrapper.find('[data-testid="sous-chef-save-recipe"]').exists())
+            .toBe(false);
+
+        await wrapper.get<HTMLInputElement>(
+            '[data-testid^="sous-chef-ingredient-"]',
+        ).setValue(true);
+        await wrapper.get('[data-testid="sous-chef-generate"]').trigger("click");
+        await flushPromises();
+
+        const saveButton = wrapper.get<HTMLButtonElement>(
+            '[data-testid="sous-chef-save-recipe"]',
+        );
+
+        await saveButton.trigger("click");
+
+        const selector = wrapper.getComponent(RecipeCollectionSelector);
+        expect(selector.props("open")).toBe(true);
+        expect(selector.props("recipeTitle")).toBe("Lemon rice");
+        expect(recipeBook.recipes).toHaveLength(0);
+        expect(saveButton.text()).toBe("Save recipe");
+
+        const cancelled = action.startsWith("cancel");
+        let collectionId: string | undefined;
+        let duplicateError = "";
+        let countAfterDuplicate = 0;
+
+        if (action === "cancel selector") {
+            selector.vm.$emit("update:open", false);
+        } else if (action === "existing collection") {
+            collectionId = recipeBook.createCollection("Weeknight dinners").id;
+            selector.vm.$emit("select", collectionId);
+        } else if (action === "new collection" || action === "cancel creation") {
+            selector.vm.$emit("create");
+            await flushPromises();
+            const createDialog = wrapper.getComponent(CreateCollectionDialog);
+
+            if (action === "cancel creation") {
+                createDialog.vm.$emit("update:open", false);
+            } else {
+                recipeBook.createCollection("Weeknight dinners");
+                createDialog.vm.$emit("create", "Weeknight dinners");
+                await flushPromises();
+                duplicateError = createDialog.props("errorMessage") ?? "";
+                countAfterDuplicate = recipeBook.recipes.length;
+                createDialog.vm.$emit("create", "AI recipes");
+                collectionId = recipeBook.collections.find(item => item.name === "AI recipes")?.id;
+            }
+        } else {
+            selector.vm.$emit("saveWithoutCollection");
+        }
+        await flushPromises();
+
+        expect(saveButton.text()).toBe(cancelled ? "Save recipe" : "Recipe saved");
+        expect(saveButton.element.disabled).toBe(!cancelled);
+        expect(recipeBook.recipes).toHaveLength(cancelled ? 0 : 1);
+        expect(recipeBook.recipes.map(item => ({
+            title: item.title,
+            readyInMinutes: item.readyInMinutes,
+            ingredients: item.ingredients,
+            steps: item.steps,
+        }))).toEqual(cancelled ? [] : [{
+            title: "Lemon rice",
+            readyInMinutes: 20,
+            ingredients: [{ name: "Rice", amount: 150, unit: "g" }],
+            steps: [{ number: 1, instruction: "Cook the rice with lemon.", ingredients: [] }],
+        }]);
+        expect(duplicateError).toBe(action === "new collection"
+            ? "A collection with this name already exists." : "");
+        expect(countAfterDuplicate).toBe(0);
+        const assigned = recipeBook.collections.flatMap(item => item.recipeIds);
+        expect(assigned).toEqual(collectionId ? [recipeBook.recipes[0]!.id] : []);
+        expect(selector.props("open")).toBe(false);
+        expect(wrapper.getComponent(CreateCollectionDialog).props("open")).toBe(false);
+        await saveButton.trigger("click");
+        expect(recipeBook.recipes).toHaveLength(cancelled ? 0 : 1);
     } finally {
         wrapper.unmount();
     }
