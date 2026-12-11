@@ -1,7 +1,4 @@
-<script
-  setup
-  lang="ts"
->
+<script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -95,6 +92,20 @@ async function loadRecipe() {
   errorMessage.value = '';
   currentStepIndex.value = 0;
   isCompleted.value = false;
+
+  if (recipeId.value.startsWith('generated-')) {
+    const savedRecipe = recipeStore.getRecipeById(recipeId.value);
+
+    if (savedRecipe) {
+      recipe.value = savedRecipe;
+      status.value = 'success';
+    } else {
+      status.value = 'error';
+      errorMessage.value = 'This generated recipe is no longer in your recipe book.';
+    }
+
+    return;
+  }
 
   if (!provider) {
     status.value = 'error';

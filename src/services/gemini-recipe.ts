@@ -45,6 +45,7 @@ export async function generateGeminiRecipe(
                             'If a viable recipe can be made within the constraints, return status "generated" and a complete recipe.',
                             'If no viable recipe can be made within the constraints, return status "no_recipe" and recipe null. Do not relax the constraints.',
                             "Use the optional preferences field as a cooking preference when it is compatible with the selected ingredients, requested servings, and household restrictions.",
+                            "If previousRecipeTitle is provided, suggest a different preparation from that recipe while keeping the same ingredients, servings, preferences, and household restrictions.",
                         ].join(" "),
                     }],
                 },

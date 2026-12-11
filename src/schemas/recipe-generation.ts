@@ -7,6 +7,7 @@ export const recipeGenerationRequestSchema = z.object({
     allergies: z.array(z.string().trim().min(1)),
     excludedIngredients: z.array(z.string().trim().min(1)),
     preferences: z.string().trim().min(1).max(300).optional(),
+    previousRecipeTitle: z.string().trim().min(1).optional(),
 });
 
 export type RecipeGenerationRequest = z.infer<
