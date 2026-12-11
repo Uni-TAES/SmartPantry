@@ -19,6 +19,8 @@ describe("OfflineBanner", () => {
     expect(banner.attributes("role")).toBe("status");
     expect(banner.text()).toContain("You are offline");
     expect(banner.text()).toContain("still available");
+    expect(banner.text()).toContain("pantry and shopping list");
+    expect(banner.text()).not.toContain("recipes");
   });
 
   it("appears and disappears when the connection changes", async () => {
