@@ -126,6 +126,17 @@ describe("mergeImport", () => {
     expect(summary.profiles).toEqual({ added: 0, skipped: 1, updated: 0 });
   });
 
+  it("keeps two batches of the same product with different expiration dates", () => {
+    const imported = importedData((file) => {
+      file.data.pantry.products[0]!.id = "from-file";
+      file.data.pantry.products[0]!.expirationDate = new Date("2026-12-20");
+    });
+    const { data, summary } = mergeImport(importedData(), imported, "keep-existing");
+
+    expect(data.pantry.products).toHaveLength(2);
+    expect(summary.products).toEqual({ added: 1, skipped: 0, updated: 0 });
+  });
+
   it("points imported products to the category that already exists", () => {
     const current = importedData((file) => {
       file.data.pantry.products = [];
