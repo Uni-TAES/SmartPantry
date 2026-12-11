@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleCheck,
+  RefreshCw,
   Loader2,
   Trophy,
 } from 'lucide-vue-next';
@@ -20,8 +21,13 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import type { Recipe, RecipeStepIngredient } from '@/types/recipe';
+import CookingTimer from '@/components/cook-mode/CookingTimer.vue';
+import TimerCompletionAlerts from '@/components/cook-mode/TimerCompletionAlerts.vue';
+import { useCookingTimers } from '@/composables/useCookingTimers';
+import { getPantryIngredients, hasIngredient } from '@/lib/pantry-ingredients';
+import { usePantryStore } from '@/stores/pantry';
 import { useRecipeBookStore } from '@/stores/recipeBook';
+import type { Recipe, RecipeStepIngredient } from '@/types/recipe';
 
 type PageStatus = 'loading' | 'success' | 'error';
 
@@ -30,6 +36,9 @@ const router = useRouter();
 
 const provider = getRecipeProvider();
 const recipeStore = useRecipeBookStore();
+const pantryStore = usePantryStore();
+const { timers, alerts, setSteps, start, pause, resume, reset, updateDuration, dismiss, clear } =
+  useCookingTimers();
 
 const recipe = ref<Recipe | null>(null);
 const status = ref<PageStatus>('loading');
@@ -41,6 +50,18 @@ const completedCount = ref(0);
 const recipeId = computed(() => String(route.params.id ?? ''));
 const steps = computed(() => recipe.value?.steps ?? []);
 const currentStep = computed(() => steps.value[currentStepIndex.value]);
+const currentStepTimer = computed(() => {
+  const step = currentStep.value;
+  return step ? timers[String(step.number)] : undefined;
+});
+const pantryIngredients = computed(() =>
+  getPantryIngredients(pantryStore.products),
+);
+const missingIngredients = computed(() =>
+  (recipe.value?.ingredients ?? []).filter(
+    (ingredient) => !hasIngredient(ingredient, pantryIngredients.value),
+  ),
+);
 const isFirstStep = computed(() => currentStepIndex.value === 0);
 const isLastStep = computed(
   () => steps.value.length > 0 && currentStepIndex.value === steps.value.length - 1,
@@ -73,7 +94,7 @@ function nextStep() {
 }
 
 function finishRecipe() {
-  recipeStore.markAsPrepared(recipeId.value)
+  recipeStore.markAsPrepared(recipeId.value);
   isCompleted.value = true;
 }
 
@@ -92,6 +113,7 @@ async function loadRecipe() {
   errorMessage.value = '';
   currentStepIndex.value = 0;
   isCompleted.value = false;
+  clear();
 
   if (recipeId.value.startsWith('generated-')) {
     const savedRecipe = recipeStore.getRecipeById(recipeId.value);
@@ -117,6 +139,7 @@ async function loadRecipe() {
 
   try {
     recipe.value = await provider.getById(recipeId.value);
+    setSteps(recipe.value.steps ?? []);
     status.value = 'success';
   } catch (error) {
     status.value = 'error';
@@ -155,14 +178,48 @@ watch(recipeId, loadRecipe);
       Loading cooking instructions...
     </div>
 
-    <Alert v-else-if="status === 'error'" variant="destructive" data-testid="cook-mode-error">
-      <AlertTitle>Recipe unavailable</AlertTitle>
-      <AlertDescription>{{ errorMessage }}</AlertDescription>
-      <Button class="mt-3" variant="outline" size="sm" @click="loadRecipe">Try again</Button>
+    <Alert v-else-if="status === 'error'" variant="destructive" class="mx-auto w-full max-w-lg"
+      data-testid="cook-mode-error">
+      <div class="flex flex-col gap-4">
+        <div class="space-y-1">
+          <AlertTitle class="text-base">We couldn't load this recipe</AlertTitle>
+          <AlertDescription class="leading-relaxed">
+            {{ errorMessage || 'Something went wrong while loading the recipe. Please try again.' }}
+          </AlertDescription>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <Button size="sm" @click="loadRecipe" data-testid="cook-mode-retry">
+            <RefreshCw class="mr-2 size-4" />
+            Try again
+          </Button>
+
+          <Button variant="outline" size="sm" @click="$router.back()">
+            Go back
+          </Button>
+        </div>
+      </div>
     </Alert>
 
     <template v-else-if="recipe">
-      <Alert v-if="!steps.length" data-testid="cook-mode-no-steps">
+      <TimerCompletionAlerts :alerts="alerts" @dismiss="(stepId) => dismiss(stepId)" />
+
+      <Alert v-if="missingIngredients.length" variant="destructive" data-testid="cook-mode-missing-ingredients">
+        <AlertTitle>Missing ingredients</AlertTitle>
+        <AlertDescription>
+          You need all the ingredients in your pantry before starting this recipe.
+          <ul class="mt-2 list-disc space-y-1 pl-5">
+            <li v-for="ingredient in missingIngredients" :key="ingredient.id ?? ingredient.name">
+              {{ ingredient.name }}
+            </li>
+          </ul>
+          <Button class="mt-3" variant="outline" size="sm" @click="exitCookMode">
+            Back to recipe
+          </Button>
+        </AlertDescription>
+      </Alert>
+
+      <Alert v-else-if="!steps.length" data-testid="cook-mode-no-steps">
         <AlertTitle>No cooking instructions</AlertTitle>
         <AlertDescription>This recipe does not include preparation steps, so Cook Mode cannot be started.
         </AlertDescription>
@@ -223,6 +280,11 @@ watch(recipeId, loadRecipe);
                 {{ currentStep?.instruction }}
               </p>
             </div>
+
+            <CookingTimer v-if="currentStepTimer" :timer="currentStepTimer" @start="start(currentStepTimer.stepId)"
+              @pause="pause(currentStepTimer.stepId)" @resume="resume(currentStepTimer.stepId)"
+              @reset="reset(currentStepTimer.stepId)"
+              @update-duration="updateDuration(currentStepTimer.stepId, $event)" />
 
             <section class="mt-auto border-t pt-5" data-testid="cook-mode-step-ingredients">
               <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Ingredients for this

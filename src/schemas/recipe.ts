@@ -23,6 +23,7 @@ export const recipeStepSchema = z.object({
   number: z.number().int().positive(),
   instruction: z.string(),
   ingredients: z.array(recipeStepIngredientSchema).default([]),
+  durationSeconds: z.number().positive().optional(),
 });
 
 export const recipeSchema = z.object({

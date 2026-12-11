@@ -41,6 +41,7 @@ import {
   CreateCollectionDialog,
   RecipeCollectionSelector,
 } from '@/components/recipe-book';
+import RecipeMetadata from '@/components/recipe/RecipeMetadata.vue';
 
 const profileStore = useProfileStore();
 const pantryStore = usePantryStore();
@@ -446,18 +447,7 @@ watch(
               data-testid="recipe-card-summary">
               {{ recipe.summary }}
             </p>
-
-            <div class="flex gap-4 text-sm text-muted-foreground">
-              <span v-if="recipe.readyInMinutes" class="flex items-center gap-1">
-                <Clock class="size-4" />
-                {{ recipe.readyInMinutes }} min
-              </span>
-
-              <span v-if="recipe.servings" class="flex items-center gap-1">
-                <Users class="size-4" />
-                {{ recipe.servings }} servings
-              </span>
-            </div>
+            <RecipeMetadata :ready-in-minutes="recipe.readyInMinutes" :servings="recipe.servings" />
 
             <div class="space-y-1 border-t pt-3 text-sm" data-testid="recipe-card-pantry-match">
               <p class="flex items-center gap-1 font-medium" data-testid="recipe-card-used">

@@ -234,7 +234,8 @@ describe("Recipe details page (US10)", () => {
   });
 
 
-  it("offers Cook Mode when the recipe has preparation steps", async () => {
+  it("offers Cook Mode when the recipe has preparation steps and all ingredients are available", async () => {
+    addPantryProducts("Rice", "Tomato", "Onion");
     getByIdMock.mockResolvedValue(recipe);
 
     const { wrapper, router } = await mountPage();
@@ -244,6 +245,24 @@ describe("Recipe details page (US10)", () => {
     await flushPromises();
 
     expect(router.currentRoute.value.path).toBe("/recipes/42/cook");
+  });
+
+
+
+  it("blocks Cook Mode when recipe ingredients are missing", async () => {
+    addPantryProducts("Rice", "Tomato");
+    getByIdMock.mockResolvedValue(recipe);
+
+    const { wrapper, router } = await mountPage();
+    await flushPromises();
+
+    expect(
+      wrapper.get('[data-testid="recipe-details-start-cooking"]').attributes("disabled"),
+    ).toBeDefined();
+    expect(
+      wrapper.get('[data-testid="recipe-details-missing-ingredients"]').text(),
+    ).toContain("onion");
+    expect(router.currentRoute.value.path).toBe("/recipes/42");
   });
 
   it("explains why Cook Mode is unavailable when the recipe has no steps", async () => {
