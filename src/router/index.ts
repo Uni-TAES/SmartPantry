@@ -20,7 +20,7 @@ import Recipe from "@/pages/Recipe.vue";
 import RecipeDetails from "@/pages/RecipeDetails.vue";
 import RecipeBook from "@/pages/RecipeBook.vue";
 import CookMode from "@/pages/CookMode.vue";
-
+import NotFound from "@/pages/NotFound.vue";
 import SettingsPage from "@/pages/Settings.vue";
 
 import {
@@ -40,6 +40,11 @@ export function createAppRouter(
   const router = createRouter({
     history,
     routes: [
+      {
+        path: "/",
+        redirect: () =>
+          useProfileStore().profiles.length > 0 ? "/dashboard" : "/onboarding",
+      },
       {
         path: "/dashboard",
         component: Dashboard,
@@ -196,16 +201,21 @@ export function createAppRouter(
           },
         },
       },
+      {
+        path: "/:pathMatch(.*)*",
+        name: "not-found",
+        component: NotFound,
+        meta: {
+          hideAppBar: true,
+          hideNavigation: true,
+        },
+      },
     ],
   });
 
   router.beforeEach((to) => {
     const profileStore = useProfileStore();
     const onboardingCompleted = profileStore.profiles.length > 0;
-
-    if (to.path === "/") {
-      return onboardingCompleted ? "/dashboard" : "/onboarding";
-    }
 
     if (onboardingCompleted && to.path === "/onboarding") {
       return "/dashboard";

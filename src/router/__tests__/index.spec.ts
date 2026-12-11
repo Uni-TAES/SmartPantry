@@ -15,6 +15,13 @@ describe("Router navigation", () => {
     router = createAppRouter(createMemoryHistory());
   });
 
+  it("shows the not-found route for an unknown URL without a profile", async () => {
+    await router.push("/unknown/page");
+
+    expect(router.currentRoute.value.name).toBe("not-found");
+    expect(router.currentRoute.value.path).toBe("/unknown/page");
+  });
+
   describe("New users", () => {
     it("should redirect from the root path to onboarding", async () => {
       await router.push("/");
