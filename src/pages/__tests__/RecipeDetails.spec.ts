@@ -194,14 +194,13 @@ describe("Recipe details page (US10)", () => {
     );
   });
 
-  it("uses the pantry match from the search results when there is one", async () => {
+  it("only counts ingredients the pantry has, whatever the search said", async () => {
     addPantryProducts("Rice");
     useRecipeSearchStore().setResults([
       {
         ...recipe,
         ingredients: [
           { id: 1, name: "rice", inPantry: true },
-          // Spoonacular knew the user's tomatoes count, even with another name.
           { id: 2, name: "tomatoes", inPantry: true },
           { id: 3, name: "onion", inPantry: false },
         ],
@@ -213,7 +212,7 @@ describe("Recipe details page (US10)", () => {
     await flushPromises();
 
     expect(wrapper.get('[data-testid="recipe-details-pantry-count"]').text()).toBe(
-      "You have 2 of 3 ingredients in your pantry.",
+      "You have 1 of 3 ingredients in your pantry.",
     );
   });
 

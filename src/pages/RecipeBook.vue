@@ -315,7 +315,7 @@ function markAsPrepared(recipe: SavedRecipe) {
 
                 <span class="inline-flex items-center gap-1">
                   <Check class="size-3.5 shrink-0" />
-                  Prepared {{ recipe.preparationCount }} times
+                  Prepared {{ recipe.preparationCount }} {{ recipe.preparationCount === 1 ? 'time' : 'times' }}
                 </span>
               </div>
 

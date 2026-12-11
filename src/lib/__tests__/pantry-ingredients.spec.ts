@@ -9,7 +9,6 @@ import {
   rankByExpiringIngredients,
   splitIngredientsByPantry,
   toShoppingItems,
-  withSearchPantryMatch,
 } from "../pantry-ingredients";
 
 function product(name: string): Product {
@@ -82,26 +81,26 @@ describe("splitIngredientsByPantry", () => {
 });
 
 describe("splitIngredientsByPantry with Spoonacular's match", () => {
-  it("uses Spoonacular's match and the name comparison", () => {
+  it("only uses the pantry products, not Spoonacular's match", () => {
     expect(
       splitIngredientsByPantry(
         [
           { name: "eggplant", inPantry: false },
-          { name: "huevos", inPantry: true },
+          { name: "salt", inPantry: true },
           { name: "milk" },
         ],
         ["Egg", "Milk"],
       ),
     ).toEqual({
-      inPantry: [{ name: "huevos", inPantry: true }, { name: "milk" }],
-      missing: [{ name: "eggplant", inPantry: false }],
+      inPantry: [{ name: "milk" }],
+      missing: [{ name: "eggplant", inPantry: false }, { name: "salt", inPantry: true }],
     });
   });
 });
 
 describe("hasIngredient", () => {
-  it("trusts Spoonacular when it says the user has the ingredient", () => {
-    expect(hasIngredient({ name: "huevos", inPantry: true }, ["Egg"])).toBe(true);
+  it("does not count an ingredient the pantry does not have, even if Spoonacular does", () => {
+    expect(hasIngredient({ name: "salt", inPantry: true }, ["Egg"])).toBe(false);
   });
 
   it("catches ingredients Spoonacular did not match to the pantry product", () => {
@@ -127,28 +126,6 @@ describe("hasIngredient", () => {
   it("still keeps different ingredients apart", () => {
     expect(hasIngredient({ name: "eggplant", inPantry: false }, ["Egg"])).toBe(false);
     expect(hasIngredient({ name: "flour" }, ["Egg", "Milk"])).toBe(false);
-  });
-});
-
-describe("withSearchPantryMatch", () => {
-  it("copies the search match by ingredient id, then by name", () => {
-    expect(
-      withSearchPantryMatch(
-        [
-          { id: 1, name: "large eggs" },
-          { name: "Sugar" },
-          { id: 3, name: "salt" },
-        ],
-        [
-          { id: 1, name: "eggs", inPantry: true },
-          { name: "sugar", inPantry: false },
-        ],
-      ),
-    ).toEqual([
-      { id: 1, name: "large eggs", inPantry: true },
-      { name: "Sugar", inPantry: false },
-      { id: 3, name: "salt" },
-    ]);
   });
 });
 

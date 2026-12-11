@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import type {
   RecipeBook,
   RecipeCollection,
+  SavedRecipe,
 } from '@/types/recipeBook';
 import type { Recipe } from '@/types/recipe';
 import { useOfflineRecipeStore } from './offlineRecipe';
@@ -14,7 +15,7 @@ export const useRecipeBookStore = defineStore('recipeBook', {
   }),
 
   getters: {
-    getRecipeById: (state) => (id: string): Recipe | undefined =>
+    getRecipeById: (state) => (id: string): SavedRecipe | undefined =>
       state.recipes.find((recipe) => recipe.id === id),
   },
 
@@ -66,7 +67,7 @@ export const useRecipeBookStore = defineStore('recipeBook', {
       );
 
       if (recipe) {
-        recipe.preparationCount!++;
+        recipe.preparationCount = (recipe.preparationCount ?? 0) + 1;
       }
     },
 

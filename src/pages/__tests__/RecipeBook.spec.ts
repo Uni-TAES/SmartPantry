@@ -77,7 +77,7 @@ describe('Recipe Book page', () => {
 
     expect(wrapper.findAll('[data-testid="saved-recipe-card"]')).toHaveLength(1);
     expect(wrapper.text()).toContain('Pasta with garlic');
-    expect(wrapper.text()).toContain('Prepared 1 times');
+    expect(wrapper.text()).toContain('Prepared 1 time');
   });
 
   it('filters recipes by collection', async () => {

@@ -28,10 +28,8 @@ import { useAddMissingIngredients } from '@/composables/useAddMissingIngredients
 import {
   getPantryIngredients,
   hasIngredient,
-  withSearchPantryMatch,
 } from '@/lib/pantry-ingredients';
 import { usePantryStore } from '@/stores/pantry';
-import { useRecipeSearchStore } from '@/stores/recipeSearch';
 import { getRecipeById } from '@/services/recipe-repository';
 import type { Recipe, RecipeIngredient } from '@/types/recipe';
 import RecipeMetadata from '@/components/recipe/RecipeMetadata.vue';
@@ -41,8 +39,6 @@ type DetailsStatus = 'loading' | 'success' | 'error';
 const route = useRoute();
 const router = useRouter();
 const { products } = storeToRefs(usePantryStore());
-const recipeSearchStore = useRecipeSearchStore();
-const { recipes: searchResults } = storeToRefs(recipeSearchStore);
 
 const recipe = ref<Recipe | null>(null);
 const status = ref<DetailsStatus>('loading');
@@ -54,27 +50,14 @@ const pantryIngredients = computed(() =>
   getPantryIngredients(products.value),
 );
 
-// Use the pantry match Spoonacular gave for this recipe in the search, plus
-// the same name comparison as the recipe cards, so both always agree.
-const ingredients = computed(() => {
-  const searched = searchResults.value.find(
-    (result) => result.id === recipe.value?.id,
-  );
-
-  const currentIngredients = pantryIngredients.value;
-  const canReuseMatches = recipeSearchStore.canReusePantryMatches(currentIngredients);
-
-  return withSearchPantryMatch(
-    recipe.value?.ingredients ?? [],
-    canReuseMatches ? searched?.ingredients ?? [] : [],
-  ).map((ingredient) => ({
+// The same rule as the recipe cards, Cook Mode and the meal summary: an
+// ingredient is in the pantry when a pantry product has its name.
+const ingredients = computed(() =>
+  (recipe.value?.ingredients ?? []).map((ingredient) => ({
     ...ingredient,
-    inPantry: hasIngredient(
-      canReuseMatches ? ingredient : { ...ingredient, inPantry: undefined },
-      currentIngredients,
-    ),
-  }));
-});
+    inPantry: hasIngredient(ingredient, pantryIngredients.value),
+  })),
+);
 
 const ingredientsInPantry = computed(
   () => ingredients.value.filter((ingredient) => ingredient.inPantry).length,
@@ -82,6 +65,11 @@ const ingredientsInPantry = computed(
 
 const missingIngredients = computed(() =>
   ingredients.value.filter((ingredient) => !ingredient.inPantry),
+);
+
+// Cooking needs instructions and every ingredient in the pantry.
+const canStartCooking = computed(
+  () => Boolean(recipe.value?.steps?.length) && missingIngredients.value.length === 0,
 );
 
 // US55 - add the missing ingredients to the shopping list.
@@ -105,12 +93,8 @@ async function loadRecipe() {
   }
 }
 
-const canStartCooking = computed(
-  () => Boolean(recipe.value?.steps?.length) && missingIngredients.value.length === 0,
-);
-
 function startCooking() {
-  if (!canStartCooking.value || !recipe.value) return;
+  if (!recipe.value || !canStartCooking.value) return;
   void router.push(`/recipes/${recipe.value.id}/cook`);
 }
 
