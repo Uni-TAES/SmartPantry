@@ -236,3 +236,12 @@ vite.config.ts    Vite, HTTPS and Vitest configuration
 ```
 
 Unit/component tests are colocated in `__tests__` directories. For editor support, use [VS Code](https://code.visualstudio.com/) with [Vue - Official](https://marketplace.visualstudio.com/items?itemName=Vue.volar).
+
+## PWA (install and offline)
+
+The app is installable and works offline after the first visit.
+
+1. `yarn build && yarn preview`
+2. Open http://localhost:4173 (not the https dev server: the service worker is disabled in dev)
+3. Chrome → "Install app", or DevTools → Application → check Manifest and Service Workers
+4. Tick "Offline" in the Network tab and reload: the app should still open
