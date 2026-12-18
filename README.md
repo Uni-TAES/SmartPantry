@@ -158,7 +158,7 @@ Use **Settings → Export data** for a JSON backup. **Import data** validates th
 
 Saved recipe details that have been cached locally can be used without API access. Recipe search, new AI generation, uncached details and remote images still need a connection. Local recipe storage does not make the entire website installable/offline-capable: opening or refreshing the application without a network depends on how its files are served or cached.
 
-An installable PWA/service worker is planned as a future improvement; it is not implemented in the current version.
+The app is an installable PWA that works offline after the first visit (see "PWA (install and offline)" below).
 
 Generated recipes and name-based restriction checks have limited coverage. Review the ingredients and instructions yourself, particularly when allergies or dietary exclusions matter.
 
@@ -236,3 +236,12 @@ vite.config.ts    Vite, HTTPS and Vitest configuration
 ```
 
 Unit/component tests are colocated in `__tests__` directories. For editor support, use [VS Code](https://code.visualstudio.com/) with [Vue - Official](https://marketplace.visualstudio.com/items?itemName=Vue.volar).
+
+## PWA (install and offline)
+
+The app is installable and works offline after the first visit.
+
+1. `yarn build && yarn preview`
+2. Open http://localhost:4173 (not the https dev server: the service worker is disabled in dev)
+3. Chrome → "Install app", or DevTools → Application → check Manifest and Service Workers
+4. Tick "Offline" in the Network tab and reload: the app should still open
