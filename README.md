@@ -158,7 +158,7 @@ Use **Settings → Export data** for a JSON backup. **Import data** validates th
 
 Saved recipe details that have been cached locally can be used without API access. Recipe search, new AI generation, uncached details and remote images still need a connection. Local recipe storage does not make the entire website installable/offline-capable: opening or refreshing the application without a network depends on how its files are served or cached.
 
-An installable PWA/service worker is planned as a future improvement; it is not implemented in the current version.
+The app is an installable PWA that works offline after the first visit (see "PWA (install and offline)" below).
 
 Generated recipes and name-based restriction checks have limited coverage. Review the ingredients and instructions yourself, particularly when allergies or dietary exclusions matter.
 
